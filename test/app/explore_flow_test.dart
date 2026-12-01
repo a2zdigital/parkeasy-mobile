@@ -42,7 +42,6 @@ void main() {
     await signedIn(tester, h);
 
     // The list: distance, price, and the flags that matter before opening.
-    expect(find.text('Near Bengaluru'), findsOneWidget);
     expect(find.text('MG Road Metro Parking'), findsOneWidget);
     expect(find.text('420 m · 12 MG Road'), findsOneWidget);
     expect(find.text('From ₹40 / hour'), findsOneWidget);
@@ -116,7 +115,7 @@ void main() {
 
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.controller?.text, isEmpty);
-    expect(field.decoration?.hintText, 'Enter a location');
+    expect(field.decoration?.hintText, 'Where are you going?');
     expect(
       h.http.requests.any(
         (request) => request.uri.path == '/api/v1/places/search',
@@ -141,7 +140,6 @@ void main() {
 
     var field = tester.widget<TextField>(find.byType(TextField));
     expect(field.controller?.text, 'Whitefield');
-    expect(find.text('Near Bengaluru'), findsOneWidget);
     expect(
       h.http.requests.where(
         (request) => request.uri.path == '/api/v1/places/search',
@@ -154,8 +152,7 @@ void main() {
 
     field = tester.widget<TextField>(find.byType(TextField));
     expect(field.controller?.text, isEmpty);
-    expect(field.decoration?.hintText, 'Enter a location');
-    expect(find.text('Near Bengaluru'), findsOneWidget);
+    expect(field.decoration?.hintText, 'Where are you going?');
     expect(
       h.http.requests.where(
         (request) => request.uri.path == '/api/v1/places/search',
@@ -192,7 +189,6 @@ void main() {
       find.text('Whitefield, Bengaluru, Karnataka, India'),
       findsOneWidget,
     );
-    expect(find.text('Near Bengaluru'), findsOneWidget);
   });
 
   testWidgets('shows a friendly message when no places match', (tester) async {
@@ -208,7 +204,52 @@ void main() {
       find.text('No matching places found. Try another location.'),
       findsOneWidget,
     );
-    expect(find.text('Near Bengaluru'), findsOneWidget);
+  });
+
+  testWidgets('suggests places while typing, after a short pause', (
+    tester,
+  ) async {
+    final h = Harness(token: validToken());
+    h.http.stubs['/parking-lots'] = searchJson([summaryJson()]);
+    h.http.stubs['/places/search'] = {
+      'data': [
+        {
+          'id': 'whitefield',
+          'name': 'Whitefield',
+          'address': 'Whitefield, Bengaluru, Karnataka, India',
+          'latitude': 12.9698,
+          'longitude': 77.75,
+        },
+      ],
+    };
+    await signedIn(tester, h);
+    int placeSearches() => h.http.requests
+        .where((r) => r.uri.path == '/api/v1/places/search')
+        .length;
+
+    // Too short: nothing is asked.
+    await tester.enterText(find.byType(TextField), 'Wh');
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(placeSearches(), 0);
+
+    // Typing on: one request after the pause, shown as a dropdown.
+    await tester.enterText(find.byType(TextField), 'White');
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.enterText(find.byType(TextField), 'Whitefield');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(placeSearches(), 1);
+    expect(
+      find.text('Whitefield, Bengaluru, Karnataka, India'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Whitefield, Bengaluru, Karnataka, India'));
+    await tester.pumpAndSettle();
+    final parkingSearch = h.http.requests.lastWhere(
+      (request) => request.uri.path == '/api/v1/parking-lots',
+    );
+    expect(parkingSearch.uri.queryParameters['lat'], '12.9698');
   });
 
   testWidgets('searches near a selected place', (tester) async {
@@ -230,8 +271,6 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Whitefield');
     await tester.tap(find.byTooltip('Find location'));
     await tester.pumpAndSettle();
-
-    expect(find.text('Near Bengaluru'), findsOneWidget);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller?.text,
       'Whitefield',
@@ -244,8 +283,6 @@ void main() {
 
     await tester.tap(find.text('Whitefield').last);
     await tester.pumpAndSettle();
-
-    expect(find.text('Near Whitefield'), findsOneWidget);
     expect(find.text('MG Road Metro Parking'), findsOneWidget);
     final parkingSearch = h.http.requests.lastWhere(
       (request) => request.uri.path == '/api/v1/parking-lots',
@@ -257,8 +294,6 @@ void main() {
 
     await tester.tap(find.text('Use default location'));
     await tester.pumpAndSettle();
-
-    expect(find.text('Near Bengaluru'), findsOneWidget);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller?.text,
       isEmpty,

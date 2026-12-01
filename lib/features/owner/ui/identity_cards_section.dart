@@ -62,6 +62,11 @@ class IdentityCardsSection extends ConsumerWidget {
     return null;
   }
 
+  /// Whether the identity service confirmed both cards.
+  static bool allVerified(List<OwnerDocument> documents) => IdentityCardKind
+      .values
+      .every((kind) => cardOf(documents, kind)?.identityStatus == 'verified');
+
   /// The OTP step for an Aadhaar card. Returns once the sheet is closed.
   ///
   /// [knownNumber] is the full Aadhaar number the owner typed a moment ago

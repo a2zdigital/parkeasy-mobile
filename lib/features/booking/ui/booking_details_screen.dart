@@ -126,6 +126,20 @@ class BookingDetailsScreen extends ConsumerWidget {
                   label: l10n.payAmount(formatMoney(booking.total)),
                   onPressed: () => context.push(Routes.pay(booking.id)),
                 )
+              // After the visit, or a booking that did not happen: the
+              // same facility is one tap away.
+              : const {
+                  BookingStatus.completed,
+                  BookingStatus.cancelled,
+                  BookingStatus.rejected,
+                  BookingStatus.expired,
+                  BookingStatus.noShow,
+                }.contains(booking.status)
+              ? SecondaryButton(
+                  label: l10n.bookAgain,
+                  onPressed: () =>
+                      context.push(Routes.parkingLot(booking.parkingLot.id)),
+                )
               : null,
           body: RefreshIndicator(
             onRefresh: ref.read(bookingDetailsProvider(id).notifier).refresh,

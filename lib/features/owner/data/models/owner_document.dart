@@ -56,6 +56,7 @@ abstract class OwnerDocument with _$OwnerDocument {
     /// The expiry date the owner or staff entered, as YYYY-MM-DD. The
     /// owner is reminded before it and staff review it after.
     String? expiresOn,
+    @JsonKey(readValue: _parkingLotId) String? parkingLotId,
     @JsonKey(readValue: _parkingLotName) String? parkingLotName,
 
     /// The number on the card. An Aadhaar number comes back masked
@@ -86,6 +87,11 @@ Object? _identityStatus(Map<dynamic, dynamic> json, String key) {
 Object? _awaitsAadhaarOtp(Map<dynamic, dynamic> json, String key) {
   final identity = json['identity_verification'];
   return identity is Map ? identity['awaits_aadhaar_otp'] : null;
+}
+
+Object? _parkingLotId(Map<dynamic, dynamic> json, String key) {
+  final parkingLot = json['parking_lot'];
+  return parkingLot is Map ? parkingLot['id'] : null;
 }
 
 Object? _parkingLotName(Map<dynamic, dynamic> json, String key) {

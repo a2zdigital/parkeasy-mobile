@@ -6,6 +6,13 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- **profile:** My details, opened from the icon on Profile: personal details and, for owners and applicants, the business, documents and GST registrations.
+- **owner:** Add a property document to a facility before sending it for review; it is also a step in the new "Get your parking live" checklist.
+- **owner:** A pending application shows what happens next, and the owner area opens by itself once it is approved. A rejected one says what to fix and can be sent again.
+- **explore:** Place suggestions appear in a dropdown while typing, "Use my location" is an icon in the search box, results have a heading, and an empty search offers a wider area or all vehicles.
+- **booking:** Book the same parking again after a visit.
+- **booking:** Bookings loads two statuses at a time, so Past no longer times out on a slow server.
+- **profile:** "List your parking" is removed from Profile.
 - **activity:** Add horizontally scrollable activity categories, category-specific empty states, event icons, and role/type-based filtering of admin and system notifications while keeping the API-provided read state and navigation.
 - **app:** Premium redesign pass: a tighter type scale, soft card shadows, a cleaner bottom bar, grouped list rows, a sliding segmented control and an initials avatar. Welcome shows three value points with Log in and Create account; Profile has an avatar header and grouped menu; Bookings and owner Bookings use a segmented switch; booking cards and details show the status beside the title, once; Earnings leads with a navy balance card; facility details groups booking and payment facts. Layouts are tested at 150% text.
 - **app:** Motion that explains what changed: pages fade and rise in (Android; iOS keeps its swipe-back), the first items of a list rise in, buttons and cards respond to a press, the check-in code and payment results are revealed, booking status changes cross-fade, earnings totals count up, opening sections grow smoothly, and a map pin drops into place. All of it turns off when the phone asks for reduced motion.

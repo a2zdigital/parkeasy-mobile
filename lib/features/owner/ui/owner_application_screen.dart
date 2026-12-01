@@ -16,6 +16,7 @@ import 'package:app/features/auth/state/phone_number.dart';
 import 'package:app/features/auth/state/registration_role.dart';
 import 'package:app/features/auth/state/session_controller.dart';
 import 'package:app/features/auth/state/session_state.dart';
+import 'package:app/features/booking/ui/live_booking_refresh.dart';
 import 'package:app/features/owner/data/models/owner_document.dart';
 import 'package:app/features/owner/data/models/parking_owner.dart';
 import 'package:app/features/owner/data/models/verification_status.dart';
@@ -192,9 +193,7 @@ class _Status extends ConsumerWidget {
         Icons.block_outlined,
         colors.danger.solid,
         l10n.ownerRejectedTitle,
-        reason == null || reason.isEmpty
-            ? l10n.ownerRejectedBody
-            : '$reason ${l10n.ownerRejectedBody}',
+        l10n.ownerRejectedBody,
       ),
       VerificationStatus.pending || VerificationStatus.unknown => (
         Icons.hourglass_empty_outlined,
@@ -215,6 +214,12 @@ class _Status extends ConsumerWidget {
     final cardsDone = IdentityCardKind.values.every(
       (kind) => IdentityCardsSection.cardOf(documents, kind) != null,
     );
+    final cardsVerified = IdentityCardsSection.allVerified(documents);
+    final isRejected =
+        application.verificationStatus == VerificationStatus.rejected;
+    final applicationState = ref.watch(ownerApplicationProvider).valueOrNull;
+    final isSubmitting = applicationState?.isSubmitting ?? false;
+    final failure = applicationState?.failure;
 
     return AppScaffold(
       title: l10n.profileOwnerArea,
@@ -235,15 +240,53 @@ class _Status extends ConsumerWidget {
               style: context.text.body.copyWith(color: colors.textSecondary),
               textAlign: TextAlign.center,
             ),
+            // Rejected: what to fix, said plainly, before anything else.
+            if (isRejected && reason != null && reason.isNotEmpty) ...[
+              const Gap.lg(),
+              AppBanner(
+                tone: StatusTone.danger,
+                message: l10n.ownerRejectedReason(reason),
+              ),
+            ],
+            if (failure != null) ...[
+              const Gap.sm(),
+              AppBanner(
+                tone: StatusTone.danger,
+                message: l10n.describe(failure),
+              ),
+            ],
             const Gap.xl(),
             OwnerDocumentsSection(
               canRemove: !isApproved,
-              onCardsComplete: () => goHomeAfterIdentityCards(
-                context,
-                ref,
-                ownerArea: isApproved && hasOwnerRole,
-              ),
+              onCardsComplete: () {
+                final verified = IdentityCardsSection.allVerified(
+                  ref.read(ownerDocumentsProvider).valueOrNull?.documents ??
+                      const <OwnerDocument>[],
+                );
+                // Both cards passed: approval may follow within moments, so
+                // the owner stays here and the owner area opens by itself.
+                if (verified && !isApproved) {
+                  ref.read(ownerApplicationProvider.notifier).refresh();
+                  return;
+                }
+                goHomeAfterIdentityCards(
+                  context,
+                  ref,
+                  ownerArea: isApproved && hasOwnerRole,
+                );
+              },
             ),
+            LiveBookingRefresh(
+              active: !isApproved && !isRejected && cardsVerified,
+              every: const Duration(seconds: 10),
+              onTick: ref.read(ownerApplicationProvider.notifier).refresh,
+            ),
+            // Waiting: what is checked, what is done and what comes next,
+            // under the cards the owner is asked to add first.
+            if (!isApproved && !isRejected) ...[
+              const Gap.xl(),
+              _NextSteps(cardsDone: cardsDone, cardsVerified: cardsVerified),
+            ],
             const Gap.xl(),
           ],
         ),
@@ -253,6 +296,14 @@ class _Status extends ConsumerWidget {
               label: l10n.ownerOpen,
               onPressed: () => context.go(Routes.ownerBookings),
             )
+          : isRejected
+          ? PrimaryButton(
+              label: l10n.ownerApplyAgain,
+              isLoading: isSubmitting,
+              onPressed: isSubmitting
+                  ? null
+                  : () => ref.read(ownerApplicationProvider.notifier).reapply(),
+            )
           : cardsDone
           // Both cards are in: nothing more to do here while staff review.
           ? PrimaryButton(
@@ -260,6 +311,128 @@ class _Status extends ConsumerWidget {
               onPressed: () => leaveApplicationForHome(context, ref),
             )
           : null,
+    );
+  }
+}
+
+/// What happens with an application waiting for review: each step done,
+/// the current one, and the ones after it.
+class _NextSteps extends StatelessWidget {
+  const _NextSteps({required this.cardsDone, required this.cardsVerified});
+
+  final bool cardsDone;
+  final bool cardsVerified;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final steps = <(String, String, _StepState)>[
+      (l10n.ownerStepSent, l10n.ownerStepSentHint, _StepState.done),
+      (
+        l10n.ownerStepCards,
+        l10n.ownerStepCardsHint,
+        cardsDone ? _StepState.done : _StepState.current,
+      ),
+      (
+        l10n.ownerStepVerified,
+        l10n.ownerStepVerifiedHint,
+        cardsVerified
+            ? _StepState.done
+            : (cardsDone ? _StepState.current : _StepState.later),
+      ),
+      (
+        l10n.ownerStepReview,
+        l10n.ownerStepReviewHint,
+        cardsDone ? _StepState.current : _StepState.later,
+      ),
+      (l10n.ownerStepFacility, l10n.ownerStepFacilityHint, _StepState.later),
+    ];
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.ownerNextStepsTitle, style: context.text.h3),
+          const Gap.md(),
+          for (final (index, (title, hint, state)) in steps.indexed) ...[
+            if (index > 0) const Gap.md(),
+            _StepRow(title: title, hint: hint, state: state),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+enum _StepState { done, current, later }
+
+class _StepRow extends StatelessWidget {
+  const _StepRow({
+    required this.title,
+    required this.hint,
+    required this.state,
+  });
+
+  final String title;
+  final String hint;
+  final _StepState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final (IconData icon, Color color, String status) = switch (state) {
+      _StepState.done => (
+        Icons.check_circle,
+        colors.success.solid,
+        l10n.ownerStepDone,
+      ),
+      _StepState.current => (
+        Icons.radio_button_checked,
+        colors.primary,
+        l10n.ownerStepNow,
+      ),
+      _StepState.later => (
+        Icons.radio_button_unchecked,
+        colors.textSecondary,
+        l10n.ownerStepLater,
+      ),
+    };
+
+    return Semantics(
+      label: '$title, $status',
+      excludeSemantics: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: AppSize.iconSmall, color: color),
+          const Gap.md(),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: context.text.body.copyWith(
+                    fontWeight: state == _StepState.current
+                        ? FontWeight.w600
+                        : FontWeight.w400,
+                    color: state == _StepState.later
+                        ? colors.textSecondary
+                        : colors.textPrimary,
+                  ),
+                ),
+                Text(
+                  hint,
+                  style: context.text.bodySmall.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

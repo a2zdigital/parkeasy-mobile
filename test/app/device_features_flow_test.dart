@@ -47,11 +47,10 @@ void main() {
       expect(h.location.asked, 0);
       expect(lastSearch(h).uri.queryParameters['lat'], '12.9716');
 
-      await tester.tap(find.text('Use my location'));
+      await tester.tap(find.byTooltip('Use my location'));
       await tester.pumpAndSettle();
 
       expect(h.location.asked, 1);
-      expect(find.text('Near your location'), findsOneWidget);
       expect(lastSearch(h).uri.queryParameters['lat'], '12.9352');
       expect(lastSearch(h).uri.queryParameters['lng'], '77.6245');
 
@@ -73,7 +72,7 @@ void main() {
         await start(tester, h);
         final searches = h.http.requests.length;
 
-        await tester.tap(find.text('Use my location'));
+        await tester.tap(find.byTooltip('Use my location'));
         await tester.pumpAndSettle();
 
         expect(find.textContaining(message), findsOneWidget);
@@ -87,7 +86,7 @@ void main() {
       h.location.failure = LocationFailure.deniedForever;
       await start(tester, h);
 
-      await tester.tap(find.text('Use my location'));
+      await tester.tap(find.byTooltip('Use my location'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Open settings'));
       await tester.pumpAndSettle();

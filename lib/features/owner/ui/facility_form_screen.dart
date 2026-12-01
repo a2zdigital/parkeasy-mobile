@@ -1043,5 +1043,6 @@ String facilityFailureText(AppLocalizations l10n, ApiException failure) =>
       ApiErrorCode.invalidReviewState => l10n.errFacilityUnderReview,
       ApiErrorCode.parkingLotLocationLocked => l10n.errLocationLocked,
       ApiErrorCode.inventoryPoolExists => l10n.errPoolExists,
+      ApiErrorCode.invalidRateCombination => l10n.errRateCombination,
       _ => ownerAccessText(l10n, failure) ?? l10n.describe(failure),
     };

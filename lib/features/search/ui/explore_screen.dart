@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/app/routes.dart';
 import 'package:app/core/config/app_config.dart';
 import 'package:app/core/location/location_service.dart';
@@ -33,6 +35,35 @@ class ExploreScreen extends ConsumerStatefulWidget {
 class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   late final TextEditingController _locationController;
   bool _locating = false;
+
+  /// Suggestions follow the typing, after a short pause so each keystroke
+  /// does not become a Google Places request.
+  Timer? _suggestTimer;
+  static const _suggestDelay = Duration(milliseconds: 400);
+  static const _suggestMinLength = 3;
+
+  void _onQueryChanged(String query) {
+    final notifier = ref.read(placeSearchProvider.notifier);
+    _suggestTimer?.cancel();
+    if (query.trim().isEmpty) {
+      notifier.clear();
+    } else {
+      notifier.updateQuery(query);
+      if (query.trim().length >= _suggestMinLength) {
+        _suggestTimer = Timer(_suggestDelay, () {
+          if (mounted) notifier.search(query);
+        });
+      }
+    }
+    setState(() {});
+  }
+
+  /// The search icon or the keyboard's search key: right away.
+  void _searchNow(String query) {
+    _suggestTimer?.cancel();
+    ref.read(placeSearchProvider.notifier).search(query);
+  }
+
   LocationFailure? _locationFailure;
 
   /// Searches around the phone's position. Asks for location permission
@@ -76,6 +107,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   @override
   void dispose() {
+    _suggestTimer?.cancel();
     _locationController.dispose();
     super.dispose();
   }
@@ -108,6 +140,24 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           body: state.vehicleType == null
               ? l10n.exploreEmptyBody
               : l10n.exploreNoMatchingBody,
+          // A way out of an empty result: every vehicle, then a wider area.
+          action: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (state.vehicleType != null)
+                SecondaryButton(
+                  label: l10n.exploreShowAllVehicles,
+                  onPressed: () => notifier.selectVehicleType(null),
+                ),
+              if (state.vehicleType != null && notifier.widerRadiusKm != null)
+                const Gap.sm(),
+              if (notifier.widerRadiusKm != null)
+                SecondaryButton(
+                  label: l10n.exploreWidenArea(notifier.widerRadiusKm!.round()),
+                  onPressed: notifier.widenArea,
+                ),
+            ],
+          ),
         ),
       );
     } else {
@@ -125,29 +175,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Gap.md(),
-                  Row(
-                    children: [
-                      ExcludeSemantics(
-                        child: Icon(
-                          Icons.place_outlined,
-                          size: AppSize.iconSmall,
-                          color: context.colors.textSecondary,
-                        ),
-                      ),
-                      const Gap.xs(),
-                      Expanded(
-                        child: Text(
-                          l10n.exploreNear(state.origin.label),
-                          style: context.text.bodySmall.copyWith(
-                            color: context.colors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Gap.md(),
                   AppTextField(
                     label: l10n.exploreLocationLabel,
+                    showLabel: false,
                     controller: _locationController,
                     hintText: l10n.exploreLocationHint,
                     helperText: _locationController.text.isEmpty
@@ -169,19 +199,33 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                           IconButton(
                             tooltip: l10n.exploreLocationClear,
                             onPressed: () {
+                              _suggestTimer?.cancel();
                               _locationController.clear();
-                              placeNotifier.updateQuery('');
+                              placeNotifier.clear();
                               setState(() {});
                             },
                             icon: const Icon(Icons.clear),
                           ),
+                        // Search around the phone: asked only when tapped.
+                        IconButton(
+                          tooltip: l10n.exploreUseMyLocation,
+                          onPressed: _locating ? null : _useMyLocation,
+                          color: context.colors.primary,
+                          icon: _locating
+                              ? SizedBox.square(
+                                  dimension: AppSize.spinner,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: AppSize.focusBorderWidth,
+                                    semanticsLabel: l10n.exploreLocating,
+                                  ),
+                                )
+                              : const Icon(Icons.my_location),
+                        ),
                         IconButton(
                           tooltip: l10n.exploreSearchLocation,
                           onPressed: placeState.isLoading
                               ? null
-                              : () => placeNotifier.search(
-                                  _locationController.text,
-                                ),
+                              : () => _searchNow(_locationController.text),
                           icon: placeState.isLoading
                               ? SizedBox.square(
                                   dimension: AppSize.spinner,
@@ -198,28 +242,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                     keyboardType: TextInputType.streetAddress,
                     textCapitalization: TextCapitalization.words,
                     textInputAction: TextInputAction.search,
-                    onChanged: (query) {
-                      placeNotifier.updateQuery(query);
-                      setState(() {});
-                    },
-                    onSubmitted: placeNotifier.search,
+                    onChanged: _onQueryChanged,
+                    onSubmitted: _searchNow,
                   ),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton.icon(
-                      onPressed: _locating ? null : _useMyLocation,
-                      icon: _locating
-                          ? SizedBox.square(
-                              dimension: AppSize.spinner,
-                              child: CircularProgressIndicator(
-                                strokeWidth: AppSize.focusBorderWidth,
-                                semanticsLabel: l10n.exploreLocating,
-                              ),
-                            )
-                          : const Icon(Icons.my_location),
-                      label: Text(l10n.exploreUseMyLocation),
-                    ),
-                  ),
+                  const Gap.md(),
                   if (_locationFailure case final failure?)
                     AppBanner(
                       tone: StatusTone.warning,
@@ -253,28 +279,45 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                     ),
                   // One scrolling row of vehicle types, "All vehicles" first.
                   // The time is chosen on the facility (Choose time).
-                  if (state.vehicleTypes.isNotEmpty)
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          ...[
-                            AppFilterChip(
-                              label: l10n.exploreAllVehicles,
-                              isSelected: state.vehicleType == null,
-                              onPressed: () => notifier.selectVehicleType(null),
-                            ),
-                            for (final type in state.vehicleTypes) ...[
-                              const Gap.sm(),
+                  if (state.vehicleTypes.isNotEmpty && !placeState.hasSearched)
+                    // The row fades out at the right edge, so a cut-off chip
+                    // reads as "scroll for more" rather than a mistake.
+                    ShaderMask(
+                      blendMode: BlendMode.dstIn,
+                      shaderCallback: (bounds) => const LinearGradient(
+                        colors: [
+                          Colors.black,
+                          Colors.black,
+                          Colors.transparent,
+                        ],
+                        stops: [0, 0.88, 1],
+                      ).createShader(bounds),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsetsDirectional.only(
+                          end: AppSpace.xl,
+                        ),
+                        child: Row(
+                          children: [
+                            ...[
                               AppFilterChip(
-                                label: type.name,
-                                isSelected: state.vehicleType == type.code,
+                                label: l10n.exploreAllVehicles,
+                                isSelected: state.vehicleType == null,
                                 onPressed: () =>
-                                    notifier.selectVehicleType(type.code),
+                                    notifier.selectVehicleType(null),
                               ),
+                              for (final type in state.vehicleTypes) ...[
+                                const Gap.sm(),
+                                AppFilterChip(
+                                  label: type.name,
+                                  isSelected: state.vehicleType == type.code,
+                                  onPressed: () =>
+                                      notifier.selectVehicleType(type.code),
+                                ),
+                              ],
                             ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                 ],
@@ -287,6 +330,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                     state: placeState,
                     onRetry: () => placeNotifier.search(placeState.query),
                     onSelected: (suggestion) {
+                      _suggestTimer?.cancel();
                       _locationController.text = suggestion.name;
                       placeNotifier.clear();
                       setState(() {});
@@ -322,15 +366,8 @@ class _LocationSearchResults extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
 
-    if (state.isLoading) {
-      return Center(
-        child: CircularProgressIndicator(
-          strokeWidth: AppSize.focusBorderWidth,
-          semanticsLabel: l10n.exploreSearchingLocations,
-        ),
-      );
-    }
-
+    final colors = context.colors;
+    final text = context.text;
     final failure = state.failure;
     if (failure != null) {
       return SingleChildScrollView(
@@ -338,53 +375,116 @@ class _LocationSearchResults extends StatelessWidget {
       );
     }
 
-    if (state.isInvalidQuery) {
-      return Center(child: Text(l10n.exploreLocationRequired));
-    }
-
-    if (state.suggestions.isEmpty) {
-      return Center(
-        child: Text(l10n.exploreLocationNoResults, textAlign: TextAlign.center),
+    // One panel right under the search box, like a dropdown: a row while
+    // searching, then the places Google Maps suggests.
+    final Widget body;
+    if (state.isLoading) {
+      body = Padding(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: Row(
+          children: [
+            SizedBox.square(
+              dimension: AppSize.spinner,
+              child: CircularProgressIndicator(
+                strokeWidth: AppSize.focusBorderWidth,
+                semanticsLabel: l10n.exploreSearchingLocations,
+              ),
+            ),
+            const Gap.md(),
+            Text(
+              l10n.exploreSearchingLocations,
+              style: text.bodySmall.copyWith(color: colors.textSecondary),
+            ),
+          ],
+        ),
       );
-    }
-
-    return Column(
-      children: [
-        Expanded(
-          child: ListView.separated(
-            itemCount: state.suggestions.length,
-            separatorBuilder: (_, _) => const Gap.md(),
-            itemBuilder: (context, index) {
-              final suggestion = state.suggestions[index];
-              return AppCard(
-                onTap: () => onSelected(suggestion),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    } else if (state.isInvalidQuery) {
+      body = Padding(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: Text(l10n.exploreLocationRequired, style: text.bodySmall),
+      );
+    } else if (state.suggestions.isEmpty) {
+      body = Padding(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: Text(l10n.exploreLocationNoResults, style: text.bodySmall),
+      );
+    } else {
+      body = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (index, suggestion) in state.suggestions.indexed) ...[
+            if (index > 0) Divider(height: 1, color: colors.border),
+            InkWell(
+              onTap: () => onSelected(suggestion),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.lg,
+                  vertical: AppSpace.md,
+                ),
+                child: Row(
                   children: [
-                    Text(suggestion.name, style: context.text.body),
-                    const Gap.xs(),
-                    Text(
-                      suggestion.address,
-                      style: context.text.bodySmall.copyWith(
-                        color: context.colors.textSecondary,
+                    Icon(
+                      Icons.place_outlined,
+                      size: AppSize.iconSmall,
+                      color: colors.primary,
+                    ),
+                    const Gap.md(),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            suggestion.name,
+                            style: text.body.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            suggestion.address,
+                            style: text.bodySmall.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              );
-            },
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-          child: Text(
-            l10n.exploreGoogleMapsAttribution,
-            style: context.text.bodySmall.copyWith(
-              color: context.colors.textSecondary,
+              ),
+            ),
+          ],
+          Divider(height: 1, color: colors.border),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.lg,
+              vertical: AppSpace.sm,
+            ),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(
+                l10n.exploreGoogleMapsAttribution,
+                style: text.bodySmall.copyWith(color: colors.textSecondary),
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      );
+    }
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(top: AppSpace.xs, bottom: AppSpace.xl),
+      child: Material(
+        color: colors.surface,
+        elevation: 4,
+        shadowColor: colors.shadow,
+        borderRadius: AppRadius.controlAll,
+        clipBehavior: Clip.antiAlias,
+        child: body,
+      ),
     );
   }
 }
@@ -424,9 +524,26 @@ class _Results extends StatelessWidget {
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: AppSpace.xl),
-        itemCount: state.items.length + 1,
-        separatorBuilder: (_, _) => const Gap.md(),
+        itemCount: state.items.length + 2,
+        separatorBuilder: (_, index) =>
+            index == 0 ? const Gap.sm() : const Gap.md(),
         itemBuilder: (context, index) {
+          // What the list shows, and in which order.
+          if (index == 0) {
+            return Padding(
+              padding: const EdgeInsets.only(top: AppSpace.md),
+              child: Text(
+                state.hasMore
+                    ? l10n.exploreResultsMore(state.items.length)
+                    : l10n.exploreResultsCount(state.items.length),
+                style: context.text.bodySmall.copyWith(
+                  color: context.colors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            );
+          }
+          index -= 1;
           if (index < state.items.length) {
             final lot = state.items[index];
             final card = FacilityCard(

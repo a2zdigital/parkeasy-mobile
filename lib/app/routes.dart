@@ -18,6 +18,9 @@ abstract final class Routes {
   static const String profileEdit = '$profile/edit';
   static const String profileHelp = '$profile/help';
 
+  /// Everything the person has given the app, read-only.
+  static const String profileDetails = '$profile/details';
+
   /// The gate, for someone an owner made an attendant.
   static const String gate = '$profile/gate';
 
@@ -47,6 +50,7 @@ abstract final class Routes {
   static const String ownerProfileHelp = '$ownerProfile/help';
   static const String ownerProfileDocuments = '$ownerProfile/documents';
   static const String ownerProfileGst = '$ownerProfile/gst';
+  static const String ownerProfileDetails = '$ownerProfile/details';
 
   static const String ownerFacilityNew = '$ownerFacilities/new';
 

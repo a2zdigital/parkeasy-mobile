@@ -33,6 +33,7 @@ import 'package:app/features/parking_lot/ui/parking_lot_screen.dart';
 import 'package:app/features/payment/ui/payment_screen.dart';
 import 'package:app/features/profile/ui/complete_profile_screen.dart';
 import 'package:app/features/profile/ui/edit_profile_screen.dart';
+import 'package:app/features/profile/ui/my_details_screen.dart';
 import 'package:app/features/profile/ui/profile_screen.dart';
 import 'package:app/features/search/ui/explore_screen.dart';
 import 'package:app/features/support/ui/help_screen.dart';
@@ -210,6 +211,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                     builder: (context, state) => const GateScreen(),
                   ),
                   GoRoute(
+                    path: 'details',
+                    builder: (context, state) => const MyDetailsScreen(),
+                  ),
+                  GoRoute(
                     path: 'help',
                     builder: (context, state) => const HelpScreen(),
                     routes: [
@@ -344,6 +349,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'gst',
                     builder: (context, state) => const OwnerGstScreen(),
+                  ),
+                  GoRoute(
+                    path: 'details',
+                    builder: (context, state) => const MyDetailsScreen(),
                   ),
                   GoRoute(
                     path: 'edit',

@@ -83,6 +83,8 @@ class BookingsNotifier extends AutoDisposeNotifier<BookingsState> {
     BookingStatus.confirmed,
   ];
 
+  static const _maxParallel = 2;
+
   int _generation = 0;
   bool _disposed = false;
   late CustomerBookingTab _tab;
@@ -209,19 +211,33 @@ class BookingsNotifier extends AutoDisposeNotifier<BookingsState> {
     required bool useCursors,
   }) async {
     final repository = ref.read(bookingRepositoryProvider);
-    return Future.wait(
-      statuses.map((status) async {
-        try {
-          final page = await repository.mine(
-            status: status,
-            cursor: useCursors ? _cursors[status] : null,
-          );
-          return _BookingPageResult.success(status, page);
-        } on ApiException catch (failure) {
-          return _BookingPageResult.failed(status, failure);
-        }
-      }),
-    );
+    final generation = _generation;
+    final pending = statuses.toList();
+    final results = <_BookingPageResult>[];
+
+    // A few at a time: sent all together, the last ones wait behind the
+    // others on a slow server and time out, which fails the whole tab.
+    for (var start = 0; start < pending.length; start += _maxParallel) {
+      // Another tab or a newer load took over: its requests go first, and
+      // the caller drops these results.
+      if (_disposed || generation != _generation) break;
+      results.addAll(
+        await Future.wait(
+          pending.skip(start).take(_maxParallel).map((status) async {
+            try {
+              final page = await repository.mine(
+                status: status,
+                cursor: useCursors ? _cursors[status] : null,
+              );
+              return _BookingPageResult.success(status, page);
+            } on ApiException catch (failure) {
+              return _BookingPageResult.failed(status, failure);
+            }
+          }),
+        ),
+      );
+    }
+    return results;
   }
 
   List<Booking> _mergePages(

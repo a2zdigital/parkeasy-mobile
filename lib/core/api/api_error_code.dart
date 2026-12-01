@@ -38,6 +38,7 @@ enum ApiErrorCode {
   parkingLotUnderReview('PARKING_LOT_UNDER_REVIEW'),
   inventoryPoolExists('INVENTORY_POOL_EXISTS'),
   parkingLotLocationLocked('PARKING_LOT_LOCATION_LOCKED'),
+  invalidRateCombination('INVALID_RATE_COMBINATION'),
 
   // Availability and quote
   parkingLotNotBookable('PARKING_LOT_NOT_BOOKABLE'),

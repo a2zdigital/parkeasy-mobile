@@ -57,6 +57,16 @@ class ProfileScreen extends ConsumerWidget {
 
     return AppScaffold(
       title: l10n.profileTitle,
+      // Everything the person has given the app, in one place.
+      actions: [
+        IconButton(
+          tooltip: l10n.myDetailsTitle,
+          icon: const Icon(Icons.badge_outlined),
+          onPressed: () => context.push(
+            user.isOwner ? Routes.ownerProfileDetails : Routes.profileDetails,
+          ),
+        ),
+      ],
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -95,14 +105,6 @@ class ProfileScreen extends ConsumerWidget {
                     title: l10n.profileGate,
                     subtitle: l10n.profileGateHint,
                     onTap: () => context.push(Routes.gate),
-                  ),
-                // Apply, or see an application waiting for review.
-                if (!user.isOwner)
-                  AppListRow(
-                    icon: Icons.storefront_outlined,
-                    title: l10n.profileOwnerApplication,
-                    subtitle: l10n.profileOwnerApplicationHint,
-                    onTap: () => context.push(Routes.owner),
                   ),
                 if (user.isOwner)
                   AppListRow(

@@ -27,6 +27,7 @@ class AppTextField extends StatelessWidget {
     this.onChanged,
     this.onSubmitted,
     this.reserveMessageLine = true,
+    this.showLabel = true,
     super.key,
   });
 
@@ -56,6 +57,10 @@ class AppTextField extends StatelessWidget {
   /// field stands alone and the blank line would only look like a gap.
   final bool reserveMessageLine;
 
+  /// False hides the label above the field where the hint already says it
+  /// (a search box); screen readers still read the label.
+  final bool showLabel;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -71,13 +76,15 @@ class AppTextField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        ExcludeSemantics(
-          child: Text(
-            label,
-            style: text.label.copyWith(color: colors.textSecondary),
+        if (showLabel) ...[
+          ExcludeSemantics(
+            child: Text(
+              label,
+              style: text.label.copyWith(color: colors.textSecondary),
+            ),
           ),
-        ),
-        const Gap.xs(),
+          const Gap.xs(),
+        ],
         TextField(
           controller: controller,
           focusNode: focusNode,
