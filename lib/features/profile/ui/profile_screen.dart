@@ -57,6 +57,8 @@ class ProfileScreen extends ConsumerWidget {
 
     return AppScaffold(
       title: l10n.profileTitle,
+      centerTitle: true,
+      headerOverlap: AppSize.profileOverlap,
       // Everything the person has given the app, in one place.
       actions: [
         IconButton(
@@ -70,7 +72,6 @@ class ProfileScreen extends ConsumerWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Gap.lg(),
           FadeSlideIn(
             child: _Header(
               name: user.name,
@@ -88,7 +89,7 @@ class ProfileScreen extends ConsumerWidget {
               ],
             ),
           ),
-          const Gap.xl(),
+          const Gap.lg(),
           FadeSlideIn(
             index: 1,
             child: AppListGroup(
@@ -150,7 +151,9 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
-/// The person at the top of Profile: initials, name, and how to reach them.
+/// The person at the top of Profile: their photo circle (their initials,
+/// as there are no photos) over the edge of a card with their name and how
+/// to reach them.
 class _Header extends StatelessWidget {
   const _Header({required this.name, required this.rows});
 
@@ -161,71 +164,83 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final text = context.text;
-    final l10n = context.l10n;
+    const half = AppSize.profilePhoto / 2;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: AppRadius.cardAll,
-        border: Border.all(color: colors.border),
-        boxShadow: AppShadows.card(colors),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpace.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                AppAvatar(name: name),
-                const Gap.lg(),
-                Expanded(
-                  child: Text(
-                    name ?? l10n.profileNameMissing,
-                    style: text.h2,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            const Gap.lg(),
-            const Divider(height: AppSize.borderWidth),
-            for (final (icon, label, value) in rows)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpace.md),
-                child: MergeSemantics(
-                  child: Row(
-                    children: [
-                      Icon(
-                        icon,
-                        size: AppSize.iconSmall,
-                        color: colors.textSecondary,
-                      ),
-                      const Gap.md(),
-                      Text(
-                        label,
-                        style: text.bodySmall.copyWith(
+    return Stack(
+      alignment: Alignment.topCenter,
+      children: [
+        Container(
+          margin: const EdgeInsets.only(top: half),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.lg,
+            half + AppSpace.md,
+            AppSpace.lg,
+            AppSpace.lg,
+          ),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: AppRadius.cardAll,
+            border: Border.all(color: colors.border),
+            boxShadow: AppShadows.card(colors),
+          ),
+          child: Column(
+            children: [
+              Text(
+                name ?? context.l10n.profileNameMissing,
+                style: text.h1,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const Gap.xs(),
+              for (final (icon, label, value) in rows)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.md),
+                  child: MergeSemantics(
+                    child: Row(
+                      children: [
+                        Icon(
+                          icon,
+                          size: AppSize.iconSmall,
                           color: colors.textSecondary,
                         ),
-                      ),
-                      const Gap.lg(),
-                      Expanded(
-                        child: Text(
-                          value,
-                          style: text.body,
-                          textAlign: TextAlign.end,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        const Gap.md(),
+                        Text(
+                          label,
+                          style: text.bodySmall.copyWith(
+                            color: colors.textSecondary,
+                          ),
                         ),
-                      ),
-                    ],
+                        const Gap.lg(),
+                        Expanded(
+                          child: Text(
+                            value,
+                            style: text.body,
+                            textAlign: TextAlign.end,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
-      ),
+        Container(
+          padding: const EdgeInsets.all(AppSpace.xs),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            shape: BoxShape.circle,
+            boxShadow: AppShadows.raised(colors),
+          ),
+          child: AppAvatar(
+            name: name,
+            size: AppSize.profilePhoto - AppSpace.xs * 2,
+          ),
+        ),
+      ],
     );
   }
 }

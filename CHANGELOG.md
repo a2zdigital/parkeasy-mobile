@@ -6,6 +6,12 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- **auth:** Redesigned Welcome, after the brand board: a pin mark, the app name and one line over a city at night, with log in and create account below. "Browse parking first" is removed; direct links to public parking pages still open without signing in. The pin mark also replaces the placeholder on the start-up screen.
+- **auth:** The phone, code, account type and name steps share the Welcome look: a night skyline header with a centred title, and the form on a white sheet. Every step that can go back shows a back button, and the header gets smaller when the keyboard opens.
+- **app:** Customer and owner pages show the city of the sign-in steps by day. Explore greets the person and has its search box over the city, the booking tabs sit over it too, and Profile has a centred title with the person's initials in a circle over a card with their name. Parking details has the facility's name over the city, and other inner pages have plain sky. On short screens, and with the keyboard open, the header is only the title bar. On wide screens the pages are centred.
+- **app:** Selected tabs and filters are filled in bright blue, and the main earnings card is blue, not navy.
+- **explore:** The parking list now reaches the tab bar; it used to stop early and leave empty space below.
+- **parking:** Opening hours and spaces, for customers and owners, and ratings wrap with large text instead of running off the card.
 - **profile:** My details, opened from the icon on Profile: personal details and, for owners and applicants, the business, documents and GST registrations.
 - **owner:** Add a property document to a facility before sending it for review; it is also a step in the new "Get your parking live" checklist.
 - **owner:** A pending application shows what happens next, and the owner area opens by itself once it is approved. A rejected one says what to fix and can be sent again.

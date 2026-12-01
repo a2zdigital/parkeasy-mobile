@@ -1,5 +1,6 @@
 import 'package:app/app/routes.dart';
 import 'package:app/app/tab_shell.dart';
+import 'package:app/core/widgets/brand_chrome.dart';
 import 'package:app/features/auth/state/phone_sign_in_notifier.dart';
 import 'package:app/features/auth/state/registration_role.dart';
 import 'package:app/features/auth/state/session_controller.dart';
@@ -237,7 +238,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.owner,
-        builder: (context, state) => const OwnerApplicationScreen(),
+        builder: (context, state) =>
+            const BrandChrome(child: OwnerApplicationScreen()),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>

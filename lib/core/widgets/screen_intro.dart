@@ -39,36 +39,6 @@ class AppIconTile extends StatelessWidget {
   }
 }
 
-/// The top of a single-task screen (sign in, enter the code): an icon that
-/// says what the step is about, a large title and one line of explanation.
-class ScreenIntro extends StatelessWidget {
-  const ScreenIntro({
-    required this.icon,
-    required this.title,
-    required this.body,
-    super.key,
-  });
-
-  final IconData icon;
-  final String title;
-  final String body;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      AppIconTile(icon: icon, size: 56),
-      const Gap.lg(),
-      Text(title, style: context.text.h1),
-      const Gap.sm(),
-      Text(
-        body,
-        style: context.text.body.copyWith(color: context.colors.textSecondary),
-      ),
-    ],
-  );
-}
-
 /// A small reassurance line with a lock, under a form that asks for
 /// something personal.
 class PrivacyNote extends StatelessWidget {

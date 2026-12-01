@@ -192,61 +192,71 @@ class IdentityCardsSection extends ConsumerWidget {
                       ),
                     ),
                     if (card == null)
-                      TextButton(
-                        onPressed: busy
-                            ? null
-                            : () async {
-                                final withOtp =
-                                    kind == IdentityCardKind.aadhaar &&
-                                    (ref
-                                            .read(ownerDocumentsProvider)
-                                            .valueOrNull
-                                            ?.identity
-                                            .aadhaarNeedsOtp ??
-                                        false);
-                                final saved =
+                      // With large text the label wraps, and the card's
+                      // name keeps its room.
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+                        ),
+                        child: TextButton(
+                          onPressed: busy
+                              ? null
+                              : () async {
+                                  final withOtp =
+                                      kind == IdentityCardKind.aadhaar &&
+                                      (ref
+                                              .read(ownerDocumentsProvider)
+                                              .valueOrNull
+                                              ?.identity
+                                              .aadhaarNeedsOtp ??
+                                          false);
+                                  final saved =
+                                      await showModalBottomSheet<String>(
+                                        context: context,
+                                        isScrollControlled: true,
+                                        builder: (context) => withOtp
+                                            ? const _AadhaarCardSheet()
+                                            : _IdentityCardSheet(kind: kind),
+                                      );
+                                  if (saved == null || !context.mounted) return;
+                                  // Aadhaar done: straight on to the PAN details.
+                                  if (saved == _AadhaarCardSheet.addPan &&
+                                      cardOf(
+                                            ref
+                                                    .read(
+                                                      ownerDocumentsProvider,
+                                                    )
+                                                    .valueOrNull
+                                                    ?.documents ??
+                                                const <OwnerDocument>[],
+                                            IdentityCardKind.pan,
+                                          ) ==
+                                          null) {
                                     await showModalBottomSheet<String>(
                                       context: context,
                                       isScrollControlled: true,
-                                      builder: (context) => withOtp
-                                          ? const _AadhaarCardSheet()
-                                          : _IdentityCardSheet(kind: kind),
+                                      builder: (context) =>
+                                          const _IdentityCardSheet(
+                                            kind: IdentityCardKind.pan,
+                                          ),
                                     );
-                                if (saved == null || !context.mounted) return;
-                                // Aadhaar done: straight on to the PAN details.
-                                if (saved == _AadhaarCardSheet.addPan &&
-                                    cardOf(
-                                          ref
-                                                  .read(ownerDocumentsProvider)
-                                                  .valueOrNull
-                                                  ?.documents ??
-                                              const <OwnerDocument>[],
-                                          IdentityCardKind.pan,
-                                        ) ==
-                                        null) {
-                                  await showModalBottomSheet<String>(
-                                    context: context,
-                                    isScrollControlled: true,
-                                    builder: (context) =>
-                                        const _IdentityCardSheet(
-                                          kind: IdentityCardKind.pan,
-                                        ),
+                                    if (!context.mounted) return;
+                                  }
+                                  final now =
+                                      ref
+                                          .read(ownerDocumentsProvider)
+                                          .valueOrNull
+                                          ?.documents ??
+                                      const <OwnerDocument>[];
+                                  final both = IdentityCardKind.values.every(
+                                    (kind) => cardOf(now, kind) != null,
                                   );
-                                  if (!context.mounted) return;
-                                }
-                                final now =
-                                    ref
-                                        .read(ownerDocumentsProvider)
-                                        .valueOrNull
-                                        ?.documents ??
-                                    const <OwnerDocument>[];
-                                final both = IdentityCardKind.values.every(
-                                  (kind) => cardOf(now, kind) != null,
-                                );
-                                if (both) onComplete?.call();
-                              },
-                        child: Text(
-                          l10n.identityAddCard(cardLabel(l10n, kind)),
+                                  if (both) onComplete?.call();
+                                },
+                          child: Text(
+                            l10n.identityAddCard(cardLabel(l10n, kind)),
+                            textAlign: TextAlign.center,
+                          ),
                         ),
                       )
                     else if (canRemove)

@@ -218,10 +218,13 @@ class FacilityScreen extends ConsumerWidget {
                                           style: text.h3,
                                         ),
                                       ),
-                                      Text(
-                                        l10n.lotSpaces(pool.capacity),
-                                        style: text.bodySmall.copyWith(
-                                          color: colors.textSecondary,
+                                      Expanded(
+                                        child: Text(
+                                          l10n.lotSpaces(pool.capacity),
+                                          textAlign: TextAlign.end,
+                                          style: text.bodySmall.copyWith(
+                                            color: colors.textSecondary,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -276,10 +279,16 @@ class FacilityScreen extends ConsumerWidget {
                                           style: text.bodySmall,
                                         ),
                                       ),
-                                      Text(
-                                        describeDay(i),
-                                        style: text.bodySmall.copyWith(
-                                          color: colors.textSecondary,
+                                      // Wraps with large text instead
+                                      // of running off the card.
+                                      Expanded(
+                                        flex: 2,
+                                        child: Text(
+                                          describeDay(i),
+                                          textAlign: TextAlign.end,
+                                          style: text.bodySmall.copyWith(
+                                            color: colors.textSecondary,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -649,7 +658,15 @@ class _Section extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(child: SectionHeader(title)),
-        if (action != null) TextAction(label: action, onPressed: onAction),
+        if (action != null)
+          // Up to half the row, kept at its end.
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              heightFactor: 1,
+              child: TextAction(label: action, onPressed: onAction),
+            ),
+          ),
       ],
     );
   }

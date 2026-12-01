@@ -37,6 +37,39 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  for (final (name, size, scale) in [
+    ('a small phone', const Size(320, 568), 1.0),
+    ('a small phone with large text', const Size(320, 568), 1.5),
+    ('a phone on its side', const Size(812, 375), 1.0),
+    ('a tablet', const Size(1024, 1366), 1.0),
+  ]) {
+    testWidgets('the welcome screen on $name', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final h = Harness();
+      final container = h.container();
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(container: container, child: const App()),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      // Every way in is on screen without scrolling.
+      for (final label in ['Log in', 'Create account']) {
+        expect(find.text(label).hitTestable(), findsOneWidget, reason: label);
+      }
+      // And the tagline can be scrolled to.
+      final tagline = find.text('Find parking. Park smarter.');
+      await tester.ensureVisible(tagline);
+      await tester.pumpAndSettle();
+      expect(tagline.hitTestable(), findsOneWidget);
+    });
+  }
+
   testWidgets('customer screens', (tester) async {
     final h = Harness(token: validToken());
     h.http.stubs['/parking-lots'] = searchJson([summaryJson()]);

@@ -4,7 +4,7 @@ import 'package:app/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
 /// Two to four mutually exclusive views of the same list (Upcoming / Past,
-/// Requests / Confirmed …). Equal widths; a white thumb slides to the
+/// Requests / Confirmed …). Equal widths; a blue thumb slides to the
 /// selected segment.
 class AppSegmentedControl<T> extends StatelessWidget {
   const AppSegmentedControl({
@@ -31,8 +31,10 @@ class AppSegmentedControl<T> extends StatelessWidget {
       height: AppSize.controlHeight,
       padding: const EdgeInsets.all(AppSpace.xs),
       decoration: BoxDecoration(
-        color: colors.surfaceSubtle,
+        color: colors.surface,
         borderRadius: AppRadius.controlAll,
+        border: Border.all(color: colors.border),
+        boxShadow: AppShadows.card(colors),
       ),
       child: Stack(
         children: [
@@ -48,9 +50,8 @@ class AppSegmentedControl<T> extends StatelessWidget {
               heightFactor: 1,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: colors.surface,
+                  color: colors.primary,
                   borderRadius: AppRadius.smallAll,
-                  boxShadow: AppShadows.card(colors),
                 ),
               ),
             ),
@@ -73,7 +74,7 @@ class AppSegmentedControl<T> extends StatelessWidget {
                           style: text.bodySmall.copyWith(
                             fontWeight: FontWeight.w600,
                             color: value == selected
-                                ? colors.textPrimary
+                                ? colors.onPrimary
                                 : colors.textSecondary,
                           ),
                           child: Text(

@@ -1,4 +1,5 @@
 import 'package:app/core/theme/app_theme.dart';
+import 'package:app/core/widgets/brand_chrome.dart';
 import 'package:app/features/booking/state/bookings_notifier.dart';
 import 'package:app/features/notifications/state/notifications_notifier.dart';
 import 'package:app/l10n/l10n.dart';
@@ -110,23 +111,25 @@ class CustomerShell extends ConsumerWidget {
     final l10n = context.l10n;
     final unread = ref.watch(unreadCountProvider).valueOrNull ?? 0;
 
-    return TabShell(
-      navigationShell: navigationShell,
-      // Bookings change at the gate (check-in, check-out) on another phone:
-      // read them again whenever the tab is opened.
-      onSelected: (index) {
-        if (index == 1) ref.invalidate(bookingsProvider);
-      },
-      items: [
-        TabItem(icon: Icons.explore_outlined, label: l10n.tabExplore),
-        TabItem(icon: Icons.event_note_outlined, label: l10n.tabBookings),
-        TabItem(
-          icon: Icons.notifications_outlined,
-          label: l10n.tabActivity,
-          badge: unread,
-        ),
-        TabItem(icon: Icons.person_outline, label: l10n.tabProfile),
-      ],
+    return BrandChrome(
+      child: TabShell(
+        navigationShell: navigationShell,
+        // Bookings change at the gate (check-in, check-out) on another phone:
+        // read them again whenever the tab is opened.
+        onSelected: (index) {
+          if (index == 1) ref.invalidate(bookingsProvider);
+        },
+        items: [
+          TabItem(icon: Icons.explore_outlined, label: l10n.tabExplore),
+          TabItem(icon: Icons.event_note_outlined, label: l10n.tabBookings),
+          TabItem(
+            icon: Icons.notifications_outlined,
+            label: l10n.tabActivity,
+            badge: unread,
+          ),
+          TabItem(icon: Icons.person_outline, label: l10n.tabProfile),
+        ],
+      ),
     );
   }
 }
@@ -142,21 +145,26 @@ class OwnerShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
 
-    return TabShell(
-      navigationShell: navigationShell,
-      items: [
-        TabItem(icon: Icons.event_note_outlined, label: l10n.ownerTabBookings),
-        TabItem(
-          icon: Icons.local_parking_outlined,
-          label: l10n.ownerTabFacilities,
-        ),
-        TabItem(
-          icon: Icons.account_balance_wallet_outlined,
-          label: l10n.ownerTabEarnings,
-        ),
-        TabItem(icon: Icons.notifications_outlined, label: l10n.tabActivity),
-        TabItem(icon: Icons.person_outline, label: l10n.tabProfile),
-      ],
+    return BrandChrome(
+      child: TabShell(
+        navigationShell: navigationShell,
+        items: [
+          TabItem(
+            icon: Icons.event_note_outlined,
+            label: l10n.ownerTabBookings,
+          ),
+          TabItem(
+            icon: Icons.local_parking_outlined,
+            label: l10n.ownerTabFacilities,
+          ),
+          TabItem(
+            icon: Icons.account_balance_wallet_outlined,
+            label: l10n.ownerTabEarnings,
+          ),
+          TabItem(icon: Icons.notifications_outlined, label: l10n.tabActivity),
+          TabItem(icon: Icons.person_outline, label: l10n.tabProfile),
+        ],
+      ),
     );
   }
 }

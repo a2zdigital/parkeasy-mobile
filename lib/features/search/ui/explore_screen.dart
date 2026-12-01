@@ -16,6 +16,8 @@ import 'package:app/core/widgets/app_filter_chip.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/app_text_field.dart';
 import 'package:app/core/widgets/state_views.dart';
+import 'package:app/features/auth/state/session_controller.dart';
+import 'package:app/features/auth/state/session_state.dart';
 import 'package:app/features/search/data/models/location_suggestion.dart';
 import 'package:app/features/search/state/explore_notifier.dart';
 import 'package:app/features/search/state/place_search_notifier.dart';
@@ -121,6 +123,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final placeNotifier = ref.read(placeSearchProvider.notifier);
     final config = ref.watch(appConfigProvider);
     final failure = state.failure;
+    // Guests have no name to greet.
+    final firstName = switch (ref.watch(sessionControllerProvider)) {
+      SignedIn(:final user) => user.name?.trim().split(RegExp(r'\s+')).first,
+      _ => null,
+    };
 
     final Widget results;
     if (state.isLoading) {
@@ -165,187 +172,198 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     }
 
     return AppScaffold(
-      title: l10n.tabExplore,
+      title: l10n.exploreTitle,
+      greeting: firstName == null ? null : l10n.exploreGreeting(firstName),
       scrollable: false,
-      body: Column(
-        children: [
-          Flexible(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Gap.md(),
-                  AppTextField(
-                    label: l10n.exploreLocationLabel,
-                    showLabel: false,
-                    controller: _locationController,
-                    hintText: l10n.exploreLocationHint,
-                    helperText: _locationController.text.isEmpty
-                        ? null
-                        : l10n.exploreLocationHelper,
-                    reserveMessageLine: false,
-                    errorText: placeState.isInvalidQuery
-                        ? l10n.exploreLocationRequired
-                        : null,
-                    prefixIcon: Icon(
-                      Icons.place_outlined,
-                      size: AppSize.iconSmall,
-                      color: context.colors.textSecondary,
-                    ),
-                    suffixIcon: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_locationController.text.isNotEmpty)
+      headerOverlap: AppSize.controlOverlap,
+      // The search takes the height it needs, up to half; the results get
+      // all the rest. (As two flexible halves, whatever the search did not
+      // use was left empty under the results.)
+      body: LayoutBuilder(
+        builder: (context, room) => Column(
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: room.maxHeight / 2),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Gap.md(),
+                    AppTextField(
+                      label: l10n.exploreLocationLabel,
+                      showLabel: false,
+                      floating: true,
+                      controller: _locationController,
+                      hintText: l10n.exploreLocationHint,
+                      helperText: _locationController.text.isEmpty
+                          ? null
+                          : l10n.exploreLocationHelper,
+                      reserveMessageLine: false,
+                      errorText: placeState.isInvalidQuery
+                          ? l10n.exploreLocationRequired
+                          : null,
+                      prefixIcon: Icon(
+                        Icons.place_outlined,
+                        size: AppSize.iconSmall,
+                        color: context.colors.textSecondary,
+                      ),
+                      suffixIcon: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_locationController.text.isNotEmpty)
+                            IconButton(
+                              tooltip: l10n.exploreLocationClear,
+                              onPressed: () {
+                                _suggestTimer?.cancel();
+                                _locationController.clear();
+                                placeNotifier.clear();
+                                setState(() {});
+                              },
+                              icon: const Icon(Icons.clear),
+                            ),
+                          // Search around the phone: asked only when tapped.
                           IconButton(
-                            tooltip: l10n.exploreLocationClear,
-                            onPressed: () {
-                              _suggestTimer?.cancel();
-                              _locationController.clear();
-                              placeNotifier.clear();
-                              setState(() {});
-                            },
-                            icon: const Icon(Icons.clear),
+                            tooltip: l10n.exploreUseMyLocation,
+                            onPressed: _locating ? null : _useMyLocation,
+                            color: context.colors.primary,
+                            icon: _locating
+                                ? SizedBox.square(
+                                    dimension: AppSize.spinner,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: AppSize.focusBorderWidth,
+                                      semanticsLabel: l10n.exploreLocating,
+                                    ),
+                                  )
+                                : const Icon(Icons.my_location),
                           ),
-                        // Search around the phone: asked only when tapped.
-                        IconButton(
-                          tooltip: l10n.exploreUseMyLocation,
-                          onPressed: _locating ? null : _useMyLocation,
-                          color: context.colors.primary,
-                          icon: _locating
-                              ? SizedBox.square(
-                                  dimension: AppSize.spinner,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: AppSize.focusBorderWidth,
-                                    semanticsLabel: l10n.exploreLocating,
-                                  ),
-                                )
-                              : const Icon(Icons.my_location),
-                        ),
-                        IconButton(
-                          tooltip: l10n.exploreSearchLocation,
-                          onPressed: placeState.isLoading
-                              ? null
-                              : () => _searchNow(_locationController.text),
-                          icon: placeState.isLoading
-                              ? SizedBox.square(
-                                  dimension: AppSize.spinner,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: AppSize.focusBorderWidth,
-                                    semanticsLabel:
-                                        l10n.exploreSearchingLocations,
-                                  ),
-                                )
-                              : const Icon(Icons.search),
-                        ),
-                      ],
+                          IconButton(
+                            tooltip: l10n.exploreSearchLocation,
+                            onPressed: placeState.isLoading
+                                ? null
+                                : () => _searchNow(_locationController.text),
+                            icon: placeState.isLoading
+                                ? SizedBox.square(
+                                    dimension: AppSize.spinner,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: AppSize.focusBorderWidth,
+                                      semanticsLabel:
+                                          l10n.exploreSearchingLocations,
+                                    ),
+                                  )
+                                : const Icon(Icons.search),
+                          ),
+                        ],
+                      ),
+                      keyboardType: TextInputType.streetAddress,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.search,
+                      onChanged: _onQueryChanged,
+                      onSubmitted: _searchNow,
                     ),
-                    keyboardType: TextInputType.streetAddress,
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.search,
-                    onChanged: _onQueryChanged,
-                    onSubmitted: _searchNow,
-                  ),
-                  const Gap.md(),
-                  if (_locationFailure case final failure?)
-                    AppBanner(
-                      tone: StatusTone.warning,
-                      message: switch (failure) {
-                        LocationFailure.serviceOff => l10n.locationServiceOff,
-                        LocationFailure.denied => l10n.locationDenied,
-                        LocationFailure.deniedForever =>
-                          l10n.locationDeniedForever,
-                        LocationFailure.unavailable => l10n.locationUnavailable,
-                      },
-                    ),
-                  if (_locationFailure == LocationFailure.deniedForever)
-                    TextAction(
-                      label: l10n.locationOpenSettings,
-                      onPressed: () =>
-                          ref.read(locationServiceProvider).openSettings(),
-                    ),
-                  if (state.origin.latitude != config.searchOrigin.latitude ||
-                      state.origin.longitude != config.searchOrigin.longitude)
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: TextAction(
-                        label: l10n.exploreUseDefaultLocation,
-                        onPressed: () {
-                          _locationController.clear();
-                          placeNotifier.clear();
-                          setState(() {});
-                          notifier.useDefaultOrigin();
+                    const Gap.md(),
+                    if (_locationFailure case final failure?)
+                      AppBanner(
+                        tone: StatusTone.warning,
+                        message: switch (failure) {
+                          LocationFailure.serviceOff => l10n.locationServiceOff,
+                          LocationFailure.denied => l10n.locationDenied,
+                          LocationFailure.deniedForever =>
+                            l10n.locationDeniedForever,
+                          LocationFailure.unavailable =>
+                            l10n.locationUnavailable,
                         },
                       ),
-                    ),
-                  // One scrolling row of vehicle types, "All vehicles" first.
-                  // The time is chosen on the facility (Choose time).
-                  if (state.vehicleTypes.isNotEmpty && !placeState.hasSearched)
-                    // The row fades out at the right edge, so a cut-off chip
-                    // reads as "scroll for more" rather than a mistake.
-                    ShaderMask(
-                      blendMode: BlendMode.dstIn,
-                      shaderCallback: (bounds) => const LinearGradient(
-                        colors: [
-                          Colors.black,
-                          Colors.black,
-                          Colors.transparent,
-                        ],
-                        stops: [0, 0.88, 1],
-                      ).createShader(bounds),
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsetsDirectional.only(
-                          end: AppSpace.xl,
-                        ),
-                        child: Row(
-                          children: [
-                            ...[
-                              AppFilterChip(
-                                label: l10n.exploreAllVehicles,
-                                isSelected: state.vehicleType == null,
-                                onPressed: () =>
-                                    notifier.selectVehicleType(null),
-                              ),
-                              for (final type in state.vehicleTypes) ...[
-                                const Gap.sm(),
-                                AppFilterChip(
-                                  label: type.name,
-                                  isSelected: state.vehicleType == type.code,
-                                  onPressed: () =>
-                                      notifier.selectVehicleType(type.code),
-                                ),
-                              ],
-                            ],
-                          ],
+                    if (_locationFailure == LocationFailure.deniedForever)
+                      TextAction(
+                        label: l10n.locationOpenSettings,
+                        onPressed: () =>
+                            ref.read(locationServiceProvider).openSettings(),
+                      ),
+                    if (state.origin.latitude != config.searchOrigin.latitude ||
+                        state.origin.longitude != config.searchOrigin.longitude)
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextAction(
+                          label: l10n.exploreUseDefaultLocation,
+                          onPressed: () {
+                            _locationController.clear();
+                            placeNotifier.clear();
+                            setState(() {});
+                            notifier.useDefaultOrigin();
+                          },
                         ),
                       ),
-                    ),
-                ],
+                    // One scrolling row of vehicle types, "All vehicles" first.
+                    // The time is chosen on the facility (Choose time).
+                    if (state.vehicleTypes.isNotEmpty &&
+                        !placeState.hasSearched)
+                      // The row fades out at the right edge, so a cut-off chip
+                      // reads as "scroll for more" rather than a mistake.
+                      ShaderMask(
+                        blendMode: BlendMode.dstIn,
+                        shaderCallback: (bounds) => const LinearGradient(
+                          colors: [
+                            Colors.black,
+                            Colors.black,
+                            Colors.transparent,
+                          ],
+                          stops: [0, 0.88, 1],
+                        ).createShader(bounds),
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsetsDirectional.only(
+                            end: AppSpace.xl,
+                          ),
+                          child: Row(
+                            children: [
+                              ...[
+                                AppFilterChip(
+                                  label: l10n.exploreAllVehicles,
+                                  isSelected: state.vehicleType == null,
+                                  onPressed: () =>
+                                      notifier.selectVehicleType(null),
+                                ),
+                                for (final type in state.vehicleTypes) ...[
+                                  const Gap.sm(),
+                                  AppFilterChip(
+                                    label: type.name,
+                                    isSelected: state.vehicleType == type.code,
+                                    onPressed: () =>
+                                        notifier.selectVehicleType(type.code),
+                                  ),
+                                ],
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
-          ),
-          Expanded(
-            child: placeState.hasSearched
-                ? _LocationSearchResults(
-                    state: placeState,
-                    onRetry: () => placeNotifier.search(placeState.query),
-                    onSelected: (suggestion) {
-                      _suggestTimer?.cancel();
-                      _locationController.text = suggestion.name;
-                      placeNotifier.clear();
-                      setState(() {});
-                      notifier.selectOrigin(
-                        SearchOrigin(
-                          latitude: suggestion.latitude,
-                          longitude: suggestion.longitude,
-                          label: suggestion.name,
-                        ),
-                      );
-                    },
-                  )
-                : RefreshIndicator(onRefresh: notifier.load, child: results),
-          ),
-        ],
+            Expanded(
+              child: placeState.hasSearched
+                  ? _LocationSearchResults(
+                      state: placeState,
+                      onRetry: () => placeNotifier.search(placeState.query),
+                      onSelected: (suggestion) {
+                        _suggestTimer?.cancel();
+                        _locationController.text = suggestion.name;
+                        placeNotifier.clear();
+                        setState(() {});
+                        notifier.selectOrigin(
+                          SearchOrigin(
+                            latitude: suggestion.latitude,
+                            longitude: suggestion.longitude,
+                            label: suggestion.name,
+                          ),
+                        );
+                      },
+                    )
+                  : RefreshIndicator(onRefresh: notifier.load, child: results),
+            ),
+          ],
+        ),
       ),
     );
   }

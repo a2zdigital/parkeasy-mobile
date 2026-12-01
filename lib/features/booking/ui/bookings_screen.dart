@@ -152,6 +152,7 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
     return AppScaffold(
       title: l10n.tabBookings,
       scrollable: false,
+      headerOverlap: AppSize.controlOverlap,
       body: Column(
         children: [
           const Gap.md(),

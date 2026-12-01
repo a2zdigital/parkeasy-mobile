@@ -78,6 +78,7 @@ class SecondaryButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.isLoading = false,
+    this.onNavy = false,
     super.key,
   });
 
@@ -85,9 +86,13 @@ class SecondaryButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool isLoading;
 
+  /// Light outline and label, for the navy surface.
+  final bool onNavy;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final content = onNavy ? colors.onNavy : colors.primary;
 
     return _Busy(
       isLoading: isLoading,
@@ -102,24 +107,32 @@ class SecondaryButton extends StatelessWidget {
           shape: const WidgetStatePropertyAll(
             RoundedRectangleBorder(borderRadius: AppRadius.controlAll),
           ),
-          side: WidgetStatePropertyAll(BorderSide(color: colors.borderControl)),
+          side: WidgetStatePropertyAll(
+            BorderSide(
+              color: onNavy
+                  ? colors.onNavy.withValues(alpha: 0.5)
+                  : colors.borderControl,
+            ),
+          ),
           textStyle: WidgetStatePropertyAll(context.text.button),
           foregroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.disabled)
                 ? colors.textDisabled
-                : colors.primary,
+                : content,
           ),
-          backgroundColor: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.pressed)
-                ? colors.surfaceSubtle
-                : colors.surface,
-          ),
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            final pressed = states.contains(WidgetState.pressed);
+            if (onNavy) {
+              return colors.onNavy.withValues(alpha: pressed ? 0.16 : 0.06);
+            }
+            return pressed ? colors.surfaceSubtle : colors.surface;
+          }),
           overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         ),
         child: _Label(
           label: label,
           isLoading: isLoading,
-          spinnerColor: colors.primary,
+          spinnerColor: content,
         ),
       ),
     );

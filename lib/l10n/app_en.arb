@@ -1,25 +1,12 @@
 {
   "@@locale": "en",
-  "launchTitle": "Welcome to {appName}",
-  "@launchTitle": {
-    "placeholders": {
-      "appName": {
-        "type": "String"
-      }
-    }
-  },
-  "launchTagline": "Find parking nearby, see the price, and book in a minute.",
+  "launchTagline": "Find parking. Park smarter.",
   "launchGetStarted": "Get started",
-  "launchPointNearby": "Find parking near where you are going",
-  "launchPointPrice": "The full price before you book",
-  "launchPointCheckIn": "Check in with a code, no paper ticket",
   "phoneTitle": "Sign in or create an account",
-  "phoneBody": "Enter your mobile number. We'll send a one-time code by SMS.",
+  "phoneBody": "We'll text a one-time code to your mobile.",
   "phoneAccountHint": "New here? Your account is created after you verify your number.",
   "launchLogIn": "Log in",
   "launchCreateAccount": "Create account",
-  "launchBrowse": "Browse parking first",
-  "launchAccountHint": "Sign in or create an account with your mobile number.",
   "registrationRoleTitle": "Choose how to use the app",
   "registrationRoleQuestion": "How would you like to use {appName}?",
   "@registrationRoleQuestion": {
@@ -83,7 +70,7 @@
   "otpResent": "A new code is on its way.",
   "otpChangeNumber": "Change number",
   "nameTitle": "Complete your profile",
-  "nameBody": "Add a name for your bookings and save it to finish setting up your profile.",
+  "nameBody": "Add your name to finish setting up your account.",
   "nameVerifiedPhone": "Verified mobile number",
   "nameLabel": "Full name (required)",
   "nameRequired": "Enter your name.",
@@ -178,6 +165,15 @@
     }
   },
   "exploreLocationLabel": "Search location",
+  "exploreTitle": "Find parking",
+  "exploreGreeting": "Hi, {name}",
+  "@exploreGreeting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "exploreLocationHint": "Where are you going?",
   "exploreLocationHelper": "Choose a matching place to search nearby.",
   "exploreLocationRequired": "Enter at least two characters to find a place.",

@@ -19,6 +19,44 @@ abstract final class AppSize {
   /// Below this width the compact screen padding is used.
   static const double compactWidth = 360;
 
+  /// Welcome content stays this narrow on tablets and wide windows.
+  static const double readableWidth = 480;
+
+  /// Below this height the sign-in header drops its mark.
+  static const double shortHeight = 640;
+
+  /// A signed-in page's header keeps its large title and hero only when the page
+  /// has at least this much height, after the tab bar and keyboard.
+  static const double roomyHeight = 600;
+
+  /// Signed-in pages stay this narrow on tablets and wide windows.
+  static const double contentWidth = 640;
+
+  /// A signed-in tab's header, without the status bar: where the page's
+  /// first card is over its foot, and where nothing is.
+  static const double dayHeader = 194;
+  static const double dayHeaderPlain = 148;
+
+  /// The tallest building in it.
+  static const double dayCity = 76;
+
+  /// How far it reaches behind a search box or tabs, and behind the
+  /// profile card with its photo circle.
+  static const double controlOverlap = 38;
+  static const double profileOverlap = 84;
+
+  /// Its title bar with a greeting above the title.
+  static const double greetingBarHeight = 72;
+
+  /// The photo circle on Profile.
+  static const double profilePhoto = 92;
+
+  /// The mark above a sign-in step.
+  static const double headerMark = 64;
+
+  /// The mark on the welcome screen.
+  static const double welcomeMark = 112;
+
   static const double touchTarget = 48;
   static const double primaryButtonHeight = 52;
   static const double controlHeight = 48;
@@ -46,6 +84,12 @@ abstract final class AppRadius {
     Radius.circular(control),
   );
   static const BorderRadius cardAll = BorderRadius.all(Radius.circular(card));
+  static const BorderRadius sheetTop = BorderRadius.vertical(
+    top: Radius.circular(sheet),
+  );
+  static const BorderRadius sheetBottom = BorderRadius.vertical(
+    bottom: Radius.circular(sheet),
+  );
   static const BorderRadius pillAll = BorderRadius.all(Radius.circular(pill));
 }
 

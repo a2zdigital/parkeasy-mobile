@@ -28,6 +28,7 @@ class AppTextField extends StatelessWidget {
     this.onSubmitted,
     this.reserveMessageLine = true,
     this.showLabel = true,
+    this.floating = false,
     super.key,
   });
 
@@ -61,6 +62,10 @@ class AppTextField extends StatelessWidget {
   /// (a search box); screen readers still read the label.
   final bool showLabel;
 
+  /// Lifts the field off what is behind it with a shadow in place of its
+  /// resting outline: the search box over the city.
+  final bool floating;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -85,48 +90,58 @@ class AppTextField extends StatelessWidget {
           ),
           const Gap.xs(),
         ],
-        TextField(
-          controller: controller,
-          focusNode: focusNode,
-          enabled: enabled,
-          autofocus: autofocus,
-          keyboardType: keyboardType,
-          textInputAction: textInputAction,
-          textCapitalization: textCapitalization,
-          inputFormatters: inputFormatters,
-          autofillHints: autofillHints,
-          onChanged: onChanged,
-          onSubmitted: onSubmitted,
-          style: text.body,
-          cursorColor: colors.primary,
-          decoration: InputDecoration(
-            // Read by screen readers; the visible label is the Text above.
-            semanticCounterText: '',
-            labelText: null,
-            hintText: hintText,
-            hintStyle: text.body.copyWith(color: colors.textSecondary),
-            prefixText: prefixText,
-            prefixStyle: text.body,
-            prefixIcon: prefixIcon,
-            suffixIcon: suffixIcon,
-            filled: true,
-            fillColor: enabled ? colors.surface : colors.surfaceSubtle,
-            constraints: const BoxConstraints(minHeight: AppSize.inputHeight),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.lg,
-              vertical: AppSpace.md,
-            ),
-            enabledBorder: border(
-              hasError ? colors.danger.solid : colors.borderControl,
-              hasError ? AppSize.focusBorderWidth : AppSize.borderWidth,
-            ),
-            focusedBorder: border(
-              hasError ? colors.danger.solid : colors.primary,
-              AppSize.focusBorderWidth,
-            ),
-            disabledBorder: border(colors.border, AppSize.borderWidth),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: AppRadius.controlAll,
+            boxShadow: floating ? AppShadows.raised(colors) : null,
           ),
-        ).withSemanticsLabel(label),
+          child: TextField(
+            controller: controller,
+            focusNode: focusNode,
+            enabled: enabled,
+            autofocus: autofocus,
+            keyboardType: keyboardType,
+            textInputAction: textInputAction,
+            textCapitalization: textCapitalization,
+            inputFormatters: inputFormatters,
+            autofillHints: autofillHints,
+            onChanged: onChanged,
+            onSubmitted: onSubmitted,
+            style: text.body,
+            cursorColor: colors.primary,
+            decoration: InputDecoration(
+              // Read by screen readers; the visible label is the Text above.
+              semanticCounterText: '',
+              labelText: null,
+              hintText: hintText,
+              hintStyle: text.body.copyWith(color: colors.textSecondary),
+              prefixText: prefixText,
+              prefixStyle: text.body,
+              prefixIcon: prefixIcon,
+              suffixIcon: suffixIcon,
+              filled: true,
+              fillColor: enabled ? colors.surface : colors.surfaceSubtle,
+              constraints: const BoxConstraints(minHeight: AppSize.inputHeight),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.lg,
+                vertical: AppSpace.md,
+              ),
+              enabledBorder: border(
+                hasError
+                    ? colors.danger.solid
+                    : floating
+                    ? colors.border
+                    : colors.borderControl,
+                hasError ? AppSize.focusBorderWidth : AppSize.borderWidth,
+              ),
+              focusedBorder: border(
+                hasError ? colors.danger.solid : colors.primary,
+                AppSize.focusBorderWidth,
+              ),
+              disabledBorder: border(colors.border, AppSize.borderWidth),
+            ),
+          ).withSemanticsLabel(label),
+        ),
         if (reserveMessageLine || errorText != null || helperText != null) ...[
           const Gap.xs(),
           _SupportingText(error: errorText, helper: helperText),
