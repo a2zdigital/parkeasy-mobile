@@ -1427,6 +1427,64 @@
       }
     }
   },
+  "parkedTimeLeft": "Time left: {left}. Your parking ends at {time}, and you also have {free} free minutes after that.",
+  "@parkedTimeLeft": {
+    "description": "While parked, before the booked end. left is a duration such as 1 h 5 min.",
+    "placeholders": {
+      "left": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      },
+      "free": {
+        "type": "int"
+      }
+    }
+  },
+  "parkedTimeLeftNoFree": "Time left: {left}. Your parking ends at {time}.",
+  "@parkedTimeLeftNoFree": {
+    "placeholders": {
+      "left": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "parkedFreeTimeLeft": "Your booked time is over. You still have {left} of free time, until {time}. No rush.",
+  "@parkedFreeTimeLeft": {
+    "placeholders": {
+      "left": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "parkedFreeTimeOver": "Your free time is over. Extra time is charged at the facility's rate when you leave.",
+  "durationHoursMinutes": "{hours} h {minutes} min",
+  "@durationHoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "durationMinutes": "{minutes} min",
+  "@durationMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "durationUnderMinute": "under a minute",
   "overstayCharged": "Extra time past your booking: {amount}.",
   "@overstayCharged": {
     "placeholders": {

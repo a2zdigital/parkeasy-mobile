@@ -44,6 +44,9 @@ abstract class Booking with _$Booking {
     /// Time past the booked end and its price; null when there is none.
     Overstay? overstay,
 
+    /// While parked, when the free time after the booked end runs out.
+    @UtcDateTimeConverter() DateTime? freeTimeUntil,
+
     /// Whether the booking's own charge is paid: paid_online, unpaid,
     /// collected_at_facility or due_at_facility. Null from older API builds.
     String? bookingPaymentStatus,

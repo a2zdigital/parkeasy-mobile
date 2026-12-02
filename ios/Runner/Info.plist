@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>ParkEasy uses your location to find parking near you, only when you tap Use my location.</string>
+	<string>VIRAMO uses your location to find parking near you, only when you tap Use my location.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>ParkEasy uses photos you choose to show your parking facility to customers.</string>
+	<string>VIRAMO uses photos you choose to show your parking facility to customers.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>ParkEasy uses the camera to scan a customer's check-in QR code.</string>
+	<string>VIRAMO uses the camera to scan a customer's check-in QR code.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

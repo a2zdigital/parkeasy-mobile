@@ -6,6 +6,8 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- **app:** The app is now called VIRAMO: on the home screen, on every page and in the permission messages. The app ID stays the same, so it updates in place.
+- **booking:** While parked, the booking page counts down calmly: the time left with the free minutes after it, then the free time left, then what happens next.
 - **auth:** Redesigned Welcome, after the brand board: a pin mark, the app name and one line over a city at night, with log in and create account below. "Browse parking first" is removed; direct links to public parking pages still open without signing in. The pin mark also replaces the placeholder on the start-up screen.
 - **auth:** The phone, code, account type and name steps share the Welcome look: a night skyline header with a centred title, and the form on a white sheet. Every step that can go back shows a back button, and the header gets smaller when the keyboard opens.
 - **app:** Customer and owner pages show the city of the sign-in steps by day. Explore greets the person and has its search box over the city, the booking tabs sit over it too, and Profile has a centred title with the person's initials in a circle over a card with their name. Parking details has the facility's name over the city, and other inner pages have plain sky. On short screens, and with the keyboard open, the header is only the title bar. On wide screens the pages are centred.

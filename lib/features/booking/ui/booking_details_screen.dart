@@ -24,6 +24,7 @@ import 'package:app/features/booking/state/bookings_notifier.dart';
 import 'package:app/features/booking/ui/booking_status_chip.dart';
 import 'package:app/features/booking/ui/check_in_code_card.dart';
 import 'package:app/features/booking/ui/live_booking_refresh.dart';
+import 'package:app/features/booking/ui/parked_time_banner.dart';
 import 'package:app/features/booking/ui/price_breakdown.dart';
 import 'package:app/features/booking/ui/rate_booking_card.dart';
 import 'package:app/features/booking/ui/rating_sheet.dart';
@@ -337,6 +338,11 @@ class _Body extends StatelessWidget {
           Reveal(
             child: CheckInCodeCard(code: code, bookingId: booking.id),
           ),
+        ],
+        if (booking.status == BookingStatus.parked &&
+            booking.freeTimeUntil != null) ...[
+          const Gap.md(),
+          ParkedTimeBanner(booking: booking),
         ],
         if (booking.overstay case final extra?) ...[
           const Gap.md(),

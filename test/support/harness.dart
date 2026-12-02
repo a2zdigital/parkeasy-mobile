@@ -267,6 +267,8 @@ Map<String, dynamic> bookingJson({
   String? checkOutCode,
   String? checkedOutAt,
   String? bookingPaymentStatus,
+  String? freeTimeUntil,
+  String? overstayTotal,
   String startAt = '2026-11-02T04:30:00Z',
   String endAt = '2026-11-02T06:30:00Z',
 }) => {
@@ -287,6 +289,14 @@ Map<String, dynamic> bookingJson({
   'check_in_code': checkInCode,
   'check_out_code': checkOutCode,
   'booking_payment_status': ?bookingPaymentStatus,
+  'free_time_until': ?freeTimeUntil,
+  if (overstayTotal != null)
+    'overstay': {
+      'minutes': 40,
+      'parking_amount': overstayTotal,
+      'gst_amount': '0.00',
+      'total_amount': overstayTotal,
+    },
   'start_at': startAt,
   'end_at': endAt,
   'timezone': 'Asia/Kolkata',
