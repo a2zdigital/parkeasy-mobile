@@ -1,6 +1,6 @@
 # Brand Assets
 
-The logo and icon files. **The files in the repository today are placeholders** (a blue disc, and a bar where the wordmark goes). To install the real artwork, save each image under exactly the name below, replacing the placeholder. No code changes.
+The logo and icon files. `logo_mark.png` is an interim pin mark drawn from concept 01 of the brand board. **The other files are still placeholders** (a blue disc, and a bar where the wordmark goes). To install the real artwork, save each image under exactly the name below, replacing the placeholder. No code changes.
 
 | File | What it is | Size and format | Background |
 |---|---|---|---|

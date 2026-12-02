@@ -1,11 +1,10 @@
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
-import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/widgets/api_error_text.dart';
 import 'package:app/core/widgets/app_banner.dart';
 import 'package:app/core/widgets/app_buttons.dart';
-import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/app_text_field.dart';
+import 'package:app/core/widgets/brand_scaffold.dart';
 import 'package:app/features/profile/state/complete_profile_notifier.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -45,20 +44,13 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
     void clear(String _) =>
         ref.read(completeProfileProvider.notifier).clearProblems();
 
-    return AppScaffold(
+    return BrandScaffold(
+      title: l10n.nameTitle,
+      subtitle: l10n.nameBody,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Gap.xxl(),
-          Text(l10n.nameTitle, style: context.text.h1),
           const Gap.sm(),
-          Text(
-            l10n.nameBody,
-            style: context.text.body.copyWith(
-              color: context.colors.textSecondary,
-            ),
-          ),
-          const Gap.xl(),
           AppTextField(
             label: l10n.nameLabel,
             controller: _name,
