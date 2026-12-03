@@ -1,8 +1,39 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Release signing. The upload key's details are in android/key.properties,
+// which is git-ignored and never committed (see docs/process/release.md and
+// android/key.properties.example). Google Play App Signing holds the app
+// signing key; this file only points at the upload key.
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties =
+    Properties().apply {
+        if (keystorePropertiesFile.exists()) {
+            keystorePropertiesFile.inputStream().use { load(it) }
+        }
+    }
+val signingKeys = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+
+/** Why a release build cannot be signed, or null when it can. */
+fun releaseSigningProblem(): String? {
+    if (!keystorePropertiesFile.exists()) {
+        return "android/key.properties is missing."
+    }
+    val missing = signingKeys.filter { keystoreProperties.getProperty(it).isNullOrBlank() }
+    if (missing.isNotEmpty()) {
+        return "android/key.properties has no value for: ${missing.joinToString()}."
+    }
+    val store = rootProject.file(keystoreProperties.getProperty("storeFile"))
+    if (!store.exists()) {
+        return "The keystore named by storeFile in android/key.properties does not exist: $store"
+    }
+    return null
 }
 
 android {
@@ -30,17 +61,59 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        // Only when key.properties is complete. Without it the release
+        // build stops (below); it never falls back to the debug key.
+        if (releaseSigningProblem() == null) {
+            create("release") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                // Read as templates: the values come from the untracked
+                // file, never from this one.
+                storePassword = "${keystoreProperties.getProperty("storePassword")}"
+                keyPassword = "${keystoreProperties.getProperty("keyPassword")}"
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
+            // R8: shrink and obfuscate. proguard-rules.pro keeps what the
+            // Razorpay SDK and the Flutter embedding need at run time.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }
 
 flutter {
     source = "../.."
+}
+
+// A release build without the upload key fails here, with how to fix it,
+// instead of producing an unsigned or debug-signed build.
+gradle.taskGraph.whenReady {
+    val buildsRelease =
+        allTasks.any { it.project == project && it.name.contains("Release") }
+    val problem = releaseSigningProblem()
+    if (buildsRelease && problem != null) {
+        throw GradleException(
+            """
+            |Cannot sign the release build: $problem
+            |
+            |Release builds are signed with the upload key; there is no fallback to the debug key.
+            |1. Get the upload keystore from the technical lead (or create one: docs/process/release.md).
+            |2. Copy android/key.properties.example to android/key.properties.
+            |3. Fill in storeFile, storePassword, keyAlias and keyPassword.
+            |android/key.properties is git-ignored: never commit it or the keystore.
+            """.trimMargin(),
+        )
+    }
 }
 
 // Firebase reads android/app/google-services.json (not in the repository:
