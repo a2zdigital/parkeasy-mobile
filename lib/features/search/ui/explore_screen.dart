@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/app/routes.dart';
 import 'package:app/core/config/app_config.dart';
 import 'package:app/core/location/location_service.dart';
@@ -14,6 +16,8 @@ import 'package:app/core/widgets/app_filter_chip.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/app_text_field.dart';
 import 'package:app/core/widgets/state_views.dart';
+import 'package:app/features/auth/state/session_controller.dart';
+import 'package:app/features/auth/state/session_state.dart';
 import 'package:app/features/search/data/models/location_suggestion.dart';
 import 'package:app/features/search/state/explore_notifier.dart';
 import 'package:app/features/search/state/place_search_notifier.dart';
@@ -33,6 +37,35 @@ class ExploreScreen extends ConsumerStatefulWidget {
 class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   late final TextEditingController _locationController;
   bool _locating = false;
+
+  /// Suggestions follow the typing, after a short pause so each keystroke
+  /// does not become a Google Places request.
+  Timer? _suggestTimer;
+  static const _suggestDelay = Duration(milliseconds: 400);
+  static const _suggestMinLength = 3;
+
+  void _onQueryChanged(String query) {
+    final notifier = ref.read(placeSearchProvider.notifier);
+    _suggestTimer?.cancel();
+    if (query.trim().isEmpty) {
+      notifier.clear();
+    } else {
+      notifier.updateQuery(query);
+      if (query.trim().length >= _suggestMinLength) {
+        _suggestTimer = Timer(_suggestDelay, () {
+          if (mounted) notifier.search(query);
+        });
+      }
+    }
+    setState(() {});
+  }
+
+  /// The search icon or the keyboard's search key: right away.
+  void _searchNow(String query) {
+    _suggestTimer?.cancel();
+    ref.read(placeSearchProvider.notifier).search(query);
+  }
+
   LocationFailure? _locationFailure;
 
   /// Searches around the phone's position. Asks for location permission
@@ -76,6 +109,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   @override
   void dispose() {
+    _suggestTimer?.cancel();
     _locationController.dispose();
     super.dispose();
   }
@@ -89,6 +123,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final placeNotifier = ref.read(placeSearchProvider.notifier);
     final config = ref.watch(appConfigProvider);
     final failure = state.failure;
+    // Guests have no name to greet.
+    final firstName = switch (ref.watch(sessionControllerProvider)) {
+      SignedIn(:final user) => user.name?.trim().split(RegExp(r'\s+')).first,
+      _ => null,
+    };
 
     final Widget results;
     if (state.isLoading) {
@@ -108,6 +147,24 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           body: state.vehicleType == null
               ? l10n.exploreEmptyBody
               : l10n.exploreNoMatchingBody,
+          // A way out of an empty result: every vehicle, then a wider area.
+          action: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (state.vehicleType != null)
+                SecondaryButton(
+                  label: l10n.exploreShowAllVehicles,
+                  onPressed: () => notifier.selectVehicleType(null),
+                ),
+              if (state.vehicleType != null && notifier.widerRadiusKm != null)
+                const Gap.sm(),
+              if (notifier.widerRadiusKm != null)
+                SecondaryButton(
+                  label: l10n.exploreWidenArea(notifier.widerRadiusKm!.round()),
+                  onPressed: notifier.widenArea,
+                ),
+            ],
+          ),
         ),
       );
     } else {
@@ -115,193 +172,198 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     }
 
     return AppScaffold(
-      title: l10n.tabExplore,
+      title: l10n.exploreTitle,
+      greeting: firstName == null ? null : l10n.exploreGreeting(firstName),
       scrollable: false,
-      body: Column(
-        children: [
-          Flexible(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Gap.md(),
-                  Row(
-                    children: [
-                      ExcludeSemantics(
-                        child: Icon(
-                          Icons.place_outlined,
-                          size: AppSize.iconSmall,
-                          color: context.colors.textSecondary,
-                        ),
+      headerOverlap: AppSize.controlOverlap,
+      // The search takes the height it needs, up to half; the results get
+      // all the rest. (As two flexible halves, whatever the search did not
+      // use was left empty under the results.)
+      body: LayoutBuilder(
+        builder: (context, room) => Column(
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: room.maxHeight / 2),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Gap.md(),
+                    AppTextField(
+                      label: l10n.exploreLocationLabel,
+                      showLabel: false,
+                      floating: true,
+                      controller: _locationController,
+                      hintText: l10n.exploreLocationHint,
+                      helperText: _locationController.text.isEmpty
+                          ? null
+                          : l10n.exploreLocationHelper,
+                      reserveMessageLine: false,
+                      errorText: placeState.isInvalidQuery
+                          ? l10n.exploreLocationRequired
+                          : null,
+                      prefixIcon: Icon(
+                        Icons.place_outlined,
+                        size: AppSize.iconSmall,
+                        color: context.colors.textSecondary,
                       ),
-                      const Gap.xs(),
-                      Expanded(
-                        child: Text(
-                          l10n.exploreNear(state.origin.label),
-                          style: context.text.bodySmall.copyWith(
-                            color: context.colors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Gap.md(),
-                  AppTextField(
-                    label: l10n.exploreLocationLabel,
-                    controller: _locationController,
-                    hintText: l10n.exploreLocationHint,
-                    helperText: l10n.exploreLocationHelper,
-                    errorText: placeState.isInvalidQuery
-                        ? l10n.exploreLocationRequired
-                        : null,
-                    prefixIcon: Icon(
-                      Icons.place_outlined,
-                      size: AppSize.iconSmall,
-                      color: context.colors.textSecondary,
-                    ),
-                    suffixIcon: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_locationController.text.isNotEmpty)
+                      suffixIcon: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_locationController.text.isNotEmpty)
+                            IconButton(
+                              tooltip: l10n.exploreLocationClear,
+                              onPressed: () {
+                                _suggestTimer?.cancel();
+                                _locationController.clear();
+                                placeNotifier.clear();
+                                setState(() {});
+                              },
+                              icon: const Icon(Icons.clear),
+                            ),
+                          // Search around the phone: asked only when tapped.
                           IconButton(
-                            tooltip: l10n.exploreLocationClear,
-                            onPressed: () {
-                              _locationController.clear();
-                              placeNotifier.updateQuery('');
-                              setState(() {});
-                            },
-                            icon: const Icon(Icons.clear),
+                            tooltip: l10n.exploreUseMyLocation,
+                            onPressed: _locating ? null : _useMyLocation,
+                            color: context.colors.primary,
+                            icon: _locating
+                                ? SizedBox.square(
+                                    dimension: AppSize.spinner,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: AppSize.focusBorderWidth,
+                                      semanticsLabel: l10n.exploreLocating,
+                                    ),
+                                  )
+                                : const Icon(Icons.my_location),
                           ),
-                        IconButton(
-                          tooltip: l10n.exploreSearchLocation,
-                          onPressed: placeState.isLoading
-                              ? null
-                              : () => placeNotifier.search(
-                                  _locationController.text,
-                                ),
-                          icon: placeState.isLoading
-                              ? SizedBox.square(
-                                  dimension: AppSize.spinner,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: AppSize.focusBorderWidth,
-                                    semanticsLabel:
-                                        l10n.exploreSearchingLocations,
-                                  ),
-                                )
-                              : const Icon(Icons.search),
-                        ),
-                      ],
+                          IconButton(
+                            tooltip: l10n.exploreSearchLocation,
+                            onPressed: placeState.isLoading
+                                ? null
+                                : () => _searchNow(_locationController.text),
+                            icon: placeState.isLoading
+                                ? SizedBox.square(
+                                    dimension: AppSize.spinner,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: AppSize.focusBorderWidth,
+                                      semanticsLabel:
+                                          l10n.exploreSearchingLocations,
+                                    ),
+                                  )
+                                : const Icon(Icons.search),
+                          ),
+                        ],
+                      ),
+                      keyboardType: TextInputType.streetAddress,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.search,
+                      onChanged: _onQueryChanged,
+                      onSubmitted: _searchNow,
                     ),
-                    keyboardType: TextInputType.streetAddress,
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.search,
-                    onChanged: (query) {
-                      placeNotifier.updateQuery(query);
-                      setState(() {});
-                    },
-                    onSubmitted: placeNotifier.search,
-                  ),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton.icon(
-                      onPressed: _locating ? null : _useMyLocation,
-                      icon: _locating
-                          ? SizedBox.square(
-                              dimension: AppSize.spinner,
-                              child: CircularProgressIndicator(
-                                strokeWidth: AppSize.focusBorderWidth,
-                                semanticsLabel: l10n.exploreLocating,
-                              ),
-                            )
-                          : const Icon(Icons.my_location),
-                      label: Text(l10n.exploreUseMyLocation),
-                    ),
-                  ),
-                  if (_locationFailure case final failure?)
-                    AppBanner(
-                      tone: StatusTone.warning,
-                      message: switch (failure) {
-                        LocationFailure.serviceOff => l10n.locationServiceOff,
-                        LocationFailure.denied => l10n.locationDenied,
-                        LocationFailure.deniedForever =>
-                          l10n.locationDeniedForever,
-                        LocationFailure.unavailable => l10n.locationUnavailable,
-                      },
-                    ),
-                  if (_locationFailure == LocationFailure.deniedForever)
-                    TextAction(
-                      label: l10n.locationOpenSettings,
-                      onPressed: () =>
-                          ref.read(locationServiceProvider).openSettings(),
-                    ),
-                  if (state.origin.latitude != config.searchOrigin.latitude ||
-                      state.origin.longitude != config.searchOrigin.longitude)
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: TextAction(
-                        label: l10n.exploreUseDefaultLocation,
-                        onPressed: () {
-                          _locationController.clear();
-                          placeNotifier.clear();
-                          setState(() {});
-                          notifier.useDefaultOrigin();
+                    const Gap.md(),
+                    if (_locationFailure case final failure?)
+                      AppBanner(
+                        tone: StatusTone.warning,
+                        message: switch (failure) {
+                          LocationFailure.serviceOff => l10n.locationServiceOff,
+                          LocationFailure.denied => l10n.locationDenied,
+                          LocationFailure.deniedForever =>
+                            l10n.locationDeniedForever,
+                          LocationFailure.unavailable =>
+                            l10n.locationUnavailable,
                         },
                       ),
-                    ),
-                  // One scrolling row: when, then which vehicle.
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _WindowFilter(
-                          window: state.window,
-                          onChanged: notifier.selectWindow,
+                    if (_locationFailure == LocationFailure.deniedForever)
+                      TextAction(
+                        label: l10n.locationOpenSettings,
+                        onPressed: () =>
+                            ref.read(locationServiceProvider).openSettings(),
+                      ),
+                    if (state.origin.latitude != config.searchOrigin.latitude ||
+                        state.origin.longitude != config.searchOrigin.longitude)
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextAction(
+                          label: l10n.exploreUseDefaultLocation,
+                          onPressed: () {
+                            _locationController.clear();
+                            placeNotifier.clear();
+                            setState(() {});
+                            notifier.useDefaultOrigin();
+                          },
                         ),
-                        if (state.vehicleTypes.isNotEmpty) ...[
-                          const Gap.sm(),
-                          AppFilterChip(
-                            label: l10n.exploreAllVehicles,
-                            isSelected: state.vehicleType == null,
-                            onPressed: () => notifier.selectVehicleType(null),
-                          ),
-                          for (final type in state.vehicleTypes) ...[
-                            const Gap.sm(),
-                            AppFilterChip(
-                              label: type.name,
-                              isSelected: state.vehicleType == type.code,
-                              onPressed: () =>
-                                  notifier.selectVehicleType(type.code),
-                            ),
+                      ),
+                    // One scrolling row of vehicle types, "All vehicles" first.
+                    // The time is chosen on the facility (Choose time).
+                    if (state.vehicleTypes.isNotEmpty &&
+                        !placeState.hasSearched)
+                      // The row fades out at the right edge, so a cut-off chip
+                      // reads as "scroll for more" rather than a mistake.
+                      ShaderMask(
+                        blendMode: BlendMode.dstIn,
+                        shaderCallback: (bounds) => const LinearGradient(
+                          colors: [
+                            Colors.black,
+                            Colors.black,
+                            Colors.transparent,
                           ],
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
+                          stops: [0, 0.88, 1],
+                        ).createShader(bounds),
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsetsDirectional.only(
+                            end: AppSpace.xl,
+                          ),
+                          child: Row(
+                            children: [
+                              ...[
+                                AppFilterChip(
+                                  label: l10n.exploreAllVehicles,
+                                  isSelected: state.vehicleType == null,
+                                  onPressed: () =>
+                                      notifier.selectVehicleType(null),
+                                ),
+                                for (final type in state.vehicleTypes) ...[
+                                  const Gap.sm(),
+                                  AppFilterChip(
+                                    label: type.name,
+                                    isSelected: state.vehicleType == type.code,
+                                    onPressed: () =>
+                                        notifier.selectVehicleType(type.code),
+                                  ),
+                                ],
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
-          ),
-          Expanded(
-            child: placeState.hasSearched
-                ? _LocationSearchResults(
-                    state: placeState,
-                    onRetry: () => placeNotifier.search(placeState.query),
-                    onSelected: (suggestion) {
-                      _locationController.text = suggestion.name;
-                      placeNotifier.clear();
-                      setState(() {});
-                      notifier.selectOrigin(
-                        SearchOrigin(
-                          latitude: suggestion.latitude,
-                          longitude: suggestion.longitude,
-                          label: suggestion.name,
-                        ),
-                      );
-                    },
-                  )
-                : RefreshIndicator(onRefresh: notifier.load, child: results),
-          ),
-        ],
+            Expanded(
+              child: placeState.hasSearched
+                  ? _LocationSearchResults(
+                      state: placeState,
+                      onRetry: () => placeNotifier.search(placeState.query),
+                      onSelected: (suggestion) {
+                        _suggestTimer?.cancel();
+                        _locationController.text = suggestion.name;
+                        placeNotifier.clear();
+                        setState(() {});
+                        notifier.selectOrigin(
+                          SearchOrigin(
+                            latitude: suggestion.latitude,
+                            longitude: suggestion.longitude,
+                            label: suggestion.name,
+                          ),
+                        );
+                      },
+                    )
+                  : RefreshIndicator(onRefresh: notifier.load, child: results),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -322,15 +384,8 @@ class _LocationSearchResults extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
 
-    if (state.isLoading) {
-      return Center(
-        child: CircularProgressIndicator(
-          strokeWidth: AppSize.focusBorderWidth,
-          semanticsLabel: l10n.exploreSearchingLocations,
-        ),
-      );
-    }
-
+    final colors = context.colors;
+    final text = context.text;
     final failure = state.failure;
     if (failure != null) {
       return SingleChildScrollView(
@@ -338,53 +393,116 @@ class _LocationSearchResults extends StatelessWidget {
       );
     }
 
-    if (state.isInvalidQuery) {
-      return Center(child: Text(l10n.exploreLocationRequired));
-    }
-
-    if (state.suggestions.isEmpty) {
-      return Center(
-        child: Text(l10n.exploreLocationNoResults, textAlign: TextAlign.center),
+    // One panel right under the search box, like a dropdown: a row while
+    // searching, then the places Google Maps suggests.
+    final Widget body;
+    if (state.isLoading) {
+      body = Padding(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: Row(
+          children: [
+            SizedBox.square(
+              dimension: AppSize.spinner,
+              child: CircularProgressIndicator(
+                strokeWidth: AppSize.focusBorderWidth,
+                semanticsLabel: l10n.exploreSearchingLocations,
+              ),
+            ),
+            const Gap.md(),
+            Text(
+              l10n.exploreSearchingLocations,
+              style: text.bodySmall.copyWith(color: colors.textSecondary),
+            ),
+          ],
+        ),
       );
-    }
-
-    return Column(
-      children: [
-        Expanded(
-          child: ListView.separated(
-            itemCount: state.suggestions.length,
-            separatorBuilder: (_, _) => const Gap.md(),
-            itemBuilder: (context, index) {
-              final suggestion = state.suggestions[index];
-              return AppCard(
-                onTap: () => onSelected(suggestion),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    } else if (state.isInvalidQuery) {
+      body = Padding(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: Text(l10n.exploreLocationRequired, style: text.bodySmall),
+      );
+    } else if (state.suggestions.isEmpty) {
+      body = Padding(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: Text(l10n.exploreLocationNoResults, style: text.bodySmall),
+      );
+    } else {
+      body = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (index, suggestion) in state.suggestions.indexed) ...[
+            if (index > 0) Divider(height: 1, color: colors.border),
+            InkWell(
+              onTap: () => onSelected(suggestion),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.lg,
+                  vertical: AppSpace.md,
+                ),
+                child: Row(
                   children: [
-                    Text(suggestion.name, style: context.text.body),
-                    const Gap.xs(),
-                    Text(
-                      suggestion.address,
-                      style: context.text.bodySmall.copyWith(
-                        color: context.colors.textSecondary,
+                    Icon(
+                      Icons.place_outlined,
+                      size: AppSize.iconSmall,
+                      color: colors.primary,
+                    ),
+                    const Gap.md(),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            suggestion.name,
+                            style: text.body.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            suggestion.address,
+                            style: text.bodySmall.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              );
-            },
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-          child: Text(
-            l10n.exploreGoogleMapsAttribution,
-            style: context.text.bodySmall.copyWith(
-              color: context.colors.textSecondary,
+              ),
+            ),
+          ],
+          Divider(height: 1, color: colors.border),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.lg,
+              vertical: AppSpace.sm,
+            ),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(
+                l10n.exploreGoogleMapsAttribution,
+                style: text.bodySmall.copyWith(color: colors.textSecondary),
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      );
+    }
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(top: AppSpace.xs, bottom: AppSpace.xl),
+      child: Material(
+        color: colors.surface,
+        elevation: 4,
+        shadowColor: colors.shadow,
+        borderRadius: AppRadius.controlAll,
+        clipBehavior: Clip.antiAlias,
+        child: body,
+      ),
     );
   }
 }
@@ -424,9 +542,26 @@ class _Results extends StatelessWidget {
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: AppSpace.xl),
-        itemCount: state.items.length + 1,
-        separatorBuilder: (_, _) => const Gap.md(),
+        itemCount: state.items.length + 2,
+        separatorBuilder: (_, index) =>
+            index == 0 ? const Gap.sm() : const Gap.md(),
         itemBuilder: (context, index) {
+          // What the list shows, and in which order.
+          if (index == 0) {
+            return Padding(
+              padding: const EdgeInsets.only(top: AppSpace.md),
+              child: Text(
+                state.hasMore
+                    ? l10n.exploreResultsMore(state.items.length)
+                    : l10n.exploreResultsCount(state.items.length),
+                style: context.text.bodySmall.copyWith(
+                  color: context.colors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            );
+          }
+          index -= 1;
           if (index < state.items.length) {
             final lot = state.items[index];
             final card = FacilityCard(
@@ -472,107 +607,6 @@ class _Results extends StatelessWidget {
           return const SizedBox.shrink();
         },
       ),
-    );
-  }
-}
-
-/// Arrival and departure for the search. Empty searches without times;
-/// with times, only facilities with a free space for all of it are shown.
-class _WindowFilter extends StatelessWidget {
-  const _WindowFilter({required this.window, required this.onChanged});
-
-  final SearchWindow? window;
-  final ValueChanged<SearchWindow?> onChanged;
-
-  Future<DateTime?> _pickTime(
-    BuildContext context,
-    DateTime day,
-    TimeOfDay initial,
-    String help,
-  ) async {
-    final time = await showTimePicker(
-      context: context,
-      initialTime: initial,
-      helpText: help,
-    );
-    if (time == null) return null;
-    return DateTime(day.year, day.month, day.day, time.hour, time.minute);
-  }
-
-  Future<void> _choose(BuildContext context) async {
-    final l10n = context.l10n;
-    final now = DateTime.now();
-    final current = window;
-    final day = await showDatePicker(
-      context: context,
-      initialDate: current?.startAt.toLocal() ?? now,
-      firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: now.add(const Duration(days: 90)),
-      helpText: l10n.exploreWhenDate,
-    );
-    if (day == null || !context.mounted) return;
-
-    final suggested = now.add(const Duration(hours: 1));
-    final start = await _pickTime(
-      context,
-      day,
-      TimeOfDay.fromDateTime(current?.startAt.toLocal() ?? suggested),
-      l10n.exploreWhenArrive,
-    );
-    if (start == null || !context.mounted) return;
-
-    var end = await _pickTime(
-      context,
-      day,
-      TimeOfDay.fromDateTime(
-        current?.endAt.toLocal() ?? start.add(const Duration(hours: 2)),
-      ),
-      l10n.exploreWhenLeave,
-    );
-    if (end == null || !context.mounted) return;
-    // Leaving at an earlier clock time means the next day.
-    if (!end.isAfter(start)) end = end.add(const Duration(days: 1));
-
-    if (start.isBefore(now.subtract(const Duration(minutes: 1)))) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.exploreWhenPast)));
-      return;
-    }
-    onChanged(SearchWindow(startAt: start.toUtc(), endAt: end.toUtc()));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final current = window;
-    final dates = MaterialLocalizations.of(context);
-    String label(DateTime time) {
-      final local = time.toLocal();
-      return '${dates.formatShortMonthDay(local)}, '
-          '${dates.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
-    }
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        AppFilterChip(
-          label: current == null
-              ? l10n.exploreWhenAnyTime
-              : l10n.exploreWhenRange(
-                  label(current.startAt),
-                  label(current.endAt),
-                ),
-          isSelected: current != null,
-          onPressed: () => _choose(context),
-        ),
-        if (current != null)
-          IconButton(
-            tooltip: l10n.exploreWhenClear,
-            icon: const Icon(Icons.close),
-            onPressed: () => onChanged(null),
-          ),
-      ],
     );
   }
 }

@@ -8,7 +8,7 @@ Every screen in the first version, and the API call behind it. A screen is in sc
 
 | # | Screen | Main content | API |
 |---|---|---|---|
-| C1 | Welcome | Navy, logo, sign-in or account-creation hint, log in or create an account | — |
+| C1 | Welcome | Centred mark, name and one line over a drawn city at night (`WelcomeScene`); log in or create an account | — |
 | C2 | Account choice and phone | Existing-account login, or role selection followed by phone entry for registration; SMS verification and account-creation explanation | `POST /auth/otp/request` |
 | C3 | Verification code | `OtpField`, resend countdown | `POST /auth/otp/verify` |
 | C4 | Customer details (new users) | Verified mobile number, required name, optional email; owner applicants continue to the owner application | `PATCH /me`, `POST /owner/application` |

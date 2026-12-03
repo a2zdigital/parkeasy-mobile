@@ -1,4 +1,6 @@
 import 'package:app/app/app.dart';
+import 'package:app/app/router.dart';
+import 'package:app/app/routes.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,7 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/harness.dart';
 
-/// A guest browses parking without an account, is asked to sign in only
+/// Welcome has no browse link, but public parking pages still open from a
+/// direct link. A guest there browses without an account, is asked to sign in only
 /// when they try to book, and comes back to the same facility afterwards.
 void main() {
   const lotPath = '/parking-lots/01M4JQSZSNAVTVCMS8A7AJ0WJ9';
@@ -17,12 +20,14 @@ void main() {
     final h = Harness();
     h.http.stubs['/parking-lots'] = searchJson([summaryJson()]);
     h.http.stubs[lotPath] = lotJson();
+    final container = h.container();
+    addTearDown(container.dispose);
     await tester.pumpWidget(
-      ProviderScope(overrides: h.overrides, child: const App()),
+      UncontrolledProviderScope(container: container, child: const App()),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Browse parking first'));
+    container.read(routerProvider).go(Routes.explore);
     await tester.pumpAndSettle();
 
     // Public search and details, without a token and without asking for
@@ -69,11 +74,13 @@ void main() {
   testWidgets('a guest who opens Bookings is asked to sign in', (tester) async {
     final h = Harness();
     h.http.stubs['/parking-lots'] = searchJson([summaryJson()]);
+    final container = h.container();
+    addTearDown(container.dispose);
     await tester.pumpWidget(
-      ProviderScope(overrides: h.overrides, child: const App()),
+      UncontrolledProviderScope(container: container, child: const App()),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Browse parking first'));
+    container.read(routerProvider).go(Routes.explore);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Bookings'));

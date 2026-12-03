@@ -10,6 +10,7 @@ import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_card.dart';
 import 'package:app/core/widgets/app_list_row.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
+import 'package:app/core/widgets/brand_chrome.dart';
 import 'package:app/core/widgets/state_views.dart';
 import 'package:app/core/widgets/status_chip.dart';
 import 'package:app/features/booking/ui/rate_booking_card.dart';
@@ -55,6 +56,10 @@ class ParkingLotScreen extends ConsumerWidget {
       ),
       data: (lot) => AppScaffold(
         title: '',
+        hero: PageHero(
+          title: lot.name,
+          subtitle: '${lot.addressLine}, ${lot.city} ${lot.postalCode}',
+        ),
         body: _Details(lot: lot),
         bottom: lot.pools.isEmpty
             ? null
@@ -91,44 +96,22 @@ class _Details extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Gap.sm(),
-        Text(lot.name, style: text.h1),
+        // The name and address are the page's hero.
         if (lot.rating.average case final average?) ...[
           const Gap.xs(),
           Row(
             children: [
               Icon(Icons.star_rounded, size: 18, color: colors.warning.solid),
               const Gap.xs(),
-              Text(
-                l10n.ratingSummary(average, lot.rating.count),
-                style: text.bodySmall.copyWith(color: colors.textSecondary),
+              Flexible(
+                child: Text(
+                  l10n.ratingSummary(average, lot.rating.count),
+                  style: text.bodySmall.copyWith(color: colors.textSecondary),
+                ),
               ),
             ],
           ),
         ],
-        const Gap.sm(),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ExcludeSemantics(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 1),
-                child: Icon(
-                  Icons.place_outlined,
-                  size: AppSize.iconSmall,
-                  color: colors.textSecondary,
-                ),
-              ),
-            ),
-            const Gap.xs(),
-            Expanded(
-              child: Text(
-                '${lot.addressLine}, ${lot.city} ${lot.postalCode}',
-                style: text.bodySmall.copyWith(color: colors.textSecondary),
-              ),
-            ),
-          ],
-        ),
         if (lot.photos.isNotEmpty) ...[
           const Gap.md(),
           PhotoStrip(photos: lot.photos),
@@ -279,10 +262,13 @@ class _PoolCard extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text(pool.vehicleType.name, style: text.h3)),
-              Text(
-                l10n.lotSpaces(pool.capacity),
-                style: text.bodySmall.copyWith(
-                  color: context.colors.textSecondary,
+              Expanded(
+                child: Text(
+                  l10n.lotSpaces(pool.capacity),
+                  textAlign: TextAlign.end,
+                  style: text.bodySmall.copyWith(
+                    color: context.colors.textSecondary,
+                  ),
                 ),
               ),
             ],
@@ -345,10 +331,15 @@ class _HoursCard extends StatelessWidget {
                       style: text.bodySmall,
                     ),
                   ),
-                  Text(
-                    _describe(l10n, day, locale),
-                    style: text.bodySmall.copyWith(
-                      color: context.colors.textSecondary,
+                  // Wraps with large text instead of running off the card.
+                  Expanded(
+                    flex: 2,
+                    child: Text(
+                      _describe(l10n, day, locale),
+                      textAlign: TextAlign.end,
+                      style: text.bodySmall.copyWith(
+                        color: context.colors.textSecondary,
+                      ),
                     ),
                   ),
                 ],

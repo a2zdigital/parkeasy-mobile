@@ -1,13 +1,13 @@
 import 'package:app/app/routes.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
-import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/widgets/api_error_text.dart';
 import 'package:app/core/widgets/app_banner.dart';
 import 'package:app/core/widgets/app_buttons.dart';
-import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/app_text_field.dart';
+import 'package:app/core/widgets/brand_scaffold.dart';
 import 'package:app/core/widgets/countdown_builder.dart';
+import 'package:app/core/widgets/screen_intro.dart';
 import 'package:app/features/auth/state/phone_number.dart';
 import 'package:app/features/auth/state/phone_sign_in_notifier.dart';
 import 'package:app/features/auth/state/registration_role.dart';
@@ -53,28 +53,19 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
       }
     });
 
-    return AppScaffold(
-      title: '',
+    return BrandScaffold(
+      title: l10n.phoneTitle,
+      subtitle: l10n.phoneBody,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Gap.lg(),
-          Text(l10n.phoneTitle, style: context.text.h1),
           const Gap.sm(),
-          Text(
-            l10n.phoneBody,
-            style: context.text.body.copyWith(
-              color: context.colors.textSecondary,
-            ),
-          ),
-          const Gap.xl(),
           AppTextField(
             label: l10n.phoneLabel,
             controller: _controller,
             autofocus: true,
             enabled: !state.isSubmitting,
             prefixText: '${PhoneNumber.countryCode} ',
-            helperText: l10n.phoneHelper,
             errorText: state.isPhoneInvalid ? l10n.phoneInvalid : null,
             keyboardType: TextInputType.phone,
             textInputAction: TextInputAction.done,
@@ -87,6 +78,8 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
                 ref.read(phoneSignInProvider.notifier).clearProblems(),
             onSubmitted: (_) => _submit(),
           ),
+          const Gap.sm(),
+          PrivacyNote(text: l10n.phonePrivacy),
           if (failure != null) ...[
             const Gap.md(),
             if (retryAt != null)

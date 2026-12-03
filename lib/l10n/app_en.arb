@@ -1,25 +1,12 @@
 {
   "@@locale": "en",
-  "launchTitle": "Welcome to {appName}",
-  "@launchTitle": {
-    "placeholders": {
-      "appName": {
-        "type": "String"
-      }
-    }
-  },
-  "launchTagline": "Find parking nearby, see the price, and book in a minute.",
+  "launchTagline": "Find parking. Park smarter.",
   "launchGetStarted": "Get started",
-  "launchPointNearby": "Find parking near where you are going",
-  "launchPointPrice": "The full price before you book",
-  "launchPointCheckIn": "Check in with a code, no paper ticket",
   "phoneTitle": "Sign in or create an account",
-  "phoneBody": "Enter your mobile number. We'll send a one-time code by SMS.",
+  "phoneBody": "We'll text a one-time code to your mobile.",
   "phoneAccountHint": "New here? Your account is created after you verify your number.",
   "launchLogIn": "Log in",
   "launchCreateAccount": "Create account",
-  "launchBrowse": "Browse parking first",
-  "launchAccountHint": "Sign in or create an account with your mobile number.",
   "registrationRoleTitle": "Choose how to use the app",
   "registrationRoleQuestion": "How would you like to use {appName}?",
   "@registrationRoleQuestion": {
@@ -83,7 +70,7 @@
   "otpResent": "A new code is on its way.",
   "otpChangeNumber": "Change number",
   "nameTitle": "Complete your profile",
-  "nameBody": "Add a name for your bookings and save it to finish setting up your profile.",
+  "nameBody": "Add your name to finish setting up your account.",
   "nameVerifiedPhone": "Verified mobile number",
   "nameLabel": "Full name (required)",
   "nameRequired": "Enter your name.",
@@ -178,7 +165,16 @@
     }
   },
   "exploreLocationLabel": "Search location",
-  "exploreLocationHint": "Enter a location",
+  "exploreTitle": "Find parking",
+  "exploreGreeting": "Hi, {name}",
+  "@exploreGreeting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "exploreLocationHint": "Where are you going?",
   "exploreLocationHelper": "Choose a matching place to search nearby.",
   "exploreLocationRequired": "Enter at least two characters to find a place.",
   "exploreLocationClear": "Clear location search",
@@ -398,7 +394,7 @@
   "statusCancelled": "Cancelled",
   "statusRejected": "Not accepted",
   "statusExpired": "Expired",
-  "statusNoShow": "Missed",
+  "statusNoShow": "Expired",
   "bannerConfirmed": "You're booked. Show the reference at the facility.",
   "bannerConfirmedWithCode": "You're booked. Show your check-in code at the entrance.",
   "bannerPendingApproval": "Request sent. The owner has until {time} to answer.",
@@ -431,7 +427,7 @@
   "bannerCancelled": "This booking was cancelled.",
   "bannerRejected": "The owner couldn't accept this request. You haven't been charged.",
   "bannerExpired": "This booking expired because it wasn't completed in time.",
-  "bannerNoShow": "This booking was missed, so the space was released.",
+  "bannerNoShow": "Booking expired. Check-in is no longer available.",
   "bannerCompleted": "This stay is complete.",
   "payAtFacilityDue": "Pay {amount} at the facility",
   "@payAtFacilityDue": {
@@ -545,7 +541,7 @@
     }
   },
   "ownerRejectedTitle": "Application not approved",
-  "ownerRejectedBody": "Contact support if you'd like to apply again.",
+  "ownerRejectedBody": "Fix what is listed below, update your ID cards if needed, then tap Apply again.",
   "ownerApprovedTitle": "You're approved",
   "ownerApprovedBody": "{name} can now manage facilities and bookings.",
   "@ownerApprovedBody": {
@@ -564,9 +560,9 @@
   "ownerFilterConfirmed": "Confirmed",
   "ownerFilterCompleted": "Completed",
   "ownerBookingsEmptyTitle": "No bookings here",
-  "ownerBookingsEmptyBody": "Bookings at your facilities appear here.",
+  "ownerBookingsEmptyBody": "Bookings at your facilities appear here. Customers can book once a facility is live, with its hours, spaces and prices set.",
   "ownerRequestsEmptyTitle": "No requests waiting",
-  "ownerRequestsEmptyBody": "New booking requests appear here for you to answer.",
+  "ownerRequestsEmptyBody": "New booking requests appear here for you to answer. Make sure each facility is live so customers can find it.",
   "ownerNotVerified": "Your owner account isn't approved yet. You can use the owner area once it is.",
   "ownerVehicle": "Vehicle",
   "ownerPayment": "Payment",
@@ -769,7 +765,120 @@
   "ownerFindReference": "Find by reference",
   "ownerFindReferenceHint": "BK-…",
   "documentsTitle": "Documents",
-  "documentsHint": "Optional. Add proof of identity, business, property or a parking licence now or later from Profile. Link a licence to the facility it covers. PDF, JPG or PNG, up to 5 MB each.",
+  "documentsHint": "Add your Aadhaar card and PAN card above. Proof of business, property or a parking licence can be added now or later from Profile. PDF, JPG or PNG, up to 5 MB each.",
+  "phonePrivacy": "Your number is only used to sign you in and to send booking updates. We never share it.",
+  "exploreShowAllVehicles": "Show all vehicles",
+  "exploreWidenArea": "Search within {km} km",
+  "@exploreWidenArea": {"placeholders": {"km": {"type": "int"}}},
+  "ownerCheckFacilities": "Check my facilities",
+  "ownerRejectedReason": "What to fix: {reason}",
+  "@ownerRejectedReason": {"placeholders": {"reason": {"type": "String"}}},
+  "ownerApplyAgain": "Apply again",
+  "ownerNextStepsTitle": "What happens next",
+  "ownerStepSent": "Application sent",
+  "ownerStepSentHint": "We have your business details.",
+  "ownerStepCards": "Add your Aadhaar and PAN cards",
+  "ownerStepCardsHint": "Both are needed before we can review you.",
+  "ownerStepVerified": "ID cards verified",
+  "ownerStepVerifiedHint": "Checked automatically where possible, otherwise by our team.",
+  "ownerStepReview": "Application approved",
+  "ownerStepReviewHint": "Automatic once every check passes. If one can't be completed, our team reviews it.",
+  "ownerStepFacility": "Add your first parking facility",
+  "ownerStepFacilityHint": "After approval: name, address, hours, spaces and prices.",
+  "ownerStepDone": "done",
+  "ownerStepNow": "in progress",
+  "ownerStepLater": "next",
+  "goLiveTitle": "Get your parking live",
+  "goLiveProgress": "{done} of {total} done",
+  "@goLiveProgress": {"placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},
+  "goLiveWaiting": "Your facility has been sent and is in review.",
+  "goLiveDetails": "Name, address and location",
+  "goLiveSpaces": "Spaces for each vehicle type",
+  "goLivePrices": "Prices for every vehicle type",
+  "goLiveHours": "Opening hours",
+  "goLivePhotos": "At least one photo",
+  "goLiveProperty": "Property document",
+  "propertyDocumentTitle": "Property document",
+  "propertyDocumentAdd": "Add document",
+  "propertyDocumentHint": "Shows that you own this place or may rent it out, such as a sale deed or rent agreement. PDF, JPG or PNG. Needed for automatic approval.",
+  "propertyDocumentEmpty": "No property document yet.",
+  "goLiveSubmit": "Send for review",
+  "bookAgain": "Book this parking again",
+  "errRateCombination": "The daily rate cannot be lower than the hourly rate. Raise the daily rate or lower the hourly rate.",
+  "exploreResultsCount": "{count, plural, =1{1 parking nearby · nearest first} other{{count} parkings nearby · nearest first}}",
+  "@exploreResultsCount": {"placeholders": {"count": {"type": "int"}}},
+  "exploreResultsMore": "{count}+ parkings nearby · nearest first",
+  "@exploreResultsMore": {"placeholders": {"count": {"type": "int"}}},
+  "identityCardsTitle": "Identity cards",
+  "identityGoHome": "Go to home",
+  "identityCardsSaved": "Your Aadhaar and PAN cards are saved. We will let you know once your account is verified.",
+  "documentsOtherTitle": "Other documents",
+  "identityCardsHint": "Your Aadhaar card and PAN card are both needed for your application. Enter the number exactly as it is printed on the card.",
+  "identityAadhaar": "Aadhaar card",
+  "identityPan": "PAN card",
+  "identityAadhaarNumber": "Aadhaar number",
+  "identityPanNumber": "PAN",
+  "identityAadhaarHelp": "12 digits, as printed on your card",
+  "identityPanHelp": "10 characters, like ABCDE1234F",
+  "identityVerifyAadhaar": "Please verify your Aadhaar number. It must be the 12 digits printed on your Aadhaar card.",
+  "identityVerifyPan": "Please verify your PAN. It must be 5 letters, 4 digits and 1 letter, like ABCDE1234F.",
+  "identityAddCard": "Add {card}",
+  "@identityAddCard": {
+    "placeholders": {
+      "card": {
+        "type": "String"
+      }
+    }
+  },
+  "identityChooseFile": "Choose a photo or PDF of the card",
+  "identityFileChosen": "File: {name}",
+  "@identityFileChosen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "identityFileNeeded": "Choose a photo or PDF of the card.",
+  "identitySave": "Save card",
+  "identityNotAdded": "Not added yet",
+  "identityAddedNumber": "Number: {number}",
+  "@identityAddedNumber": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "identityAadhaarPrivacy": "Only the last 4 digits of your Aadhaar number are kept.",
+  "identityVerified": "Verified",
+  "identityNeedsReview": "Our team will review this card.",
+  "identityVerifyWithOtp": "Verify with OTP",
+  "identityOtpTitle": "Verify your Aadhaar",
+  "identityOtpIntro": "We will ask UIDAI to send an OTP to the mobile number linked to your Aadhaar. This may be a different phone from the one you sign in with.",
+  "identityOtpNumberAgain": "Enter your Aadhaar number again to confirm it is the card you added.",
+  "identityOtpConsent": "I agree that {appName} may verify my Aadhaar with UIDAI through its verification partner. Only the last 4 digits of my Aadhaar number and the result are kept.",
+  "@identityOtpConsent": {"placeholders": {"appName": {"type": "String"}}},
+  "identityOtpConsentNeeded": "Please agree before we send the OTP.",
+  "identityOtpSend": "Send OTP",
+  "identityOtpCode": "OTP from your Aadhaar-linked mobile",
+  "identityOtpSentTo": "Enter the 6-digit OTP sent to the mobile number linked to your Aadhaar.",
+  "identityOtpVerify": "Verify",
+  "identityOtpResend": "Send a new OTP",
+  "identityOtpAttemptsLeft": "{count, plural, =1{1 try left} other{{count} tries left}}",
+  "@identityOtpAttemptsLeft": {"placeholders": {"count": {"type": "int"}}},
+  "identityOtpVerified": "Your Aadhaar is verified.",
+  "identityOtpLater": "Verify later",
+  "identityOtpConfirmed": "OTP confirmed. Now add a photo or PDF of your Aadhaar card.",
+  "identityOtpSkipped": "Your Aadhaar could not be checked automatically right now. Add a photo or PDF of your card and our team will check it.",
+  "identityAadhaarResultVerified": "Your Aadhaar is verified. Please add your PAN details next.",
+  "identityAadhaarResultReview": "Your Aadhaar card is saved, but it could not be verified automatically. Our team will review it. Please add your PAN details next.",
+  "identityAddPanDetails": "Add PAN details",
+  "identityStepFile": "Now add a photo or PDF of your Aadhaar card.",
+  "identityPanDateOfBirth": "Date of birth on your PAN",
+  "identityPanDateOfBirthHelp": "Needed to check your PAN. It is not kept.",
+  "identityPanDateOfBirthNeeded": "Choose the date of birth printed on your PAN.",
+  "identityPanDateOfBirthChoose": "Choose date",
   "documentsLockedHint": "These documents were checked with your application.",
   "documentsEmpty": "No documents yet.",
   "documentAdd": "Add a document",
@@ -837,6 +946,22 @@
   "photoMoveEarlier": "Move earlier",
   "photoMoveLater": "Move later",
   "profileHelp": "Help and support",
+  "myDetailsTitle": "My details",
+  "myDetailsPersonal": "Personal details",
+  "myDetailsName": "Name",
+  "myDetailsMemberSince": "Member since",
+  "myDetailsBusiness": "Business details",
+  "myDetailsBusinessName": "Business name",
+  "myDetailsContactPhone": "Contact phone",
+  "myDetailsReason": "Reason",
+  "myDetailsApproved": "Approved",
+  "myDetailsRejected": "Not approved",
+  "myDetailsInReview": "In review",
+  "myDetailsDocuments": "Documents",
+  "myDetailsNoDocuments": "No documents added yet",
+  "myDetailsNotVerified": "Not verified",
+  "myDetailsExpired": "Expired",
+  "myDetailsNoGst": "No GST registration added yet",
   "supportTitle": "Help and support",
   "supportNewTicket": "Contact support",
   "supportEmptyTitle": "No questions yet",
@@ -1189,7 +1314,6 @@
   "gstLegalName": "Legal name",
   "gstSubmit": "Send for verification",
   "gstSent": "Sent. It will be checked and verified soon.",
-  "gstInvalid": "Enter a valid 15-character GSTIN.",
   "gstNameRequired": "Enter the legal name on your GST registration.",
   "gstPending": "Waiting for verification",
   "gstVerified": "Verified",
@@ -1201,5 +1325,222 @@
         "type": "String"
       }
     }
-  }
+  },
+  "checkOutCodeTitle": "Checkout QR Code",
+  "checkOutCodeHint": "Show this code to the parking attendant when leaving.",
+  "bannerParkedShowCode": "You're parked until {time}. Show your check-out code when you leave.",
+  "@bannerParkedShowCode": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ownerCheckOutCodeLabel": "Customer's check-out code",
+  "ownerCheckOutHelp": "Scan the check-out QR code on the customer's phone, or type the code they read out.",
+  "ratingSheetTitle": "How was your parking experience?",
+  "ratingStars": "{count, plural, =1{1 star} other{{count} stars}}",
+  "@ratingStars": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ratingFeedbackLabel": "Tell us more (optional)",
+  "ratingSubmit": "Submit",
+  "ratingMaybeLater": "Maybe later",
+  "gstErrCharacters": "A GSTIN has only letters and digits, with no spaces or symbols.",
+  "gstErrLength": "A GSTIN has exactly 15 characters; this one has {count}.",
+  "@gstErrLength": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gstErrState": "The first 2 characters must be a valid GST state code (for example 29 for Karnataka).",
+  "gstErrPan": "Characters 3 to 12 must be a PAN: 5 letters, 4 digits, then 1 letter.",
+  "gstErrHolderType": "The 4th character of the PAN (character 6 of the GSTIN) is not a valid PAN holder type.",
+  "gstErrEntity": "Character 13 must be a registration number from 1 to 9 or a letter.",
+  "gstErrZ": "Character 14 must be the letter Z.",
+  "gstErrChecksum": "The last character (the check character) does not match: one or more characters are wrong.",
+  "gstNameMismatch": "Waiting for verification: the legal name doesn't match GST records ({name}).",
+  "@gstNameMismatch": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingsOngoing": "Ongoing",
+  "bookingsOngoingEmptyTitle": "Nothing in progress",
+  "bookingsOngoingEmptyBody": "A booking shows here once its time starts, and while you're parked.",
+  "bookingsCheckedInLine": "Checked in {checkedIn} · Check out by {checkOutBy}",
+  "@bookingsCheckedInLine": {
+    "placeholders": {
+      "checkedIn": {
+        "type": "String"
+      },
+      "checkOutBy": {
+        "type": "String"
+      }
+    }
+  },
+  "ratingSheetMessage": "Share your experience with us.",
+  "ratingThanks": "Thank you for your rating!",
+  "checkOutConfirmTitle": "Confirm check-out",
+  "checkOutConfirmFacility": "Facility",
+  "checkOutConfirmBooked": "Booked",
+  "checkOutConfirmCheckedIn": "Checked in",
+  "checkOutConfirmAction": "Confirm check-out",
+  "checkOutOverstay": "Stayed {minutes} min past the booking. Extra charge: {amount}. Collect it before the vehicle leaves.",
+  "@checkOutOverstay": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "checkOutDone": "Checked out {reference}.",
+  "@checkOutDone": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "errCheckOutCodeNotFound": "No parked booking here has this check-out code. Check the code and try again.",
+  "errGatePassExpired": "This QR code has expired. Ask the customer to show the current one, or type their code.",
+  "errAlreadyCheckedOut": "This booking has already been checked out. The code can't be used again.",
+  "overstayWhileParked": "You've stayed {minutes} min past your booking. Extra charge so far: {amount}, payable when you leave.",
+  "@overstayWhileParked": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "parkedTimeLeft": "Time left: {left}. Your parking ends at {time}, and you also have {free} free minutes after that.",
+  "@parkedTimeLeft": {
+    "description": "While parked, before the booked end. left is a duration such as 1 h 5 min.",
+    "placeholders": {
+      "left": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      },
+      "free": {
+        "type": "int"
+      }
+    }
+  },
+  "parkedTimeLeftNoFree": "Time left: {left}. Your parking ends at {time}.",
+  "@parkedTimeLeftNoFree": {
+    "placeholders": {
+      "left": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "parkedFreeTimeLeft": "Your booked time is over. You still have {left} of free time, until {time}. No rush.",
+  "@parkedFreeTimeLeft": {
+    "placeholders": {
+      "left": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "parkedFreeTimeOver": "Your free time is over. Extra time is charged at the facility's rate when you leave.",
+  "durationHoursMinutes": "{hours} h {minutes} min",
+  "@durationHoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "durationMinutes": "{minutes} min",
+  "@durationMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "durationUnderMinute": "under a minute",
+  "overstayCharged": "Extra time past your booking: {amount}.",
+  "@overstayCharged": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "ownerCheckOutByCode": "Check out with a code",
+  "checkOutPaidBy": "Extra time paid by",
+  "paidByCash": "Cash",
+  "paidByUpi": "UPI",
+  "paidByCard": "Card",
+  "checkOutCollectedAction": "Collected, check out",
+  "errExtraTimeAmountChanged": "The extra charge has changed (another hour has started). Check the code again to see the new amount.",
+  "errExtraTimePaymentRequired": "Extra time is due. Choose how it was paid to check out.",
+  "@extraTimeReceipt": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "checkOutCollectedConfirm": "I have collected {amount} from the customer",
+  "@checkOutCollectedConfirm": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "errCheckInCodeAtCheckOut": "That's the check-in code. Ask the customer for the check-out code now shown on their booking.",
+  "errCheckOutFailed": "Checkout didn't go through, so the booking is still parked and nothing was recorded. Check the connection and try again.",
+  "checkOutBookingDue": "To pay at the facility: {amount}. Collect it before the vehicle leaves.",
+  "@checkOutBookingDue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "checkOutBookingPaidBy": "Booking paid by",
+  "checkOutBookingCollectedConfirm": "I have received {amount} for this booking",
+  "@checkOutBookingCollectedConfirm": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "checkOutOnlineUnpaid": "The online payment for this booking hasn't gone through, so it can't be checked out. Ask the customer to complete the payment in the app.",
+  "errBookingPaymentRequired": "Payment not yet received. Collect the amount due, choose how it was paid and confirm it, or ask the customer to finish paying online.",
+  "errBookingPaymentAmountMismatch": "That amount doesn't match what's due for this booking. Nothing was recorded. Check the booking and try again.",
+  "errCheckOutTimeout": "The connection timed out before checkout finished. The booking is still parked. Check the connection and try again.",
+  "errCheckOutServer": "Something went wrong on our side, so the booking is still parked and nothing was recorded. Try again in a moment."
 }

@@ -4,7 +4,7 @@ import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_card.dart';
-import 'package:app/core/widgets/app_scaffold.dart';
+import 'package:app/core/widgets/brand_scaffold.dart';
 import 'package:app/features/auth/state/registration_role.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -24,16 +24,12 @@ class _RegistrationRoleScreenState extends State<RegistrationRoleScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
 
-    return AppScaffold(
+    return BrandScaffold(
+      title: l10n.registrationRoleQuestion(appDisplayName),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Gap.xl(),
-          Text(
-            l10n.registrationRoleQuestion(appDisplayName),
-            style: context.text.h1,
-          ),
-          const Gap.lg(),
+          const Gap.sm(),
           _RoleOption(
             icon: Icons.local_parking,
             title: l10n.registrationOwnerTitle,

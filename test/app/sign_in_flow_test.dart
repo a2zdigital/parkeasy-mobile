@@ -27,10 +27,7 @@ void main() {
     final h = await launch(tester);
 
     expect(find.text('Log in'), findsOneWidget);
-    expect(
-      find.text('Sign in or create an account with your mobile number.'),
-      findsOneWidget,
-    );
+    expect(find.text('Find parking. Park smarter.'), findsOneWidget);
     await tester.tap(find.text('Log in'));
     await tester.pumpAndSettle();
 

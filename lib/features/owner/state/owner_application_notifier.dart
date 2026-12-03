@@ -108,6 +108,35 @@ class OwnerApplicationNotifier
     }
   }
 
+  /// A rejected applicant applies again with the same details, after
+  /// fixing what the reason named. The application stays on screen.
+  Future<void> reapply() async {
+    final current = state.valueOrNull;
+    final application = current?.application;
+    if (current == null || application == null || current.isSubmitting) {
+      return;
+    }
+
+    state = AsyncData(
+      OwnerApplicationState(application: application, isSubmitting: true),
+    );
+    try {
+      final updated = await ref
+          .read(ownerRepositoryProvider)
+          .apply(
+            OwnerApplicationInput(
+              businessName: application.businessName,
+              contactPhone: application.contactPhone,
+            ),
+          );
+      state = AsyncData(OwnerApplicationState(application: updated));
+    } on ApiException catch (failure) {
+      state = AsyncData(
+        OwnerApplicationState(application: application, failure: failure),
+      );
+    }
+  }
+
   void clearProblems() {
     final current = state.valueOrNull;
     if (current == null || current.application != null) return;
@@ -115,6 +144,27 @@ class OwnerApplicationNotifier
         current.isPhoneInvalid ||
         current.failure != null) {
       state = const AsyncData(OwnerApplicationState());
+    }
+  }
+
+  /// Reads a waiting application again without showing a loading state.
+  /// Once it is approved the user gets the owner role, and the router opens
+  /// the owner area by itself.
+  Future<void> refresh() async {
+    final before = state.valueOrNull?.application;
+    if (before == null) return;
+    final ParkingOwner latest;
+    try {
+      latest = await ref.read(ownerRepositoryProvider).application();
+    } on ApiException {
+      return; // Keeps what is shown; the next check may succeed.
+    }
+    // The owner may have left, or sent the application again, meanwhile.
+    if (!identical(state.valueOrNull?.application, before)) return;
+    if (latest == before) return;
+    state = AsyncData(OwnerApplicationState(application: latest));
+    if (latest.verificationStatus == VerificationStatus.approved) {
+      await _refreshRoles();
     }
   }
 

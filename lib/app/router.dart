@@ -1,5 +1,6 @@
 import 'package:app/app/routes.dart';
 import 'package:app/app/tab_shell.dart';
+import 'package:app/core/widgets/brand_chrome.dart';
 import 'package:app/features/auth/state/phone_sign_in_notifier.dart';
 import 'package:app/features/auth/state/registration_role.dart';
 import 'package:app/features/auth/state/session_controller.dart';
@@ -33,6 +34,7 @@ import 'package:app/features/parking_lot/ui/parking_lot_screen.dart';
 import 'package:app/features/payment/ui/payment_screen.dart';
 import 'package:app/features/profile/ui/complete_profile_screen.dart';
 import 'package:app/features/profile/ui/edit_profile_screen.dart';
+import 'package:app/features/profile/ui/my_details_screen.dart';
 import 'package:app/features/profile/ui/profile_screen.dart';
 import 'package:app/features/search/ui/explore_screen.dart';
 import 'package:app/features/support/ui/help_screen.dart';
@@ -210,6 +212,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                     builder: (context, state) => const GateScreen(),
                   ),
                   GoRoute(
+                    path: 'details',
+                    builder: (context, state) => const MyDetailsScreen(),
+                  ),
+                  GoRoute(
                     path: 'help',
                     builder: (context, state) => const HelpScreen(),
                     routes: [
@@ -232,7 +238,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.owner,
-        builder: (context, state) => const OwnerApplicationScreen(),
+        builder: (context, state) =>
+            const BrandChrome(child: OwnerApplicationScreen()),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
@@ -253,6 +260,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                         path: 'check-in',
                         builder: (context, state) => OwnerCheckInScreen(
                           bookingId: state.pathParameters['id'],
+                          checkOut: state.uri.queryParameters['out'] == '1',
                         ),
                       ),
                     ],
@@ -343,6 +351,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'gst',
                     builder: (context, state) => const OwnerGstScreen(),
+                  ),
+                  GoRoute(
+                    path: 'details',
+                    builder: (context, state) => const MyDetailsScreen(),
                   ),
                   GoRoute(
                     path: 'edit',

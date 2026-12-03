@@ -3,6 +3,7 @@ import 'package:app/core/money/money_format.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/time/facility_time.dart';
+import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_card.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/app_segmented_control.dart';
@@ -85,6 +86,11 @@ class OwnerBookingsScreen extends ConsumerWidget {
           body: onRequests
               ? l10n.ownerRequestsEmptyBody
               : l10n.ownerBookingsEmptyBody,
+          // Nothing booked yet usually means a facility is not live yet.
+          action: SecondaryButton(
+            label: l10n.ownerCheckFacilities,
+            onPressed: () => context.go(Routes.ownerFacilities),
+          ),
         ),
         itemBuilder: (context, booking) => _OwnerBookingCard(
           booking: booking,

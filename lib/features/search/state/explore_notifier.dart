@@ -23,9 +23,14 @@ class ExploreState {
     this.vehicleType,
     this.vehicleTypes = const [],
     this.window,
+    this.radiusKm,
   });
 
   final SearchOrigin origin;
+
+  /// A wider search area chosen after an empty result; null is the app's
+  /// default radius.
+  final double? radiusKm;
   final List<ParkingLotSummary> items;
 
   /// The first page is loading and there is nothing to show yet.
@@ -93,6 +98,7 @@ class ExploreNotifier extends Notifier<ExploreState> {
     final hadItems = state.items.isNotEmpty;
     state = ExploreState(
       origin: state.origin,
+      radiusKm: state.radiusKm,
       items: state.items,
       isLoading: !hadItems,
       page: state.page,
@@ -108,6 +114,7 @@ class ExploreNotifier extends Notifier<ExploreState> {
 
       state = ExploreState(
         origin: state.origin,
+        radiusKm: state.radiusKm,
         items: result.items,
         page: result.page,
         hasMore: result.hasMore,
@@ -122,6 +129,7 @@ class ExploreNotifier extends Notifier<ExploreState> {
 
       state = ExploreState(
         origin: state.origin,
+        radiusKm: state.radiusKm,
         // A failed refresh keeps the list; a failed first load shows the error.
         items: state.items,
         failure: hadItems ? null : failure,
@@ -141,6 +149,7 @@ class ExploreNotifier extends Notifier<ExploreState> {
     final generation = _generation;
     state = ExploreState(
       origin: state.origin,
+      radiusKm: state.radiusKm,
       items: state.items,
       page: state.page,
       hasMore: state.hasMore,
@@ -156,6 +165,7 @@ class ExploreNotifier extends Notifier<ExploreState> {
 
       state = ExploreState(
         origin: state.origin,
+        radiusKm: state.radiusKm,
         items: [...state.items, ...result.items],
         page: result.page,
         hasMore: result.hasMore,
@@ -168,6 +178,7 @@ class ExploreNotifier extends Notifier<ExploreState> {
 
       state = ExploreState(
         origin: state.origin,
+        radiusKm: state.radiusKm,
         items: state.items,
         page: state.page,
         hasMore: state.hasMore,
@@ -185,6 +196,7 @@ class ExploreNotifier extends Notifier<ExploreState> {
 
     state = ExploreState(
       origin: state.origin,
+      radiusKm: state.radiusKm,
       isLoading: true,
       vehicleType: code,
       window: state.window,
@@ -200,6 +212,7 @@ class ExploreNotifier extends Notifier<ExploreState> {
 
     state = ExploreState(
       origin: state.origin,
+      radiusKm: state.radiusKm,
       isLoading: true,
       vehicleType: state.vehicleType,
       vehicleTypes: state.vehicleTypes,
@@ -224,6 +237,34 @@ class ExploreNotifier extends Notifier<ExploreState> {
     await load();
   }
 
+  /// The largest area the API searches.
+  static const double maxRadiusKm = 50;
+
+  /// The radius the next "wider area" search would use, or null when the
+  /// search already covers the largest area.
+  double? get widerRadiusKm {
+    final current =
+        state.radiusKm ?? ref.read(appConfigProvider).searchRadiusKm;
+    if (current >= maxRadiusKm) return null;
+    final next = current * 2;
+    return next > maxRadiusKm ? maxRadiusKm : next;
+  }
+
+  /// After an empty result: search the same place over a larger area.
+  Future<void> widenArea() async {
+    final radius = widerRadiusKm;
+    if (radius == null) return;
+    state = ExploreState(
+      origin: state.origin,
+      radiusKm: radius,
+      isLoading: true,
+      vehicleType: state.vehicleType,
+      window: state.window,
+      vehicleTypes: state.vehicleTypes,
+    );
+    await load();
+  }
+
   Future<void> useDefaultOrigin() async {
     await selectOrigin(ref.read(appConfigProvider).searchOrigin);
   }
@@ -238,7 +279,7 @@ class ExploreNotifier extends Notifier<ExploreState> {
         .near(
           latitude: origin.latitude,
           longitude: origin.longitude,
-          radiusKm: config.searchRadiusKm,
+          radiusKm: state.radiusKm ?? config.searchRadiusKm,
           vehicleType: state.vehicleType,
           startAt: state.window?.startAt,
           endAt: state.window?.endAt,

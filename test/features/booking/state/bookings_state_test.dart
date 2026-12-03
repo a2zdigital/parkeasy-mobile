@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/features/booking/data/models/booking_status.dart';
 import 'package:app/features/booking/state/booking_details_notifier.dart';
@@ -82,9 +84,51 @@ void main() {
             .where((request) => request.path == '/bookings')
             .skip(3)
             .map((request) => request.uri.queryParameters['filter[status]']),
-        ['rejected', 'cancelled', 'completed', 'expired', 'no_show'],
+        [
+          'rejected',
+          'cancelled',
+          'completed',
+          'expired',
+          'no_show',
+          'confirmed',
+        ],
       );
     });
+
+    test(
+      'asks for two statuses at a time, and stops when the tab changes',
+      () async {
+        final release = Completer<void>();
+        for (var index = 0; index < 2; index++) {
+          harness.http.respondLater(
+            200,
+            bookingsJson(const []),
+            release: release,
+          );
+        }
+        container
+          ..listen(customerBookingTabProvider, (_, _) {})
+          ..listen(bookingsProvider, (_, _) {});
+        container.read(customerBookingTabProvider.notifier).state =
+            CustomerBookingTab.past;
+        List<String?> asked() => harness.http.requests
+            .where((request) => request.path == '/bookings')
+            .map((request) => request.uri.queryParameters['filter[status]'])
+            .toList();
+
+        await harness.http.waitForRequests(2);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(asked(), ['rejected', 'cancelled']);
+
+        harness.http.stubs['/bookings'] = bookingsJson(const []);
+        container.read(customerBookingTabProvider.notifier).state =
+            CustomerBookingTab.ongoing;
+        await harness.http.waitForRequests(4);
+        release.complete();
+        await settle();
+        expect(asked(), ['rejected', 'cancelled', 'confirmed', 'parked']);
+      },
+    );
 
     test(
       'keeps pages on load failure and retries only failed status streams',

@@ -234,7 +234,7 @@ class _Tile extends StatelessWidget {
       child: isHero
           ? DecoratedBox(
               decoration: BoxDecoration(
-                color: colors.brandNavy,
+                color: colors.primaryPressed,
                 borderRadius: AppRadius.cardAll,
                 boxShadow: AppShadows.card(colors),
               ),

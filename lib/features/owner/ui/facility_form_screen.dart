@@ -639,7 +639,9 @@ class _FormState extends ConsumerState<_Form> {
     ValueChanged<String>? onSubmitted,
     Widget? suffix,
   }) => Padding(
-    padding: const EdgeInsets.only(bottom: AppSpace.md),
+    // The field keeps a line under it for a message; without a helper that
+    // line is already the gap to the next field.
+    padding: EdgeInsets.only(bottom: helper == null ? 0 : AppSpace.md),
     child: AppTextField(
       label: label,
       controller: _text[key],
@@ -1041,5 +1043,6 @@ String facilityFailureText(AppLocalizations l10n, ApiException failure) =>
       ApiErrorCode.invalidReviewState => l10n.errFacilityUnderReview,
       ApiErrorCode.parkingLotLocationLocked => l10n.errLocationLocked,
       ApiErrorCode.inventoryPoolExists => l10n.errPoolExists,
+      ApiErrorCode.invalidRateCombination => l10n.errRateCombination,
       _ => ownerAccessText(l10n, failure) ?? l10n.describe(failure),
     };

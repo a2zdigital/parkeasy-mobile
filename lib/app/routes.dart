@@ -18,6 +18,9 @@ abstract final class Routes {
   static const String profileEdit = '$profile/edit';
   static const String profileHelp = '$profile/help';
 
+  /// Everything the person has given the app, read-only.
+  static const String profileDetails = '$profile/details';
+
   /// The gate, for someone an owner made an attendant.
   static const String gate = '$profile/gate';
 
@@ -47,6 +50,7 @@ abstract final class Routes {
   static const String ownerProfileHelp = '$ownerProfile/help';
   static const String ownerProfileDocuments = '$ownerProfile/documents';
   static const String ownerProfileGst = '$ownerProfile/gst';
+  static const String ownerProfileDetails = '$ownerProfile/details';
 
   static const String ownerFacilityNew = '$ownerFacilities/new';
 
@@ -64,6 +68,8 @@ abstract final class Routes {
   static String ownerBooking(String id) => '$ownerBookings/$id';
 
   /// Gate check-in by the customer's code, opened from that booking.
+  static String ownerBookingCheckOut(String id) =>
+      '${ownerBookingCheckIn(id)}?out=1';
   static String ownerBookingCheckIn(String id) =>
       '${ownerBooking(id)}/check-in';
 
@@ -134,7 +140,10 @@ abstract final class Routes {
           return location == owner ? null : owner;
         }
 
-        if (_isOwnerRoute(location)) {
+        // The application page itself is open to anyone signed in (anyone
+        // may apply, and an applicant comes back to see it); the owner
+        // modules behind it need the owner role.
+        if (_isOwnerRoute(location) && location != owner) {
           return explore;
         }
         final isOutside =
