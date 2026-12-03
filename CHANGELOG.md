@@ -65,6 +65,7 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 - **tooling:** `tool/check.dart` no longer fails the app-name check on Windows line endings.
 
 ### Changed
+- **owner:** Owners are asked to upload a masked Aadhaar (downloaded from the UIDAI website or app, showing only the last 4 digits) instead of the full card. The OTP consent now says plainly that the full Aadhaar number is sent to the verification partner to send the OTP, and that only its last 4 digits are kept.
 - **app:** Release builds, which testers install, start only against an https server and never offer the simulated payment buttons: on staging, payment goes through Razorpay's real checkout window with test cards. Simulated payment stays in local development builds.
 - **app:** On Android 12 and later, the app's data is not copied to a cloud backup or to a new phone; sign in again after moving to a new phone.
 - **app:** The app ID is now `com.swanlabstechnologies.viramo`. Installed test builds with the old ID stay as a separate app: uninstall them before installing the new build.

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:app/app/app.dart';
+import 'package:app/core/config/app_identity.dart';
 import 'package:app/core/files/picked_file.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/features/booking/ui/rate_booking_card.dart';
@@ -361,6 +362,8 @@ void main() {
         );
         expect(find.text('Choose a photo or PDF of the card.'), findsOneWidget);
         expect(writes(h), isEmpty);
+        // Only a masked Aadhaar is asked for.
+        expect(find.textContaining('Upload a masked Aadhaar'), findsOneWidget);
 
         final card = {
           'id': 'd9',
@@ -557,6 +560,20 @@ void main() {
         await tester.pumpAndSettle();
 
         // 1. The number and consent.
+        // The consent says the full number goes out for the OTP, only the
+        // last 4 digits are kept, and the card is the masked Aadhaar.
+        final consent = tester
+            .widget<Text>(
+              find.descendant(
+                of: find.byType(CheckboxListTile),
+                matching: find.byType(Text),
+              ),
+            )
+            .data!;
+        expect(consent, contains('send my full Aadhaar number'));
+        expect(consent, contains('Only the last 4 digits'));
+        expect(consent, contains('masked Aadhaar'));
+        expect(consent, contains(appDisplayName));
         await tester.enterText(find.byType(TextField).last, '234123412346');
         await tester.tap(find.byType(Checkbox));
         h.http.respond(200, {
@@ -582,6 +599,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(writes(h).last.path, '/owner/application/aadhaar-otp/verify');
         expect(find.textContaining('OTP confirmed'), findsOneWidget);
+        expect(find.textContaining('Upload a masked Aadhaar'), findsOneWidget);
 
         // 3. The file.
         final card = {

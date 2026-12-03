@@ -476,6 +476,13 @@ class _IdentityCardSheetState extends ConsumerState<_IdentityCardSheet> {
                   ),
                 ),
               ],
+              if (aadhaar) ...[
+                const Gap.md(),
+                AppBanner(
+                  tone: StatusTone.info,
+                  message: l10n.identityAadhaarMaskedHelp,
+                ),
+              ],
               const Gap.md(),
               SecondaryButton(
                 label: _file == null
@@ -747,6 +754,11 @@ class _AadhaarCardSheetState extends ConsumerState<_AadhaarCardSheet> {
         ],
         _AadhaarStep.file => [
           Text(l10n.identityAddedNumber(_masked), style: text.body),
+          const Gap.sm(),
+          AppBanner(
+            tone: StatusTone.info,
+            message: l10n.identityAadhaarMaskedHelp,
+          ),
           const Gap.sm(),
           SecondaryButton(
             label: _file == null
