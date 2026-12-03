@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// Everything that differs between environments, read once at start-up.
 /// Nothing else in the app reads an environment value.
 ///
@@ -34,6 +36,10 @@ class AppConfig {
     searchRadiusKm: const String.fromEnvironment('DEFAULT_SEARCH_RADIUS_KM'),
   );
 
+  /// [releaseMode] is whether this is a release build; tests set it.
+  /// A release build (what testers and the stores get) refuses the local
+  /// environment, any address that is not https, and payment simulation,
+  /// whatever the environment file says.
   factory AppConfig.validated({
     required String apiBaseUrl,
     required String environment,
@@ -43,6 +49,7 @@ class AppConfig {
     required String searchRadiusKm,
     bool enablePaymentSimulation = false,
     String appVersion = '0.0.0',
+    bool releaseMode = kReleaseMode,
   }) {
     if (apiBaseUrl.isEmpty || environment.isEmpty) {
       throw StateError(
@@ -70,6 +77,23 @@ class AppConfig {
     }
     if (parsed.single == AppEnvironment.production && enablePaymentSimulation) {
       throw StateError('Payment simulation cannot be enabled in production.');
+    }
+    if (releaseMode) {
+      if (parsed.single == AppEnvironment.local) {
+        throw StateError(
+          'A release build cannot use ENVIRONMENT=local. Build with '
+          'env/staging.json or env/production.json.',
+        );
+      }
+      if (uri.scheme != 'https') {
+        throw StateError('A release build must use an https API_BASE_URL.');
+      }
+      if (enablePaymentSimulation) {
+        throw StateError(
+          'A release build cannot enable payment simulation; it is for '
+          'local development only.',
+        );
+      }
     }
 
     final latitude = double.tryParse(searchLatitude);
