@@ -10,10 +10,10 @@ The only visual values a widget may use. In code they live in `lib/core/theme` a
 
 | Token | Value | Use |
 |---|---|---|
-| `brandNavy` | `#101B35` | Launch and sign-in background, owner dashboard header, dark surfaces |
-| `primary` | `#245BFF` | Filled buttons, links, selected states, the user's location |
-| `primaryPressed` | `#1B47CC` | Pressed primary; text on `primaryContainer` |
-| `primaryContainer` | `#E8EEFF` | Selected chip, tonal button, info banner background |
+| `brandNavy` | `#0B2463` | Launch and sign-in background, owner dashboard header, dark surfaces |
+| `primary` | `#0A66E6` | Filled buttons, links, selected states, the user's location. A shade deeper than the logo's Blue 600 (`#0A6CF0`) so text passes contrast on `canvas` |
+| `primaryPressed` | `#0857C2` | Pressed primary; text on `primaryContainer` |
+| `primaryContainer` | `#E6F0FE` | Selected chip, tonal button, info banner background |
 | `accentTeal` | `#16B8C8` | Map highlights, availability marker. **Never text on a light surface** |
 | `onPrimary`, `onNavy` | `#FFFFFF` | Text and icons on `primary` and `brandNavy` |
 
@@ -51,12 +51,12 @@ Calculated with the WCAG formula. Text needs 4.5 to 1; large text (24 px, or 18.
 
 | Foreground on background | Ratio | Result |
 |---|---|---|
-| `onPrimary` on `primary` | 5.23 | Pass |
-| `onPrimary` on `primaryPressed` | 7.45 | Pass |
-| `onNavy` on `brandNavy` | 17.07 | Pass |
-| `primary` on `surface` | 5.23 | Pass |
-| `primary` on `canvas` | 4.88 | Pass |
-| `primaryPressed` on `primaryContainer` | 6.42 | Pass |
+| `onPrimary` on `primary` | 5.18 | Pass |
+| `onPrimary` on `primaryPressed` | 6.66 | Pass |
+| `onNavy` on `brandNavy` | 14.52 | Pass |
+| `primary` on `surface` | 5.18 | Pass |
+| `primary` on `canvas` | 4.83 | Pass |
+| `primaryPressed` on `primaryContainer` | 5.79 | Pass |
 | `textPrimary` on `surface` / `canvas` | 15.88 / 14.81 | Pass |
 | `textSecondary` on `surface` / `canvas` / `surfaceSubtle` | 5.90 / 5.50 / 5.20 | Pass |
 | `success` on `surface` | 4.68 | Pass |

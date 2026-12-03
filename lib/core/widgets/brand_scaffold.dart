@@ -177,7 +177,7 @@ class _Header extends StatelessWidget {
                 if (!compact) ...[
                   const ExcludeSemantics(
                     child: AppLogo(
-                      variant: AppLogoVariant.mark,
+                      variant: AppLogoVariant.markOnDark,
                       height: AppSize.headerMark,
                     ),
                   ),

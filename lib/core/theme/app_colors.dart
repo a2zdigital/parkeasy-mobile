@@ -58,10 +58,10 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// The first version ships a light theme only.
   static const AppColors light = AppColors(
-    brandNavy: Color(0xFF101B35),
-    primary: Color(0xFF245BFF),
-    primaryPressed: Color(0xFF1B47CC),
-    primaryContainer: Color(0xFFE8EEFF),
+    brandNavy: Color(0xFF0B2463),
+    primary: Color(0xFF0A66E6),
+    primaryPressed: Color(0xFF0857C2),
+    primaryContainer: Color(0xFFE6F0FE),
     accentTeal: Color(0xFF16B8C8),
     onPrimary: Color(0xFFFFFFFF),
     onNavy: Color(0xFFFFFFFF),
@@ -89,9 +89,9 @@ class AppColors extends ThemeExtension<AppColors> {
       strong: Color(0xFFA82C3A),
     ),
     info: ToneColors(
-      solid: Color(0xFF245BFF),
-      container: Color(0xFFE8EEFF),
-      strong: Color(0xFF1B47CC),
+      solid: Color(0xFF0A66E6),
+      container: Color(0xFFE6F0FE),
+      strong: Color(0xFF0857C2),
     ),
     available: ToneColors(
       solid: Color(0xFF16B8C8),
@@ -103,7 +103,7 @@ class AppColors extends ThemeExtension<AppColors> {
       container: Color(0xFFEDF1F7),
       strong: Color(0xFF596579),
     ),
-    shadow: Color(0xFF101B35),
+    shadow: Color(0xFF0B2463),
   );
 
   final Color brandNavy;

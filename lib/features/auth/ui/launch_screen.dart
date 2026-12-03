@@ -34,7 +34,7 @@ class LaunchScreen extends StatelessWidget {
           const FadeSlideIn(
             child: ExcludeSemantics(
               child: AppLogo(
-                variant: AppLogoVariant.mark,
+                variant: AppLogoVariant.markOnDark,
                 height: AppSize.welcomeMark,
               ),
             ),

@@ -2,7 +2,7 @@ import 'package:app/core/config/app_identity.dart';
 import 'package:app/core/config/brand_assets.dart';
 import 'package:flutter/widgets.dart';
 
-enum AppLogoVariant { mark, fullOnLight, fullOnDark }
+enum AppLogoVariant { mark, markOnDark, fullOnLight, fullOnDark }
 
 /// The brand image. The wordmark is part of the image, so the name is
 /// never drawn as text here; a screen reader hears the app's name.
@@ -16,6 +16,7 @@ class AppLogo extends StatelessWidget {
   Widget build(BuildContext context) => Image.asset(
     switch (variant) {
       AppLogoVariant.mark => BrandAssets.mark,
+      AppLogoVariant.markOnDark => BrandAssets.markOnDark,
       AppLogoVariant.fullOnLight => BrandAssets.fullOnLight,
       AppLogoVariant.fullOnDark => BrandAssets.fullOnDark,
     },

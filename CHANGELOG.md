@@ -6,6 +6,7 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- **brand:** The final VIRAMO logo: a V whose arm becomes a road into a map pin. It is the launcher icon on Android (including round, squircle and themed icons) and iOS, the launch screen is navy with the logo, and the logo shows on the Welcome, start-up and sign-in screens. Buttons, links and the navy surfaces use the brand blue and navy.
 - **app:** The app is now called VIRAMO: on the home screen, on every page and in the permission messages. The app ID stays the same, so it updates in place.
 - **booking:** While parked, the booking page counts down calmly: the time left with the free minutes after it, then the free time left, then what happens next.
 - **auth:** Redesigned Welcome, after the brand board: a pin mark, the app name and one line over a city at night, with log in and create account below. "Browse parking first" is removed; direct links to public parking pages still open without signing in. The pin mark also replaces the placeholder on the start-up screen.
