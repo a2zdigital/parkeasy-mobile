@@ -18,6 +18,12 @@ Copy `env/local.example.json` to `env/local.json` and set the API address for yo
 flutter run --dart-define-from-file=env/local.json
 ```
 
+## Names
+
+The name shown to users and the application ID come only from `app_identity.json` (`dart run tool/app_identity.dart --check` fails when the name is typed in `lib/`, `test/`, `android/`, `ios/`, `tool/` or `pubspec.yaml`, when a former name in `formerNames` comes back, or when Gradle, `MainActivity.kt` or the Xcode project has a different application ID). "parkeasy" is the internal code name used in repository names, server variables and some identifiers; it is never shown to users.
+
+## Application ID
+
 There is one application ID for every environment (MD-07, decided 3 December 2026): a staging build and a production build are the same app on a phone, so only one can be installed at a time. Which server a build talks to is decided only by the environment file passed when it is built.
 
 ## Release builds

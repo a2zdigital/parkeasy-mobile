@@ -11,7 +11,7 @@ flowchart LR
     W[Widget<br/>ui/] --> N[Notifier<br/>state/]
     N --> R[Repository<br/>data/]
     R --> C[ApiClient<br/>core/api]
-    C --> S[(ParkEasy API)]
+    C --> S[(VIRAMO API)]
 ```
 
 | Layer | Folder | Does | Must not |
