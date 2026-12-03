@@ -2,7 +2,7 @@
 
 Decision record: [ADR-0004](../adr/0004-environments.md).
 
-> **Status:** **Implemented**: `AppConfig` and `env/local.example.json`.
+> **Status:** **Implemented**: `AppConfig`, `env/local.example.json`, `env/staging.example.json` and the release-build rules below. **Planned:** `env/production.example.json`, with the production server.
 
 Copy `env/local.example.json` to `env/local.json` and set the API address for your device. The app refuses to start without it, and refuses a non-HTTPS address outside local.
 
@@ -11,20 +11,34 @@ Copy `env/local.example.json` to `env/local.json` and set the API address for yo
 | Environment | File | API |
 |---|---|---|
 | Local | `env/local.json` | The developer's own API: `http://10.0.2.2:8000` from the Android emulator, `http://localhost:8000` from the iOS simulator, the machine's LAN address from a real phone |
-| Staging | `env/staging.json` | **Planned**; no staging server exists |
+| Staging | `env/staging.json`, copied from `env/staging.example.json` | The staging server over https; the example has a placeholder address. Payments use Razorpay's test keys, so `ENABLE_PAYMENT_SIMULATION` is `false` |
 | Production | `env/production.json` | **Planned** |
 
 ```bash
 flutter run --dart-define-from-file=env/local.json
 ```
 
+There is one application ID for every environment (MD-07, decided 3 December 2026): a staging build and a production build are the same app on a phone, so only one can be installed at a time. Which server a build talks to is decided only by the environment file passed when it is built.
+
+## Release builds
+
+A release build (`--release`, which is what testers and the stores get) refuses to start when the environment file has:
+
+| Value | Refused |
+|---|---|
+| `ENVIRONMENT` | `local` |
+| `API_BASE_URL` | Anything that is not `https` |
+| `ENABLE_PAYMENT_SIMULATION` | `true`, in any environment. Simulation is for local development only; staging uses Razorpay's test keys |
+
+Debug builds keep the general rules: https outside local, and no simulation in production. The rules are in `AppConfig.validated` and its tests.
+
 ## Rules
 
 - Only `lib/core/config` reads environment values, into one typed `AppConfig`. Everything else depends on `AppConfig`.
 - A missing or malformed value stops the app at start-up with a clear message.
 - These files contain no secrets.
-- `env/local.example.json` is committed and kept complete. Real environment files are git-ignored.
-- A new value is added to the example file and to the inventory below in the same PR.
+- `env/local.example.json` and `env/staging.example.json` are committed, kept complete and have the same keys (a test checks it). Real environment files are git-ignored.
+- A new value is added to both example files and to the inventory below in the same PR.
 - Behaviour never branches on the environment's name. Add a specific value (`enablePaymentSimulation`) instead.
 
 ## Inventory
@@ -33,7 +47,7 @@ flutter run --dart-define-from-file=env/local.json
 |---|---|
 | `API_BASE_URL` | Base URL without `/api/v1` |
 | `ENVIRONMENT` | `local`, `staging` or `production`; for display and reporting only |
-| `ENABLE_PAYMENT_SIMULATION` | Shows the simulated-payment controls; true only where the API uses its fake payment provider |
+| `ENABLE_PAYMENT_SIMULATION` | Shows the simulated-payment controls; true only for local development against an API using its fake payment provider. Release builds refuse it |
 | `DEFAULT_SEARCH_LAT`, `DEFAULT_SEARCH_LNG` | The point Explore searches around until the phone's location is used: the centre of the pilot city |
 | `DEFAULT_SEARCH_LABEL` | The name of that place, shown as "Near …" |
 | `DEFAULT_SEARCH_RADIUS_KM` | How far Explore looks; at most 50, the API's limit |

@@ -47,6 +47,8 @@ Handled once, centrally:
 
 A feature handles only the codes that mean something on its screen (`SLOT_UNAVAILABLE`, `QUOTE_EXPIRED`, `OTP_INVALID`…), and always by `code`.
 
+One code shows the API's own message: `ACCOUNT_CLOSURE_NOT_ALLOWED` from `DELETE /me`, because only the server knows why the account cannot be closed (an open booking; an owner or staff account, which closes through support). The app branches on the code and shows the message, with its own text when there is none.
+
 ## Models
 
 - `freezed` + `json_serializable`, in the feature's `data` folder.

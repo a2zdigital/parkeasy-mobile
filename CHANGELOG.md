@@ -6,6 +6,8 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- **profile:** Delete account, in Profile. A sheet says plainly what happens first: the account is closed and signed out everywhere, name and email are erased, bookings, payments and invoices are kept as the law requires, the same phone number cannot sign up again without contacting support, and an account with an open booking can be closed only after it ends. When the account cannot be closed, the reason is shown and the person stays signed in. Needs the API's `DELETE /me`.
+- **owner:** On Android, screenshots and screen recordings are blocked, and the recent-apps preview is blank, while Aadhaar and PAN cards are on screen.
 - **brand:** The final VIRAMO logo: a V whose arm becomes a road into a map pin. It is the launcher icon on Android (including round, squircle and themed icons) and iOS, the launch screen is navy with the logo, and the logo shows on the Welcome, start-up and sign-in screens. Buttons, links and the navy surfaces use the brand blue and navy.
 - **app:** The app is now called VIRAMO: on the home screen, on every page and in the permission messages. The app ID stays the same, so it updates in place.
 - **booking:** While parked, the booking page counts down calmly: the time left with the free minutes after it, then the free time left, then what happens next.
@@ -53,12 +55,16 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 - **booking:** Separate customer bookings into Upcoming and Past tabs using the API's status filters.
 
 ### Fixed
+- **notifications:** Signing out always stops push notifications to the phone, even when registering the phone had failed or the app had been restarted since.
+- **owner:** Copies of identity documents chosen for upload are deleted from the phone after the upload, and when signing out.
 - **booking:** Refresh customer bookings when the app returns to the foreground, so server-side status changes no longer leave the active list stale.
 - **owner:** Adding a photo no longer fails silently or locks the screen: photos come from the gallery, a file the picker cannot open, a non-JPG/PNG/WebP photo or one over 5 MB is explained, a large photo is never read into memory, and an unexpected answer from the server clears the busy state.
 - **activity:** A notification meant for the owner opens in the owner area, decided by the server's `audience`.
 - **tooling:** `tool/check.dart` no longer fails the app-name check on Windows line endings.
 
 ### Changed
+- **app:** Release builds, which testers install, start only against an https server and never offer the simulated payment buttons: on staging, payment goes through Razorpay's real checkout window with test cards. Simulated payment stays in local development builds.
+- **app:** On Android 12 and later, the app's data is not copied to a cloud backup or to a new phone; sign in again after moving to a new phone.
 - **app:** The app ID is now `com.swanlabstechnologies.viramo`. Installed test builds with the old ID stay as a separate app: uninstall them before installing the new build.
 - **booking:** Booking review and facility setup explain automatic approval and always create a booking instead of an owner request; the owner booking list opens on all statuses so online bookings awaiting payment are visible.
 - **ios:** Minimum iOS version is now 15.0 (needed by Firebase). iOS 15 runs on every iPhone that runs iOS 13.

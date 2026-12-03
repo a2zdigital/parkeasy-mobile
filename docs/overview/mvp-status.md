@@ -19,7 +19,7 @@ Last updated: 2026-10-27.
 | Owner area | Apply and see the application's status; bookings at your facilities filtered by status, opening on requests waiting, or found by reference; approve, reject, check in, record payment taken at the facility, check out; earnings summary and entries |
 | Facility editor | Create a facility (details, location, booking mode, payments, amenities); add spaces and rates per vehicle type; set opening hours; submit for review; see why it was not approved and submit again. A facility in review is locked |
 | Pay online | A "Pay ₹…" button on a booking waiting for payment; Razorpay checkout opened with the order our API creates; the booking is confirmed only when our API confirms the payment; clear outcomes for paid, failed, window closed and still confirming. On a test server the payment is simulated |
-| Profile | Name, phone, email, sign out |
+| Profile | Name, phone, email, sign out, delete account (`DELETE /me`; needs the API endpoint, built in parallel) |
 | Under everything | Loading, empty and error states; no-network handling; a refused token signs out; text scales to 200% |
 
 Verified by automated tests only (logic and screens against a faked network). **Not yet run on a device by the team.**
@@ -56,7 +56,7 @@ What QR and OTP check-in need, in order:
 | Razorpay test keys on the API (`PARKEASY_PAYMENT_DRIVER=razorpay`) | Real checkout. **The Razorpay window itself has never been opened**: the SDK is integrated and its logic is tested with a stand-in, but only a device run with test keys proves the native side | Technical lead |
 | Logo and app icon artwork | Replacing the placeholders; launcher icon | Design |
 | Google Places API (New) key and billing | Google-backed place search outside local/testing | Technical lead |
-| Tester distribution (MD-06) and signing (MD-09) | Giving a build to people outside the team | Technical lead |
+| Tester distribution (MD-06); the Android upload keystore, `android/key.properties` and Play App Signing enrolment (MD-09 decided; steps in [release.md](../process/release.md)); iOS signing | Giving a build to people outside the team | Technical lead |
 
 ## Known limits of what is built
 

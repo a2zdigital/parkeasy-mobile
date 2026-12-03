@@ -21,7 +21,7 @@ Every screen in the first version, and the API call behind it. A screen is in sc
 | C11 | Bookings | Upcoming active statuses and past terminal statuses, `BookingCard`s | `GET /bookings?filter[status]=…` |
 | C12 | Booking details | Status, reference, times, facility, price, payment; cancel | `GET /bookings/{id}`, `POST …/cancel` |
 | C13 | Activity | All, Bookings, Facilities, Payments and Account filters; unread indicators, mark-read actions and notification destinations | `GET /notifications`, read endpoints |
-| C14 | Profile | Name, phone, email, edit name and email (phone remains read-only), sign out | `GET /me`, `PATCH /me`, `POST /auth/logout` |
+| C14 | Profile | Name, phone, email, edit name and email (phone remains read-only), sign out, delete account (a sheet that says what happens, then back to Welcome) | `GET /me`, `PATCH /me`, `POST /auth/logout`, `DELETE /me` |
 
 The journey designed first: **Explore → Facility → Choose time → Review → Pay or pay at facility → Result → Booking details.**
 
