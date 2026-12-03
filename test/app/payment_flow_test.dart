@@ -178,4 +178,33 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('the payment service not answering offers "Try again"', (
+    tester,
+  ) async {
+    final h = await atBooking(tester);
+
+    h.http.respond(503, {
+      'error': {
+        'code': 'PAYMENT_PROVIDER_UNAVAILABLE',
+        'message': 'Provider down.',
+      },
+    });
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Pay ₹80.00'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text("The payment service isn't responding. Try again in a moment."),
+      findsOneWidget,
+    );
+
+    h.http.respond(201, {'data': orderJson(provider: 'fake')});
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Try again'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Test server: payments are simulated and no money moves.'),
+      findsOneWidget,
+    );
+  });
 }

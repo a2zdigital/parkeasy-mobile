@@ -69,8 +69,11 @@ class ApiException implements Exception {
   final Duration? retryAfter;
 
   /// True when repeating the same request later can succeed.
+  /// `PAYMENT_PROVIDER_UNAVAILABLE` is the payment provider not answering
+  /// for a moment; the API asks for a retry with the same key.
   bool get isTransient => switch (code) {
     ApiErrorCode.network ||
+    ApiErrorCode.paymentProviderUnavailable ||
     ApiErrorCode.timeout ||
     ApiErrorCode.serviceUnavailable ||
     ApiErrorCode.internalError ||

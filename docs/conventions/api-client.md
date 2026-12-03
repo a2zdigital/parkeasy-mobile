@@ -93,6 +93,8 @@ Success means the **booking** is confirmed (`booking_status` `confirmed`, or lat
 
 The checkout window is given a `timeout` of the time left until the order's `expires_at`, at least 60 seconds, so it closes itself when the hold ends. With no `expires_at` the provider's default applies.
 
+`PAYMENT_PROVIDER_UNAVAILABLE` (503) is temporary, like a lost connection: the screen offers "Try again", which sends the same idempotency key.
+
 The provider's SDK is used only in `lib/core/payment/razorpay_checkout_launcher.dart`, behind the `CheckoutLauncher` interface; tests replace it. On a server running the simulated provider (and with `ENABLE_PAYMENT_SIMULATION` on) the screen offers "simulate success" and "simulate failure" instead of opening a window.
 
 ## A new API call

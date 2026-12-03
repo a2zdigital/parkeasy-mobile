@@ -394,6 +394,35 @@ void main() {
       },
     );
 
+    test(
+      'the payment service not answering can be tried again with the same key',
+      () async {
+        harness.http.respond(503, {
+          'error': {
+            'code': 'PAYMENT_PROVIDER_UNAVAILABLE',
+            'message': 'Provider down.',
+          },
+        });
+        await open();
+        expect(state().stage, PaymentStage.refused);
+        expect(state().failure?.isTransient, isTrue);
+
+        harness.http
+          ..respond(201, {'data': orderJson()})
+          ..respond(
+            200,
+            paymentJson(orderStatus: 'succeeded', bookingStatus: 'confirmed'),
+          );
+        await notifier().start();
+
+        expect(state().stage, PaymentStage.succeeded);
+        expect(to(orders).map((r) => r.headers['Idempotency-Key']), [
+          'key-1',
+          'key-1',
+        ]);
+      },
+    );
+
     test('a refusal is reported with its reason', () async {
       harness.http.respond(409, {
         'error': {'code': 'BOOKING_EXPIRED', 'message': 'Expired.'},

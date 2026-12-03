@@ -78,6 +78,15 @@ void main() {
       expect(permanent.isTransient, isFalse);
     });
 
+    test('a payment provider that is not answering is temporary', () {
+      expect(
+        const ApiException(
+          code: ApiErrorCode.paymentProviderUnavailable,
+        ).isTransient,
+        isTrue,
+      );
+    });
+
     test('never prints the message, which may contain personal data', () {
       const exception = ApiException(
         code: ApiErrorCode.otpInvalid,
