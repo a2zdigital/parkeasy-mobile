@@ -18,6 +18,11 @@ abstract final class FacilityTime {
     'UTC': Duration.zero,
   };
 
+  /// The zone for times that belong to no single facility, such as earnings
+  /// entries and payouts, which the API sends without a zone: the pilot's
+  /// zone, which is also the API's default for a new facility.
+  static const String defaultZone = 'Asia/Kolkata';
+
   static bool knows(String zone) => _offsets.containsKey(zone);
 
   /// The name to show for a zone: its own name, or UTC when unknown.

@@ -500,6 +500,9 @@ void main() {
         expect(find.textContaining('15% commission'), findsOneWidget);
         expect(find.text('Payout in review'), findsOneWidget);
         expect(find.text('₹500.00'), findsOneWidget);
+        // Neither carries a facility, so both are on the default zone's
+        // clock (04:18 UTC is 9:48 AM in India), not the phone's.
+        expect(find.textContaining('Mon 2 Nov, 9:48 AM'), findsNWidgets(2));
 
         await tester.tap(find.text('Facilities'));
         await tester.pumpAndSettle();

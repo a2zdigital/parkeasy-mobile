@@ -324,7 +324,8 @@ class _Payouts extends StatelessWidget {
                               const Gap.xs(),
                               Text(
                                 '${payout.reference} · '
-                                '${FacilityTime.dayAndTime(payout.paidAt ?? payout.createdAt, 'Asia/Kolkata', locale)}',
+                                // Payouts have no facility, so the default zone is used.
+                                '${FacilityTime.dayAndTime(payout.paidAt ?? payout.createdAt, FacilityTime.defaultZone, locale)}',
                                 style: text.bodySmall.copyWith(
                                   color: colors.textSecondary,
                                 ),
@@ -391,8 +392,8 @@ class _EntryCard extends StatelessWidget {
                 const Gap.xs(),
                 Text(
                   '${l10n.entryRate(entry.commissionRate.toString())} · '
-                  // Entries have no facility, so the pilot's zone is used.
-                  '${FacilityTime.dayAndTime(entry.createdAt, 'Asia/Kolkata', locale)}',
+                  // Entries have no facility, so the default zone is used.
+                  '${FacilityTime.dayAndTime(entry.createdAt, FacilityTime.defaultZone, locale)}',
                   style: text.bodySmall.copyWith(color: colors.textSecondary),
                 ),
               ],
