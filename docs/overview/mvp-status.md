@@ -2,7 +2,7 @@
 
 What a tester can do on a phone today, and what is still needed before the app is a usable first version. Updated with every feature.
 
-Last updated: 2026-10-27.
+Last updated: 2026-12-03.
 
 ## Built and tested
 
@@ -17,6 +17,7 @@ Last updated: 2026-10-27.
 | My bookings | Newest first, with status, time, total and reference; paging; pull to refresh |
 | Activity | Notifications newest first, unread badge on the tab, mark one or all read, open the booking a notification is about |
 | Owner area | Apply and see the application's status; bookings at your facilities filtered by status, opening on requests waiting, or found by reference; approve, reject, check in, record payment taken at the facility, check out; earnings summary and entries |
+| Owner identity cards | Aadhaar and PAN, each with its number checked as typed and a photo or PDF; the Aadhaar as a masked Aadhaar. The Aadhaar is then verified with DigiLocker: consent, DigiLocker in the phone's browser, and the result asked for every 3 seconds for up to 2 minutes while the sheet is open, when the app returns to the foreground, and on "I've finished in DigiLocker". It replaces the Aadhaar OTP, which the identity provider switched off. Needs the API's DigiLocker endpoints, built in parallel |
 | Facility editor | Create a facility (details, location, booking mode, payments, amenities); add spaces and rates per vehicle type; set opening hours; submit for review; see why it was not approved and submit again. A facility in review is locked |
 | Pay online | A "Pay ₹…" button on a booking waiting for payment; Razorpay checkout opened with the order our API creates; the booking is confirmed only when our API confirms the payment; clear outcomes for paid, failed, window closed, still confirming, and paid after the hold ran out (space released, refund on its way); the checkout window closes itself when the hold ends. On a test server the payment is simulated |
 | Profile | Name, phone, email, sign out, delete account (`DELETE /me`; needs the API endpoint, built in parallel) |
@@ -54,6 +55,7 @@ What QR and OTP check-in need, in order:
 | Staging API server | Anyone testing without running the API on their own machine | Technical lead |
 | SMS provider on the API | Signing in with a real code; today only the fixed development code works, and only against a local API | Technical lead |
 | Razorpay test keys on the API (`PARKEASY_PAYMENT_DRIVER=razorpay`) | Real checkout. **The Razorpay window itself has never been opened**: the SDK is integrated and its logic is tested with a stand-in, but only a device run with test keys proves the native side | Technical lead |
+| DigiLocker on the API, and a device run of it | Verifying an Aadhaar: the API's DigiLocker endpoints are built in parallel, and only a device run proves the hand-over to the browser and back | Technical lead |
 | Logo and app icon artwork | Replacing the placeholders; launcher icon | Design |
 | Google Places API (New) key and billing | Google-backed place search outside local/testing | Technical lead |
 | Tester distribution (MD-06); the Android upload keystore, `android/key.properties` and Play App Signing enrolment (MD-09 decided; steps in [release.md](../process/release.md)); iOS signing | Giving a build to people outside the team | Technical lead |

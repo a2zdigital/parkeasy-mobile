@@ -40,7 +40,7 @@ class OwnerDocumentsState {
 
   final List<OwnerDocument> documents;
 
-  /// What the identity service needs: the PAN's date of birth, an Aadhaar OTP.
+  /// What the identity service needs: the PAN's date of birth.
   final IdentityRequirements identity;
   final bool isBusy;
   final ApiException? failure;
@@ -62,7 +62,7 @@ class OwnerDocumentsNotifier
     );
   }
 
-  /// Reads the list again, e.g. after an Aadhaar OTP check.
+  /// Reads the list again, e.g. after a DigiLocker check of the Aadhaar.
   Future<void> reload() async {
     final current = state.valueOrNull;
     try {

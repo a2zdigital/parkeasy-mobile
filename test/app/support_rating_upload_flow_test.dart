@@ -391,7 +391,11 @@ void main() {
         expect(upload.path, '/owner/application/documents');
         // The picker's copy of the card is deleted once it is uploaded.
         expect(h.files.cleared, 1);
-        expect(h.secureScreen.holders, 1, reason: 'the sheet closed');
+        expect(
+          h.secureScreen.holders,
+          2,
+          reason: 'the card sheet closed and the DigiLocker sheet opened',
+        );
         expect(Map.fromEntries((upload.data as FormData).fields), {
           'type': 'identity',
           'document_number': '234123412346',
@@ -404,17 +408,27 @@ void main() {
           reason: 'PAN card still to add',
         );
 
-        // The second card: a valid PAN is saved and the owner goes to the home page.
+        // Next the Aadhaar can be verified with DigiLocker; the owner can
+        // do it later.
+        expect(
+          find.text('Verify your Aadhaar with DigiLocker'),
+          findsOneWidget,
+        );
+        await tester.ensureVisible(find.text('Verify later'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Verify later'));
+        await tester.pumpAndSettle();
+        expect(writes(h), hasLength(1), reason: 'nothing sent to DigiLocker');
+
+        // The second card, straight after: a valid PAN is saved and the
+        // owner goes to the home page.
         final pan = {
           ...card,
           'id': 'd10',
           'file_name': 'pan.jpg',
           'document_number': 'ABCPE1234F',
         };
-        await tester.ensureVisible(find.text('Add PAN card').first);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Add PAN card').first);
-        await tester.pumpAndSettle();
+        expect(find.text('PAN'), findsOneWidget);
         await tester.enterText(find.byType(TextField).last, 'abcpe1234f');
         h.files.next = pickedFile('pan.jpg');
         await tester.tap(find.text('Choose a photo or PDF of the card'));
@@ -446,49 +460,36 @@ void main() {
     );
 
     testWidgets(
-      'an Aadhaar card is verified with the OTP sent to the Aadhaar-linked mobile, only with consent',
+      'an Aadhaar card is verified with DigiLocker, only with consent',
       (tester) async {
         final h = Harness(token: validToken());
         h.tokens.registrationIntent = 'owner';
         h.http.stubs['/owner/application'] = ownerJson(status: 'pending');
-        Map<String, dynamic> aadhaar({required bool waiting, String? status}) =>
-            {
-              'id': 'd9',
-              'type': 'identity',
-              'file_name': 'aadhaar.jpg',
-              'mime_type': 'image/jpeg',
-              'size_bytes': 2048,
-              'created_at': '2026-11-02T04:00:00Z',
-              'document_number': 'XXXX XXXX 2346',
-              'identity_verification': {
-                'status': status,
-                'message': null,
-                'awaits_aadhaar_otp': waiting,
-              },
-            };
-        const meta = {
-          'identity': {
-            'pan_needs_date_of_birth': false,
-            'aadhaar_needs_otp': true,
-          },
+        Map<String, dynamic> aadhaar({String? status}) => {
+          'id': 'd9',
+          'type': 'identity',
+          'file_name': 'aadhaar.jpg',
+          'mime_type': 'image/jpeg',
+          'size_bytes': 2048,
+          'created_at': '2026-11-02T04:00:00Z',
+          'document_number': 'XXXX XXXX 2346',
+          'identity_verification': {'status': status, 'message': null},
         };
         h.http.stubs['/owner/application/documents'] = {
-          'data': [aadhaar(waiting: true)],
-          'meta': meta,
+          'data': [aadhaar()],
         };
         await start(tester, h);
 
-        await tester.ensureVisible(find.text('Verify with OTP'));
+        await tester.ensureVisible(find.text('Verify with DigiLocker'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Verify with OTP'));
+        await tester.tap(find.text('Verify with DigiLocker'));
         await tester.pumpAndSettle();
 
         // No consent: nothing is sent.
-        await tester.enterText(find.byType(TextField).last, '234123412346');
-        await tester.tap(find.text('Send OTP'));
+        await tester.tap(find.text('Verify with DigiLocker').last);
         await tester.pumpAndSettle();
         expect(
-          find.text('Please agree before we send the OTP.'),
+          find.text('Please agree before you continue to DigiLocker.'),
           findsOneWidget,
         );
         expect(writes(h), isEmpty);
@@ -496,62 +497,48 @@ void main() {
         await tester.tap(find.byType(Checkbox));
         h.http.respond(200, {
           'data': {
-            'status': 'sent',
-            'message': 'An OTP was sent.',
-            'expires_in_seconds': 600,
+            'status': 'started',
+            'verification_id': 'v-1',
+            'authorize_url': 'https://digilocker.test/authorize',
+            'expires_at': '2026-11-02T04:15:00Z',
+            'message': 'Continue in DigiLocker.',
           },
         });
-        await tester.tap(find.text('Send OTP'));
-        await tester.pumpAndSettle();
-        final send = writes(h).single;
-        expect(send.path, '/owner/application/documents/d9/aadhaar-otp');
-        expect(send.data, {'aadhaar_number': '234123412346', 'consent': true});
-
-        // A wrong OTP can be tried again.
-        h.http.respond(200, {
+        h.http.stubs['/owner/application/aadhaar-digilocker/v-1'] = {
           'data': {
-            'status': 'otp_rejected',
-            'message': 'The OTP is incorrect or has expired.',
-            'attempts_left': 2,
+            'status': 'verified',
+            'aadhaar_last4': '2346',
+            'message': 'Verified.',
           },
-        });
-        await tester.enterText(find.byType(TextField).last, '111111');
-        await tester.pumpAndSettle();
-        expect(find.textContaining('2 tries left'), findsOneWidget);
-
-        h.http.respond(200, {
-          'data': {'status': 'verified', 'message': 'Confirmed.'},
-        });
-        h.http.stubs['/owner/application/documents'] = {
-          'data': [aadhaar(waiting: false, status: 'verified')],
-          'meta': meta,
         };
-        await tester.enterText(find.byType(TextField).last, '482913');
+        h.http.stubs['/owner/application/documents'] = {
+          'data': [aadhaar(status: 'verified')],
+        };
+        await tester.tap(find.text('Verify with DigiLocker').last);
         await tester.pumpAndSettle();
 
-        expect(writes(h).last.data, {'otp': '482913'});
-        expect(find.text('Your Aadhaar is verified.'), findsOneWidget);
+        final send = writes(h).single;
+        expect(send.path, '/owner/application/aadhaar-digilocker');
+        expect(send.data, {'consent': true});
+        expect(h.links.opened, [
+          Uri.parse('https://digilocker.test/authorize'),
+        ]);
+        expect(find.text('Aadhaar ending 2346 verified.'), findsOneWidget);
+
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
         expect(find.text('Verified'), findsOneWidget);
-        expect(find.text('Verify with OTP'), findsNothing);
+        expect(find.text('Verify with DigiLocker'), findsNothing);
       },
     );
 
     testWidgets(
-      'Aadhaar: number, then OTP, then the card file, then the result, then PAN',
+      'Aadhaar: number and masked card, then DigiLocker, then the PAN',
       (tester) async {
         final h = Harness(token: validToken());
         h.tokens.registrationIntent = 'owner';
         h.http.stubs['/owner/application'] = ownerJson(status: 'pending');
-        const meta = {
-          'identity': {
-            'pan_needs_date_of_birth': false,
-            'aadhaar_needs_otp': true,
-          },
-        };
-        h.http.stubs['/owner/application/documents'] = {
-          'data': <Object?>[],
-          'meta': meta,
-        };
+        h.http.stubs['/owner/application/documents'] = {'data': <Object?>[]};
         await start(tester, h);
 
         await tester.ensureVisible(find.text('Add Aadhaar card').first);
@@ -559,49 +546,8 @@ void main() {
         await tester.tap(find.text('Add Aadhaar card').first);
         await tester.pumpAndSettle();
 
-        // 1. The number and consent.
-        // The consent says the full number goes out for the OTP, only the
-        // last 4 digits are kept, and the card is the masked Aadhaar.
-        final consent = tester
-            .widget<Text>(
-              find.descendant(
-                of: find.byType(CheckboxListTile),
-                matching: find.byType(Text),
-              ),
-            )
-            .data!;
-        expect(consent, contains('send my full Aadhaar number'));
-        expect(consent, contains('Only the last 4 digits'));
-        expect(consent, contains('masked Aadhaar'));
-        expect(consent, contains(appDisplayName));
-        await tester.enterText(find.byType(TextField).last, '234123412346');
-        await tester.tap(find.byType(Checkbox));
-        h.http.respond(200, {
-          'data': {
-            'status': 'sent',
-            'message': 'Sent.',
-            'expires_in_seconds': 600,
-          },
-        });
-        await tester.tap(find.text('Send OTP'));
-        await tester.pumpAndSettle();
-        expect(writes(h).last.path, '/owner/application/aadhaar-otp');
-        expect(writes(h).last.data, {
-          'aadhaar_number': '234123412346',
-          'consent': true,
-        });
-
-        // 2. The OTP, on the same sheet.
-        h.http.respond(200, {
-          'data': {'status': 'verified', 'message': 'Confirmed.'},
-        });
-        await tester.enterText(find.byType(TextField).last, '482913');
-        await tester.pumpAndSettle();
-        expect(writes(h).last.path, '/owner/application/aadhaar-otp/verify');
-        expect(find.textContaining('OTP confirmed'), findsOneWidget);
+        // 1. The number and the masked Aadhaar.
         expect(find.textContaining('Upload a masked Aadhaar'), findsOneWidget);
-
-        // 3. The file.
         final card = {
           'id': 'd9',
           'type': 'identity',
@@ -610,19 +556,15 @@ void main() {
           'size_bytes': 2048,
           'created_at': '2026-11-02T04:00:00Z',
           'document_number': 'XXXX XXXX 2346',
-          'identity_verification': {
-            'status': 'verified',
-            'message': 'Confirmed.',
-            'awaits_aadhaar_otp': false,
-          },
+          'identity_verification': {'status': null, 'message': null},
         };
+        await tester.enterText(find.byType(TextField).last, '234123412346');
         h.files.next = pickedFile('aadhaar.jpg');
         await tester.tap(find.text('Choose a photo or PDF of the card'));
         await tester.pumpAndSettle();
         h.http.respond(201, {'data': card});
         h.http.stubs['/owner/application/documents'] = {
           'data': [card],
-          'meta': meta,
         };
         await tester.tap(find.text('Save card'));
         await tester.pumpAndSettle();
@@ -632,9 +574,53 @@ void main() {
           'identity_kind': 'aadhaar',
         });
 
-        // 4. The result, then on to the PAN details.
-        expect(find.textContaining('Your Aadhaar is verified'), findsOneWidget);
-        await tester.tap(find.text('Add PAN details'));
+        // 2. DigiLocker, with the consent.
+        final consent = tester
+            .widget<Text>(
+              find.descendant(
+                of: find.byType(CheckboxListTile),
+                matching: find.byType(Text),
+              ),
+            )
+            .data!;
+        expect(consent, contains('Government of India'));
+        expect(consent, contains('Only the last 4 digits'));
+        expect(consent, contains(appDisplayName));
+        await tester.tap(find.byType(Checkbox));
+        h.http.respond(200, {
+          'data': {
+            'status': 'started',
+            'verification_id': 'v-1',
+            'authorize_url': 'https://digilocker.test/authorize',
+            'expires_at': '2026-11-02T04:15:00Z',
+            'message': 'Continue in DigiLocker.',
+          },
+        });
+        h.http.stubs['/owner/application/aadhaar-digilocker/v-1'] = {
+          'data': {'status': 'awaiting', 'aadhaar_last4': null, 'message': ''},
+        };
+        await tester.ensureVisible(find.text('Verify with DigiLocker').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Verify with DigiLocker').last);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Finish in DigiLocker'), findsOneWidget);
+
+        // The owner comes back and says they have finished.
+        h.http.stubs['/owner/application/aadhaar-digilocker/v-1'] = {
+          'data': {
+            'status': 'verified',
+            'aadhaar_last4': '2346',
+            'message': 'Verified.',
+          },
+        };
+        await tester.ensureVisible(find.text("I've finished in DigiLocker"));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text("I've finished in DigiLocker"));
+        await tester.pumpAndSettle();
+        expect(find.text('Aadhaar ending 2346 verified.'), findsOneWidget);
+
+        // 3. Then on to the PAN details.
+        await tester.tap(find.text('Done'));
         await tester.pumpAndSettle();
         expect(find.text('Add PAN card'), findsWidgets);
         expect(find.text('PAN'), findsOneWidget);

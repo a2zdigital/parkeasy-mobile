@@ -5,6 +5,8 @@ import 'package:app/core/providers.dart';
 import 'package:app/features/booking/data/models/booking.dart';
 import 'package:app/features/booking/data/models/booking_status.dart';
 import 'package:app/features/gate/data/extra_time_payment.dart';
+import 'package:app/features/owner/data/models/digilocker_check.dart';
+import 'package:app/features/owner/data/models/digilocker_start.dart';
 import 'package:app/features/owner/data/models/earning_entry.dart';
 import 'package:app/features/owner/data/models/gst_registration.dart';
 import 'package:app/features/owner/data/models/onsite_collection_state.dart';
@@ -72,59 +74,28 @@ class OwnerRepository {
       identity: IdentityRequirements(
         panNeedsDateOfBirth:
             identity is Map && identity['pan_needs_date_of_birth'] == true,
-        aadhaarNeedsOtp:
-            identity is Map && identity['aadhaar_needs_otp'] == true,
       ),
     );
   }
 
-  /// Before the Aadhaar card is added: an OTP to the mobile linked to
-  /// [aadhaarNumber]. The result is attached to the card added next with the
-  /// same number.
-  Future<AadhaarOtpReply> sendAadhaarOtpBeforeUpload(
-    String aadhaarNumber,
-  ) async => AadhaarOtpReply.fromJson(
-    ApiClient.object(
-      await _api.post(
-        '/owner/application/aadhaar-otp',
-        body: {'aadhaar_number': aadhaarNumber, 'consent': true},
-      ),
-    ),
-  );
-
-  Future<AadhaarOtpReply> verifyAadhaarOtpBeforeUpload(String otp) async =>
-      AadhaarOtpReply.fromJson(
+  /// Starts a DigiLocker check of the owner's Aadhaar. Sent only after the
+  /// owner agreed to it; the server records the consent.
+  Future<DigilockerStart> startAadhaarDigilocker() async =>
+      DigilockerStart.fromJson(
         ApiClient.object(
           await _api.post(
-            '/owner/application/aadhaar-otp/verify',
-            body: {'otp': otp},
+            '/owner/application/aadhaar-digilocker',
+            body: {'consent': true},
           ),
         ),
       );
 
-  /// Asks for an OTP to the mobile linked to the Aadhaar on card [documentId].
-  /// [aadhaarNumber] is the full number again; it is not kept.
-  Future<AadhaarOtpReply> sendAadhaarOtp(
-    String documentId,
-    String aadhaarNumber,
-  ) async => AadhaarOtpReply.fromJson(
+  /// Where the DigiLocker check [verificationId] stands.
+  Future<DigilockerCheck> aadhaarDigilockerStatus(
+    String verificationId,
+  ) async => DigilockerCheck.fromJson(
     ApiClient.object(
-      await _api.post(
-        '/owner/application/documents/$documentId/aadhaar-otp',
-        body: {'aadhaar_number': aadhaarNumber, 'consent': true},
-      ),
-    ),
-  );
-
-  Future<AadhaarOtpReply> verifyAadhaarOtp(
-    String documentId,
-    String otp,
-  ) async => AadhaarOtpReply.fromJson(
-    ApiClient.object(
-      await _api.post(
-        '/owner/application/documents/$documentId/aadhaar-otp/verify',
-        body: {'otp': otp},
-      ),
+      await _api.get('/owner/application/aadhaar-digilocker/$verificationId'),
     ),
   );
 
@@ -461,47 +432,8 @@ class OwnerRepository {
 
 /// What the identity service needs from the owner's cards.
 class IdentityRequirements {
-  const IdentityRequirements({
-    this.panNeedsDateOfBirth = false,
-    this.aadhaarNeedsOtp = false,
-  });
+  const IdentityRequirements({this.panNeedsDateOfBirth = false});
 
   /// The PAN check matches the date of birth printed on the PAN.
   final bool panNeedsDateOfBirth;
-
-  /// Aadhaar is confirmed with an OTP to the Aadhaar-linked mobile.
-  final bool aadhaarNeedsOtp;
-}
-
-/// The answer to an Aadhaar OTP request or check. [status] is sent,
-/// not_sent, verified, not_verified, unavailable or otp_rejected; a service
-/// problem is never the owner's fault, and the card then waits for a person.
-class AadhaarOtpReply {
-  const AadhaarOtpReply({
-    required this.status,
-    this.message = '',
-    this.expiresInSeconds,
-    this.attemptsLeft,
-  });
-
-  factory AadhaarOtpReply.fromJson(Map<String, dynamic> json) =>
-      AadhaarOtpReply(
-        status: json['status'] is String ? json['status'] as String : '',
-        message: json['message'] is String ? json['message'] as String : '',
-        expiresInSeconds: json['expires_in_seconds'] is int
-            ? json['expires_in_seconds'] as int
-            : null,
-        attemptsLeft: json['attempts_left'] is int
-            ? json['attempts_left'] as int
-            : null,
-      );
-
-  final String status;
-  final String message;
-  final int? expiresInSeconds;
-  final int? attemptsLeft;
-
-  bool get sent => status == 'sent';
-  bool get verified => status == 'verified';
-  bool get otpRejected => status == 'otp_rejected';
 }

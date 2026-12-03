@@ -3,10 +3,12 @@ import 'package:app/core/auth/token_store.dart';
 import 'package:app/core/files/picked_file.dart';
 import 'package:app/core/location/location_service.dart';
 import 'package:app/core/maps/location_picker.dart';
+import 'package:app/core/platform/external_link_opener.dart';
 import 'package:app/core/platform/secure_screen.dart';
 import 'package:app/core/providers.dart';
 import 'package:app/core/push/push_messaging.dart';
 import 'package:app/core/scanning/qr_scanner.dart';
+import 'package:app/features/owner/state/aadhaar_digilocker_notifier.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +26,7 @@ class Harness {
       push = FakePushMessaging(),
       scanner = FakeQrScanner(),
       secureScreen = FakeSecureScreen(),
+      links = FakeLinkOpener(),
       now = now ?? DateTime.utc(2026, 11, 2, 4) {
     // Explore loads as soon as the user is in; by default it finds nothing.
     http.stubs['/parking-lots'] = searchJson(const []);
@@ -40,6 +43,10 @@ class Harness {
   final FakePushMessaging push;
   final FakeQrScanner scanner;
   final FakeSecureScreen secureScreen;
+  final FakeLinkOpener links;
+
+  /// How many times the DigiLocker check waited between two questions.
+  int digilockerWaits = 0;
   DateTime now;
 
   late final List<Override> overrides = [
@@ -51,6 +58,11 @@ class Harness {
     pushMessagingProvider.overrideWithValue(push),
     qrScannerProvider.overrideWithValue(scanner),
     secureScreenProvider.overrideWithValue(secureScreen),
+    externalLinkOpenerProvider.overrideWithValue(links),
+    // The DigiLocker check never waits in real time.
+    digilockerPollDelayProvider.overrideWithValue(
+      (_) async => digilockerWaits++,
+    ),
     // Never reach the OpenStreetMap tile servers from tests.
     mapTileLayerProvider.overrideWithValue(const SizedBox.shrink()),
     apiClientProvider.overrideWith(

@@ -6,6 +6,7 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- **owner:** Verify your Aadhaar with DigiLocker, a Government of India service. After saving the masked Aadhaar card (or with "Verify with DigiLocker" on the card), the owner agrees to share their Aadhaar details with the verification partner, signs in to DigiLocker in the phone's browser, and comes back to the app, which shows the result by itself (or after "I've finished in DigiLocker"): verified with the last 4 digits, a name that did not match (staff review it), a session that ran out or sharing that was refused (try again), or DigiLocker unavailable (staff check the card by hand). Then on to the PAN card. Needs the API's `POST /owner/application/aadhaar-digilocker` and `GET /owner/application/aadhaar-digilocker/{verification_id}` (adds `url_launcher`).
 - **support:** Privacy policy and Terms and conditions screens, readable before signing in (links on Welcome) and after (Profile and Help and support). They show the published text, its effective date, a retry when loading fails, and "not published yet" with the web address to copy when there is one. Needs the API's `GET /legal/{kind}` and `GET /app/info`.
 - **support:** Help and support shows the support email and phone when the server has them, with a copy button for each; the delete-account sheet shows them too.
 - **profile:** Delete account, in Profile. A sheet says plainly what happens first: the account is closed and signed out everywhere, name and email are erased, bookings, payments and invoices are kept as the law requires, the same phone number cannot sign up again without contacting support, and an account with an open booking can be closed only after it ends. When the account cannot be closed, the reason is shown and the person stays signed in. Needs the API's `DELETE /me`.
@@ -68,7 +69,8 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 - **tooling:** `tool/check.dart` no longer fails the app-name check on Windows line endings.
 
 ### Changed
-- **owner:** Owners are asked to upload a masked Aadhaar (downloaded from the UIDAI website or app, showing only the last 4 digits) instead of the full card. The OTP consent now says plainly that the full Aadhaar number is sent to the verification partner to send the OTP, and that only its last 4 digits are kept.
+- **owner:** Owners are asked to upload a masked Aadhaar (downloaded from the UIDAI website or app, showing only the last 4 digits) instead of the full card.
+- **owner:** The Aadhaar OTP step is gone, because the identity provider switched off its Aadhaar OTP service: Aadhaar is verified with DigiLocker instead, and the owner never types an OTP for it.
 - **app:** Release builds, which testers install, start only against an https server and never offer the simulated payment buttons: on staging, payment goes through Razorpay's real checkout window with test cards. Simulated payment stays in local development builds.
 - **app:** On Android 12 and later, the app's data is not copied to a cloud backup or to a new phone; sign in again after moving to a new phone.
 - **app:** The app ID is now `com.swanlabstechnologies.viramo`. Installed test builds with the old ID stay as a separate app: uninstall them before installing the new build.

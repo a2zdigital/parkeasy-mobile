@@ -59,7 +59,7 @@ erDiagram
 | `payment` | `BookingPayment`, `PaymentOrder` | — | `PaymentOrderStatus` |
 | `notifications` | `AppNotification` | — | — (the type is kept as text) |
 | `support` | `SupportTicket`, `SupportMessage`, `AppInfo`, `SupportContact`, `AppLinks`, `LegalDocument` | — | `SupportTicketStatus`, `LegalKind` |
-| `owner` | `ParkingOwner`, `OwnerParkingLot`, `ParkingLotOptions`, `OnsiteCollectionState`, `OnsiteCollection`, `OwnerEarnings`, `OnlineEarnings`, `OnsiteEarnings`, `EarningEntry` | `OwnerApplicationInput`, `ParkingLotInput`, `OperatingHourInput` | `VerificationStatus`, `ApprovalStatus`, `EarningKind` |
+| `owner` | `ParkingOwner`, `OwnerParkingLot`, `ParkingLotOptions`, `OnsiteCollectionState`, `OnsiteCollection`, `OwnerEarnings`, `OnlineEarnings`, `OnsiteEarnings`, `EarningEntry`, `DigilockerStart`, `DigilockerCheck` | `OwnerApplicationInput`, `ParkingLotInput`, `OperatingHourInput` | `VerificationStatus`, `ApprovalStatus`, `EarningKind`, `DigilockerStartStatus`, `DigilockerStatus` |
 
 `search` has no models of its own: it shows `ParkingLotSummary`.
 

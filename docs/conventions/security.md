@@ -64,6 +64,7 @@ No key is in the project. The Razorpay SDK is installed, and it needs none from 
 - Request a permission (location) at the moment it is needed, after explaining why. The app must work when it is refused: search by a typed place.
 - Screens showing payment are not captured in logs or analytics.
 - Identity documents: while the owner's Aadhaar and PAN cards, or a sheet for adding or verifying one, are on screen, Android's `FLAG_SECURE` is set (`SecureArea` and `lib/core/platform/secure_screen.dart`, through a channel in `MainActivity`): no screenshots, no screen recording, and a blank recent-apps preview. iOS has no equivalent, so there it does nothing.
+- Aadhaar is verified with DigiLocker in the phone's own browser (`ExternalLinkOpener`, `lib/core/platform/external_link_opener.dart`), never in a web view inside the app, so the app never sees the owner's DigiLocker sign-in. Only an `https` page sent by our API is opened. Nothing is sent before the owner ticks the consent, and the app keeps nothing from DigiLocker: the result and the last 4 digits come from our API.
 - The file picker copies a chosen file into the app's cache. After an owner document upload finishes, saved or not, and when the session ends, those copies are deleted.
 - Release builds are shrunk and obfuscated by R8 (`android/app/proguard-rules.pro`) and built with `--obfuscate --split-debug-info`. Diagnostic `debugPrint` calls run only in debug builds (`kDebugMode`).
 

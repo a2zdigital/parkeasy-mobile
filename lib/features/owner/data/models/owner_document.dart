@@ -67,12 +67,6 @@ abstract class OwnerDocument with _$OwnerDocument {
     /// Aadhaar and PAN only: what the identity service said about the card
     /// (verified, not_verified or unavailable); null before it answered.
     @JsonKey(readValue: _identityStatus) String? identityStatus,
-
-    /// An Aadhaar card the owner can still confirm with the OTP sent to the
-    /// mobile linked to their Aadhaar.
-    @JsonKey(readValue: _awaitsAadhaarOtp)
-    @Default(false)
-    bool awaitsAadhaarOtp,
   }) = _OwnerDocument;
 
   factory OwnerDocument.fromJson(Map<String, dynamic> json) =>
@@ -82,11 +76,6 @@ abstract class OwnerDocument with _$OwnerDocument {
 Object? _identityStatus(Map<dynamic, dynamic> json, String key) {
   final identity = json['identity_verification'];
   return identity is Map ? identity['status'] : null;
-}
-
-Object? _awaitsAadhaarOtp(Map<dynamic, dynamic> json, String key) {
-  final identity = json['identity_verification'];
-  return identity is Map ? identity['awaits_aadhaar_otp'] : null;
 }
 
 Object? _parkingLotId(Map<dynamic, dynamic> json, String key) {
