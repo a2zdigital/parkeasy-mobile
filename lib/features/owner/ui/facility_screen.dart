@@ -590,8 +590,8 @@ class _PhotoManager extends ConsumerWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(AppRadius.small),
                   child: SizedBox(
-                    width: 72,
-                    height: 54,
+                    width: AppSize.photoThumbWidth,
+                    height: AppSize.photoThumbHeight,
                     child: Image.network(
                       photo.url,
                       fit: BoxFit.cover,
@@ -737,7 +737,7 @@ class _GoLiveChecklist extends ConsumerWidget {
             child: ClipRRect(
               borderRadius: AppRadius.smallAll,
               child: Container(
-                height: 6,
+                height: AppSize.progressBarHeight,
                 color: colors.surfaceSubtle,
                 alignment: AlignmentDirectional.centerStart,
                 child: FractionallySizedBox(

@@ -98,7 +98,7 @@ class _CheckInCodeCardState extends ConsumerState<CheckInCodeCard> {
             child: QrImageView(
               data: pass?.token ?? code,
               size: CheckInCodeCard.qrSize,
-              backgroundColor: Colors.white,
+              backgroundColor: colors.qrBackground,
               semanticsLabel: l10n.checkInQrSemantics,
             ),
           ),

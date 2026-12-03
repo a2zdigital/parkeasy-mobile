@@ -3,6 +3,7 @@ import 'package:app/core/api/api_exception.dart';
 import 'package:app/core/money/money.dart';
 import 'package:app/core/money/money_format.dart';
 import 'package:app/core/motion/motion.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/time/facility_time.dart';
@@ -204,7 +205,7 @@ class _Tile extends StatelessWidget {
     final colors = context.colors;
     final text = context.text;
     final soft = isHero
-        ? colors.onNavy.withValues(alpha: 0.75)
+        ? colors.onNavy.withValues(alpha: AppOpacity.mutedOnNavy)
         : colors.textSecondary;
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,

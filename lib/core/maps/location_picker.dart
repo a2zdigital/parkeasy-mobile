@@ -63,7 +63,7 @@ class LocationPickerScreen extends ConsumerStatefulWidget {
 
 class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
   static const pinKey = ValueKey('location-pin');
-  static const double _pinSize = 48;
+  static const double _pinSize = AppSize.mapPin;
 
   late LatLng _point = LatLng(widget.start.latitude, widget.start.longitude);
   bool _dragging = false;

@@ -15,7 +15,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Stars, filled up to [score]. Read as "4 out of 5".
 class RatingStars extends StatelessWidget {
-  const RatingStars({required this.score, this.size = 20, super.key});
+  const RatingStars({
+    required this.score,
+    this.size = AppSize.iconSmall,
+    super.key,
+  });
 
   final int score;
   final double size;
@@ -120,7 +124,7 @@ class _RateBookingCardState extends ConsumerState<RateBookingCard> {
               for (var star = 1; star <= 5; star++)
                 IconButton(
                   tooltip: l10n.ratingOutOfFive(star),
-                  iconSize: 36,
+                  iconSize: AppSize.ratingStarInputCompact,
                   icon: Icon(
                     star <= _score
                         ? Icons.star_rounded

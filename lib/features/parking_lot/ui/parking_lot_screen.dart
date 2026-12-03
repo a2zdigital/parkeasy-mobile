@@ -101,7 +101,11 @@ class _Details extends StatelessWidget {
           const Gap.xs(),
           Row(
             children: [
-              Icon(Icons.star_rounded, size: 18, color: colors.warning.solid),
+              Icon(
+                Icons.star_rounded,
+                size: AppSize.ratingStar,
+                color: colors.warning.solid,
+              ),
               const Gap.xs(),
               Flexible(
                 child: Text(
@@ -212,7 +216,10 @@ class _Reviews extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
-                        RatingStars(score: review.score, size: 16),
+                        RatingStars(
+                          score: review.score,
+                          size: AppSize.ratingStarSmall,
+                        ),
                         const Spacer(),
                         Text(
                           dates.formatMediumDate(review.createdAt.toLocal()),

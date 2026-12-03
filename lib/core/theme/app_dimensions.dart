@@ -67,6 +67,40 @@ abstract final class AppSize {
   static const double iconTile = 36;
   static const double iconSmall = 20;
   static const double spinner = 20;
+
+  /// A spinner inside a filled icon button, a little smaller than [spinner].
+  static const double spinnerSmall = 18;
+
+  /// An icon inside a line of small text, and how far it is lowered to sit
+  /// on the text's first line.
+  static const double iconInline = 14;
+  static const double iconInlineOffset = 2;
+
+  /// The bottom navigation bar, without the safe area.
+  static const double tabBarHeight = 68;
+
+  /// The shortest a list row may be.
+  static const double listRowMinHeight = 56;
+
+  /// A facility photo's thumbnail in the owner's photo list (4 by 3).
+  static const double photoThumbWidth = 72;
+  static const double photoThumbHeight = 54;
+
+  /// A plain progress bar (a checklist's progress, not loading).
+  static const double progressBarHeight = 6;
+
+  /// The star beside a facility's rating summary, and the stars on one
+  /// review.
+  static const double ratingStar = 18;
+  static const double ratingStarSmall = 16;
+
+  /// The stars a customer taps to rate: in the rating sheet, and in the
+  /// card after a booking.
+  static const double ratingStarInput = 40;
+  static const double ratingStarInputCompact = 36;
+
+  /// The pin on the location picker's map.
+  static const double mapPin = 48;
   static const double borderWidth = 1;
   static const double focusBorderWidth = 2;
 }
@@ -104,6 +138,9 @@ abstract final class AppShadows {
     ),
   ];
 
+  /// Material elevation of a dropdown under a search box.
+  static const double dropdownElevation = 4;
+
   static List<BoxShadow> raised(AppColors colors) => [
     BoxShadow(
       color: colors.shadow.withValues(alpha: 0.12),
@@ -118,6 +155,21 @@ abstract final class AppMotion {
   static const Duration fast = Duration(milliseconds: 100);
   static const Duration base = Duration(milliseconds: 200);
   static const Duration slow = Duration(milliseconds: 300);
+
+  /// The delay between items of a list that arrive one after another.
+  static const Duration stagger = Duration(milliseconds: 40);
+
+  /// A money total counting up when it loads.
+  static const Duration countUp = Duration(milliseconds: 700);
+  static const Curve countUpCurve = Curves.easeOutCubic;
+
+  /// How small a pressed card gets, and how small something revealed
+  /// starts.
+  static const double pressedScale = 0.98;
+  static const double revealStartScale = 0.94;
+
+  /// How far a new page rises as it fades in, as a share of its height.
+  static const double pageRise = 0.03;
 
   static const Curve enter = Curves.easeOut;
   static const Curve exit = Curves.easeIn;

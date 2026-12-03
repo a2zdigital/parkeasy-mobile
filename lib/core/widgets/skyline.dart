@@ -7,6 +7,20 @@ import 'package:flutter/painting.dart';
 /// are shares of the tallest building. The sign-in steps paint it at night
 /// and the signed-in pages by day.
 abstract final class Skyline {
+  /// The width the 12-part block is drawn at, at most: on wider screens it
+  /// repeats rather than growing.
+  static const double blockWidth = 480;
+
+  // Illustration geometry, in parts of one twelfth of the block.
+  static const _roof = Radius.circular(2);
+  static const double _seam = 1; // overlap, so no gap shows between buildings
+  static const double _windowStep = 0.32;
+  static const double _windowWidth = 0.10;
+  static const double _windowHeight = 0.14;
+
+  /// Buildings lower than this share of the tallest have no windows.
+  static const double _litFrom = 0.3;
+
   static const far = [
     (1.1, 0.50), (0.8, 0.78), (1.3, 0.42), (0.7, 0.92), (1.2, 0.60), //
     (0.9, 0.36), (1.0, 0.70), (0.8, 1.00), (1.4, 0.52), (0.9, 0.82),
@@ -28,7 +42,7 @@ abstract final class Skyline {
     required Color color,
     Color? windows,
   }) {
-    final unit = math.min(width, 480) / 12;
+    final unit = math.min(width, blockWidth) / 12;
     final fill = Paint()..color = color;
 
     var left = 0.0;
@@ -40,18 +54,18 @@ abstract final class Skyline {
         RRect.fromLTRBAndCorners(
           left,
           top,
-          left + building + 1,
+          left + building + _seam,
           horizon,
-          topLeft: const Radius.circular(2),
-          topRight: const Radius.circular(2),
+          topLeft: _roof,
+          topRight: _roof,
         ),
         fill,
       );
 
-      if (windows != null && share > 0.3) {
+      if (windows != null && share > _litFrom) {
         final window = Paint()..color = windows;
-        final step = unit * 0.32;
-        final pane = Size(unit * 0.10, unit * 0.14);
+        final step = unit * _windowStep;
+        final pane = Size(unit * _windowWidth, unit * _windowHeight);
         var row = 0;
         for (var y = top + step; y < horizon - step; y += step, row++) {
           var column = 0;

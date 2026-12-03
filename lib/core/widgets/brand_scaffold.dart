@@ -1,4 +1,5 @@
 import 'package:app/core/motion/motion.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/widgets/app_logo.dart';
@@ -204,7 +205,9 @@ class _Header extends StatelessWidget {
                             subtitle,
                             textAlign: TextAlign.center,
                             style: text.body.copyWith(
-                              color: colors.onNavy.withValues(alpha: 0.85),
+                              color: colors.onNavy.withValues(
+                                alpha: AppOpacity.secondaryOnNavy,
+                              ),
                             ),
                           ),
                         ],

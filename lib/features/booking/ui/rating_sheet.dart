@@ -106,7 +106,7 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
                 IconButton(
                   key: ValueKey('rating-star-$star'),
                   tooltip: l10n.ratingStars(star),
-                  iconSize: 40,
+                  iconSize: AppSize.ratingStarInput,
                   onPressed: _sending
                       ? null
                       : () => setState(() => _score = star),
@@ -115,7 +115,7 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
                         ? Icons.star_rounded
                         : Icons.star_outline_rounded,
                     color: star <= _score
-                        ? Colors.amber.shade700
+                        ? colors.rating
                         : colors.textSecondary,
                   ),
                 ),

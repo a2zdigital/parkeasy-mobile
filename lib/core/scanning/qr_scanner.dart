@@ -81,7 +81,9 @@ class _QrScanScreenState extends State<QrScanScreen> {
               child: Text(
                 l10n.scanHint,
                 textAlign: TextAlign.center,
-                style: context.text.body.copyWith(color: Colors.white),
+                style: context.text.body.copyWith(
+                  color: context.colors.onCamera,
+                ),
               ),
             ),
           ),

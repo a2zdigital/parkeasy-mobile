@@ -1,4 +1,5 @@
 import 'package:app/core/api/api_exception.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/widgets/api_error_text.dart';
@@ -108,8 +109,8 @@ class _Centered extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: onNavy
-                    ? colors.onNavy.withValues(alpha: 0.12)
-                    : iconColor.withValues(alpha: 0.1),
+                    ? colors.onNavy.withValues(alpha: AppOpacity.tintOnNavy)
+                    : iconColor.withValues(alpha: AppOpacity.tint),
               ),
               child: Icon(icon, size: AppSize.icon, color: iconColor),
             ),

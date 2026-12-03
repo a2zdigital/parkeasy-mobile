@@ -301,14 +301,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       // reads as "scroll for more" rather than a mistake.
                       ShaderMask(
                         blendMode: BlendMode.dstIn,
-                        shaderCallback: (bounds) => const LinearGradient(
-                          colors: [
-                            Colors.black,
-                            Colors.black,
-                            Colors.transparent,
-                          ],
-                          stops: [0, 0.88, 1],
-                        ).createShader(bounds),
+                        shaderCallback: AppMasks.fadeAtEnd.createShader,
                         child: SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           padding: const EdgeInsetsDirectional.only(
@@ -431,7 +424,8 @@ class _LocationSearchResults extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final (index, suggestion) in state.suggestions.indexed) ...[
-            if (index > 0) Divider(height: 1, color: colors.border),
+            if (index > 0)
+              Divider(height: AppSize.borderWidth, color: colors.border),
             InkWell(
               onTap: () => onSelected(suggestion),
               child: Padding(
@@ -475,7 +469,7 @@ class _LocationSearchResults extends StatelessWidget {
               ),
             ),
           ],
-          Divider(height: 1, color: colors.border),
+          Divider(height: AppSize.borderWidth, color: colors.border),
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpace.lg,
@@ -497,7 +491,7 @@ class _LocationSearchResults extends StatelessWidget {
       padding: const EdgeInsets.only(top: AppSpace.xs, bottom: AppSpace.xl),
       child: Material(
         color: colors.surface,
-        elevation: 4,
+        elevation: AppShadows.dropdownElevation,
         shadowColor: colors.shadow,
         borderRadius: AppRadius.controlAll,
         clipBehavior: Clip.antiAlias,

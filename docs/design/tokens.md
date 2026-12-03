@@ -30,6 +30,14 @@ The only visual values a widget may use. In code they live in `lib/core/theme` a
 | `textSecondary` | `#596579` | Supporting text, metadata, placeholders |
 | `textDisabled` | `#98A2B3` | Disabled labels only |
 
+### Special purpose
+
+| Token | Value | Use |
+|---|---|---|
+| `rating` | `#FFA000` | A chosen star in the rating sheet. 2.04 to 1 on `surface`, below the 3 to 1 for graphics, so it is never the only signal: a chosen star is filled and an unchosen one is an outline in `textSecondary` (5.90 to 1), and each star has a label. Facility scores and review stars use `warning` |
+| `onCamera` | `#FFFFFF` | Text over the live camera picture in the QR scanner |
+| `qrBackground` | `#FFFFFF` | Behind a QR code: scanners need dark modules on a light background, whatever the theme |
+
 ### Status
 
 Each tone has a solid colour (icons, text on white, filled banners), a container (chip background) and a strong colour (text on the container).
@@ -71,13 +79,30 @@ Calculated with the WCAG formula. Text needs 4.5 to 1; large text (24 px, or 18.
 | `border` on `surface` | 1.29 | Decorative only; never the sole boundary of a control |
 | `accentTeal` on `surface` | 2.41 | **Fail for text.** Shapes and markers only, always with a label |
 | `textDisabled` on `surface` | 2.58 | Allowed only for disabled controls, which are exempt |
+| `rating` on `surface` | 2.04 | **Fail for graphics alone.** Only with the filled shape and a label, as above |
 
 Rejected values and the reasons are in [review-notes.md](review-notes.md). **A new colour pair is added to this table, with its ratio, before it is used.**
 
 ### Rules
 
 - Colours are read by role (`context.colors.textSecondary`), never by hue.
-- Do not use opacity to make a lighter text colour; use the token.
+- Do not use opacity to make a lighter text colour; use the token. The exceptions are the opacity tokens below, on navy and brand-blue surfaces.
+- `ShaderMask` masks come from `AppMasks` (`fadeAtEnd`: a scrolling row fades out at its end).
+
+### Opacity
+
+`AppOpacity`, applied to a colour token with `withValues(alpha: …)`. No other alpha in a widget.
+
+| Token | Value | Use |
+|---|---|---|
+| `secondaryOnNavy` | 0.85 | Supporting text on navy (launch tagline, sign-in subtitle) |
+| `mutedOnNavy` | 0.75 | Labels on the brand-blue earnings card |
+| `outlineOnNavy` | 0.5 | Outlined button outline on navy |
+| `fillOnNavy`, `fillOnNavyPressed` | 0.06, 0.16 | Outlined button fill on navy, at rest and pressed |
+| `tint` | 0.1 | Tinted circle behind a state icon; text button press on navy |
+| `tintOnNavy` | 0.12 | The same circle on navy |
+
+The night and day scenes (`welcome_scene.dart`, `day_scene.dart`, `skyline.dart`) keep their own light and proportions as named private constants in the painter: they are one illustration's geometry, not values any widget may reuse.
 - Do not use Material's default `ColorScheme` roles that this table does not map. The mapping from these tokens to `ColorScheme` is written once in `lib/core/theme`.
 
 ## Typography
@@ -124,7 +149,9 @@ A 4-point grid.
 | Primary button height | 52 |
 | Secondary control height | 48 |
 | Input height | 52 |
-| Bottom navigation height | 64, plus the safe area |
+| Bottom navigation height (`tabBarHeight`) | 68, plus the safe area |
+
+Other fixed sizes in `AppSize`: `listRowMinHeight` 56, `photoThumbWidth` by `photoThumbHeight` 72 by 54, `progressBarHeight` 6, `iconInline` 14 (lowered `iconInlineOffset` 2 to sit on the first line), `spinnerSmall` 18, `ratingStar` 18, `ratingStarSmall` 16, `ratingStarInput` 40 and `ratingStarInputCompact` 36, `mapPin` 48. A dropdown under a search box has `AppShadows.dropdownElevation` 4.
 
 Every screen respects the safe areas and the keyboard inset; the main action stays visible above the keyboard.
 
@@ -158,6 +185,9 @@ No coloured shadows, no glow, no blur behind surfaces.
 | `base` | 200 ms | Chips, expanding rows, fades |
 | `slow` | 300 ms | Sheets, page transitions |
 | Curve | Ease out (enter), ease in (exit) | |
+| `stagger` | 40 ms | Between list items that arrive one after another |
+| `countUp` | 700 ms, ease out cubic (`countUpCurve`) | A money total counting up |
+| `pressedScale`, `revealStartScale`, `pageRise` | 0.98, 0.94, 3% | How far a press shrinks, a reveal grows from, a page rises |
 
 Motion explains a change of state and nothing else. No looping animation except a progress indicator. When the device asks for reduced motion, transitions become fades.
 

@@ -1,3 +1,4 @@
+import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/widgets/brand_chrome.dart';
 import 'package:app/features/booking/state/bookings_notifier.dart';
@@ -52,7 +53,7 @@ class TabShell extends StatelessWidget {
             backgroundColor: colors.surface,
             surfaceTintColor: colors.surface,
             indicatorColor: colors.primaryContainer,
-            height: 68,
+            height: AppSize.tabBarHeight,
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
             indicatorShape: const StadiumBorder(),
             labelTextStyle: WidgetStateProperty.resolveWith(

@@ -71,10 +71,12 @@ class FacilityCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Padding(
-                            padding: const EdgeInsets.only(top: 2),
+                            padding: const EdgeInsets.only(
+                              top: AppSize.iconInlineOffset,
+                            ),
                             child: Icon(
                               Icons.near_me_outlined,
-                              size: 14,
+                              size: AppSize.iconInline,
                               color: colors.primary,
                             ),
                           ),
@@ -123,7 +125,7 @@ class FacilityCard extends StatelessWidget {
               ],
             ),
             const Gap.md(),
-            Divider(height: 1, color: colors.border),
+            Divider(height: AppSize.borderWidth, color: colors.border),
             const Gap.md(),
             Wrap(
               spacing: AppSpace.sm,

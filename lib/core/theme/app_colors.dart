@@ -54,6 +54,9 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.available,
     required this.neutral,
     required this.shadow,
+    required this.rating,
+    required this.onCamera,
+    required this.qrBackground,
   });
 
   /// The first version ships a light theme only.
@@ -104,6 +107,9 @@ class AppColors extends ThemeExtension<AppColors> {
       strong: Color(0xFF596579),
     ),
     shadow: Color(0xFF0B2463),
+    rating: Color(0xFFFFA000),
+    onCamera: Color(0xFFFFFFFF),
+    qrBackground: Color(0xFFFFFFFF),
   );
 
   final Color brandNavy;
@@ -142,6 +148,17 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Base colour of elevation shadows, used at low opacity.
   final Color shadow;
 
+  /// A chosen star while rating. Below 3 to 1 on a surface, so a chosen
+  /// star also differs in shape (filled, not outlined); see tokens.md.
+  final Color rating;
+
+  /// Text over the live camera picture (the QR scanner).
+  final Color onCamera;
+
+  /// Behind a QR code's dark modules: scanners need a light background,
+  /// whatever the theme.
+  final Color qrBackground;
+
   ToneColors tone(StatusTone tone) => switch (tone) {
     StatusTone.success => success,
     StatusTone.warning => warning,
@@ -159,4 +176,37 @@ class AppColors extends ThemeExtension<AppColors> {
   @override
   AppColors lerp(ThemeExtension<AppColors>? other, double t) =>
       other is AppColors && t >= 0.5 ? other : this;
+}
+
+/// Opacities applied to a colour token. Only these; never a literal alpha
+/// in a widget.
+abstract final class AppOpacity {
+  /// Supporting text on navy and brand-blue surfaces.
+  static const double secondaryOnNavy = 0.85;
+
+  /// Labels on the brand-blue earnings card.
+  static const double mutedOnNavy = 0.75;
+
+  /// An outlined button's outline on navy.
+  static const double outlineOnNavy = 0.5;
+
+  /// An outlined button's fill on navy, at rest and pressed.
+  static const double fillOnNavy = 0.06;
+  static const double fillOnNavyPressed = 0.16;
+
+  /// The soft tint behind a state icon or a pressed text button.
+  static const double tint = 0.1;
+
+  /// The same tint on navy, a little stronger to read on the dark surface.
+  static const double tintOnNavy = 0.12;
+}
+
+/// Masks for [ShaderMask]. Only the alpha of a mask's colours matters.
+abstract final class AppMasks {
+  /// Fades a horizontal row out at its end edge, so a cut-off item reads as
+  /// "scroll for more".
+  static const LinearGradient fadeAtEnd = LinearGradient(
+    colors: [Color(0xFF000000), Color(0xFF000000), Colors.transparent],
+    stops: [0, 0.88, 1],
+  );
 }

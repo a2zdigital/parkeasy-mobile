@@ -1,4 +1,5 @@
 import 'package:app/core/motion/motion.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
@@ -110,7 +111,7 @@ class SecondaryButton extends StatelessWidget {
           side: WidgetStatePropertyAll(
             BorderSide(
               color: onNavy
-                  ? colors.onNavy.withValues(alpha: 0.5)
+                  ? colors.onNavy.withValues(alpha: AppOpacity.outlineOnNavy)
                   : colors.borderControl,
             ),
           ),
@@ -123,7 +124,11 @@ class SecondaryButton extends StatelessWidget {
           backgroundColor: WidgetStateProperty.resolveWith((states) {
             final pressed = states.contains(WidgetState.pressed);
             if (onNavy) {
-              return colors.onNavy.withValues(alpha: pressed ? 0.16 : 0.06);
+              return colors.onNavy.withValues(
+                alpha: pressed
+                    ? AppOpacity.fillOnNavyPressed
+                    : AppOpacity.fillOnNavy,
+              );
             }
             return pressed ? colors.surfaceSubtle : colors.surface;
           }),
@@ -178,7 +183,9 @@ class TextAction extends StatelessWidget {
           return isDestructive ? colors.danger.solid : colors.primary;
         }),
         overlayColor: WidgetStatePropertyAll(
-          onNavy ? colors.onNavy.withValues(alpha: 0.1) : colors.surfaceSubtle,
+          onNavy
+              ? colors.onNavy.withValues(alpha: AppOpacity.tint)
+              : colors.surfaceSubtle,
         ),
       ),
       child: Text(label),

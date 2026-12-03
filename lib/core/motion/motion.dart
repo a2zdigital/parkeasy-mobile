@@ -22,7 +22,7 @@ class FadeSlideIn extends StatefulWidget {
 
   /// Items after this many start together.
   static const int maxStagger = 6;
-  static const Duration step = Duration(milliseconds: 40);
+  static const Duration step = AppMotion.stagger;
 
   @override
   State<FadeSlideIn> createState() => _FadeSlideInState();
@@ -99,7 +99,12 @@ class Reveal extends StatelessWidget {
       child: child,
       builder: (context, value, child) => Opacity(
         opacity: value,
-        child: Transform.scale(scale: 0.94 + 0.06 * value, child: child),
+        child: Transform.scale(
+          scale:
+              AppMotion.revealStartScale +
+              (1 - AppMotion.revealStartScale) * value,
+          child: child,
+        ),
       ),
     );
   }
@@ -133,7 +138,7 @@ class _PressScaleState extends State<PressScale> {
       onPointerUp: (_) => _set(false),
       onPointerCancel: (_) => _set(false),
       child: AnimatedScale(
-        scale: _down ? 0.98 : 1,
+        scale: _down ? AppMotion.pressedScale : 1,
         duration: AppMotion.fast,
         curve: AppMotion.enter,
         child: widget.child,
@@ -170,8 +175,8 @@ class CountUpText extends StatelessWidget {
       excludeSemantics: true,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: value),
-        duration: const Duration(milliseconds: 700),
-        curve: Curves.easeOutCubic,
+        duration: AppMotion.countUp,
+        curve: AppMotion.countUpCurve,
         builder: (context, shown, _) => Text(format(shown), style: style),
       ),
     );
@@ -210,7 +215,7 @@ class AppPageTransitionsBuilder extends PageTransitionsBuilder {
       opacity: curved,
       child: SlideTransition(
         position: Tween(
-          begin: const Offset(0, 0.03),
+          begin: const Offset(0, AppMotion.pageRise),
           end: Offset.zero,
         ).animate(curved),
         child: child,

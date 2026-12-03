@@ -57,6 +57,10 @@ class _DayPainter extends CustomPainter {
   final bool showSun;
   final bool lowSun;
 
+  /// The clouds let a little sky through. Illustration value of this
+  /// painting only.
+  static const double _cloudOpacity = 0.8;
+
   /// [amount] of white mixed into the brand blue.
   Color _sky(double amount) =>
       Color.lerp(colors.primary, colors.onPrimary, amount)!;
@@ -126,7 +130,8 @@ class _DayPainter extends CustomPainter {
     );
 
     // Each cloud is a long pill with a shorter one on it.
-    final cloud = Paint()..color = colors.surface.withValues(alpha: 0.8);
+    final cloud = Paint()
+      ..color = colors.surface.withValues(alpha: _cloudOpacity);
     void drawCloud(double x, double y, double width) {
       RRect pill(double left, double top, double w, double h) =>
           RRect.fromLTRBR(left, top, left + w, top + h, Radius.circular(h / 2));

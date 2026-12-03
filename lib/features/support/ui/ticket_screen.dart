@@ -179,9 +179,9 @@ class _TicketScreenState extends ConsumerState<TicketScreen> {
                         tooltip: l10n.supportSend,
                         icon: state.isSending
                             ? const SizedBox.square(
-                                dimension: 18,
+                                dimension: AppSize.spinnerSmall,
                                 child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+                                  strokeWidth: AppSize.focusBorderWidth,
                                 ),
                               )
                             : const Icon(Icons.send),

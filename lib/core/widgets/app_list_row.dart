@@ -91,7 +91,9 @@ class AppListRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
+          constraints: const BoxConstraints(
+            minHeight: AppSize.listRowMinHeight,
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpace.lg,

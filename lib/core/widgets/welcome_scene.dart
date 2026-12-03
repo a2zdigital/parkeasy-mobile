@@ -58,6 +58,15 @@ class _ScenePainter extends CustomPainter {
   /// Where the city meets the ground, as a share of the height.
   static const double _horizon = 0.69;
 
+  // Illustration values of this one painting. They are its proportions and
+  // light, not design tokens: nothing else draws with them.
+  static const double _glowOpacity = 0.28;
+  static const double _windowOpacity = 0.4;
+  static const double _bayLineOpacity = 0.30;
+  static const double _stripHalfHeight = 1;
+  static const double _stripGlowSpread = 3;
+  static const double _stripGlowBlur = 8;
+
   /// [amount] of the brand blue mixed into the navy.
   Color _blue(double amount) =>
       Color.lerp(colors.brandNavy, colors.primary, amount)!;
@@ -131,7 +140,7 @@ class _ScenePainter extends CustomPainter {
       Paint()
         ..shader = RadialGradient(
           colors: [
-            colors.primary.withValues(alpha: 0.28),
+            colors.primary.withValues(alpha: _glowOpacity),
             colors.primary.withValues(alpha: 0),
           ],
         ).createShader(glow),
@@ -159,7 +168,7 @@ class _ScenePainter extends CustomPainter {
               colors.primary,
               colors.onNavy,
               0.55,
-            )!.withValues(alpha: 0.4)
+            )!.withValues(alpha: _windowOpacity)
           : null,
     );
   }
@@ -187,13 +196,13 @@ class _ScenePainter extends CustomPainter {
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: [
-        colors.onNavy.withValues(alpha: 0.30),
+        colors.onNavy.withValues(alpha: _bayLineOpacity),
         colors.onNavy.withValues(alpha: 0),
       ],
       stops: const [0, 0.36],
     ).createShader(floor);
     final line = Paint()..shader = fade;
-    final spacing = math.min(size.width, 480) * 0.95;
+    final spacing = math.min(size.width, Skyline.blockWidth) * 0.95;
     final half = spacing * 0.014;
     // Two lines each side of the middle: a hint of bays, not a grid.
     for (var i = -2; i < 2; i++) {
@@ -211,7 +220,12 @@ class _ScenePainter extends CustomPainter {
 
     // The light strip along the edge of the parking floor.
     final light = Color.lerp(colors.primary, colors.onNavy, 0.35)!;
-    final strip = Rect.fromLTRB(0, horizon - 1, size.width, horizon + 1);
+    final strip = Rect.fromLTRB(
+      0,
+      horizon - _stripHalfHeight,
+      size.width,
+      horizon + _stripHalfHeight,
+    );
     final across = LinearGradient(
       colors: [
         light.withValues(alpha: 0),
@@ -223,10 +237,13 @@ class _ScenePainter extends CustomPainter {
     ).createShader(strip);
     canvas
       ..drawRect(
-        strip.inflate(3),
+        strip.inflate(_stripGlowSpread),
         Paint()
           ..shader = across
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+          ..maskFilter = const MaskFilter.blur(
+            BlurStyle.normal,
+            _stripGlowBlur,
+          ),
       )
       ..drawRect(strip, Paint()..shader = across);
   }
