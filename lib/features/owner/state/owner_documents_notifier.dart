@@ -75,7 +75,8 @@ class OwnerDocumentsNotifier
     }
   }
 
-  /// Returns whether the document was saved.
+  /// Returns whether the document was saved. Afterwards, saved or not, the
+  /// picker's copy of the file is deleted from the app's cache.
   Future<bool> upload(
     OwnerDocumentType type,
     PickedFile file, {
@@ -87,7 +88,33 @@ class OwnerDocumentsNotifier
   }) async {
     final current = state.valueOrNull;
     if (current == null || current.isBusy) return false;
+    final picker = ref.read(filePickerServiceProvider);
+    try {
+      return await _upload(
+        current,
+        type,
+        file,
+        expiresOn: expiresOn,
+        parkingLotId: parkingLotId,
+        documentNumber: documentNumber,
+        identityKind: identityKind,
+        dateOfBirth: dateOfBirth,
+      );
+    } finally {
+      await picker.clearTemporaryFiles();
+    }
+  }
 
+  Future<bool> _upload(
+    OwnerDocumentsState current,
+    OwnerDocumentType type,
+    PickedFile file, {
+    String? expiresOn,
+    String? parkingLotId,
+    String? documentNumber,
+    String? identityKind,
+    String? dateOfBirth,
+  }) async {
     if (file.sizeBytes > maxUploadBytes) {
       state = AsyncData(
         OwnerDocumentsState(

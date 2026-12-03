@@ -340,11 +340,14 @@ void main() {
         h.http.stubs['/owner/application/documents'] = {'data': <Object?>[]};
         await start(tester, h);
         expect(find.text('Not added yet'), findsNWidgets(2));
+        // Identity cards on screen: no screenshots.
+        expect(h.secureScreen.isSecure, isTrue);
 
         await tester.ensureVisible(find.text('Add Aadhaar card').first);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Add Aadhaar card').first);
         await tester.pumpAndSettle();
+        expect(h.secureScreen.holders, 2, reason: 'the sheet asks too');
 
         // A wrong check digit: nothing is sent, the owner is asked to verify it.
         await tester.enterText(find.byType(TextField).last, '234123412345');
@@ -383,6 +386,9 @@ void main() {
 
         final upload = writes(h).single;
         expect(upload.path, '/owner/application/documents');
+        // The picker's copy of the card is deleted once it is uploaded.
+        expect(h.files.cleared, 1);
+        expect(h.secureScreen.holders, 1, reason: 'the sheet closed');
         expect(Map.fromEntries((upload.data as FormData).fields), {
           'type': 'identity',
           'document_number': '234123412346',
@@ -431,6 +437,8 @@ void main() {
           findsNothing,
           reason: 'Left the application screen for home',
         );
+        expect(h.files.cleared, 2);
+        expect(h.secureScreen.isSecure, isFalse);
       },
     );
 

@@ -13,6 +13,7 @@ import 'package:app/core/widgets/app_card.dart';
 import 'package:app/core/widgets/app_text_field.dart';
 import 'package:app/core/widgets/confirm_dialog.dart';
 import 'package:app/core/widgets/otp_field.dart';
+import 'package:app/core/widgets/secure_area.dart';
 import 'package:app/features/auth/state/session_controller.dart';
 import 'package:app/features/owner/data/models/owner_document.dart';
 import 'package:app/features/owner/data/owner_repository.dart';
@@ -79,8 +80,9 @@ class IdentityCardsSection extends ConsumerWidget {
   }) => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (context) =>
-        _AadhaarOtpSheet(card: card, knownNumber: knownNumber),
+    builder: (context) => SecureArea(
+      child: _AadhaarOtpSheet(card: card, knownNumber: knownNumber),
+    ),
   );
 
   Future<void> _remove(
@@ -112,168 +114,178 @@ class IdentityCardsSection extends ConsumerWidget {
         const <OwnerDocument>[];
     final busy = ref.watch(ownerDocumentsProvider).valueOrNull?.isBusy ?? true;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(l10n.identityCardsTitle, style: text.h3),
-        const Gap.xs(),
-        Text(
-          l10n.identityCardsHint,
-          style: text.bodySmall.copyWith(color: colors.textSecondary),
-        ),
-        const Gap.md(),
-        for (final (index, kind) in IdentityCardKind.values.indexed) ...[
-          if (index > 0) const Gap.sm(),
-          Builder(
-            builder: (context) {
-              final card = cardOf(documents, kind);
-              final note = card == null
-                  ? null
-                  : scanNote(l10n, card.scanStatus);
-              return AppCard(
-                child: Row(
-                  children: [
-                    Icon(
-                      card == null
-                          ? Icons.badge_outlined
-                          : Icons.verified_user_outlined,
-                      color: card == null
-                          ? colors.textSecondary
-                          : colors.success.solid,
-                    ),
-                    const Gap.md(),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(cardLabel(l10n, kind), style: text.body),
-                          Text(
-                            card == null
-                                ? l10n.identityNotAdded
-                                : l10n.identityAddedNumber(
-                                    card.documentNumber ?? '',
-                                  ),
-                            style: text.bodySmall.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                          if (note != null)
-                            Text(
-                              note,
-                              style: text.bodySmall.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                          if (card?.identityStatus == 'verified')
-                            Text(
-                              l10n.identityVerified,
-                              style: text.bodySmall.copyWith(
-                                color: colors.success.solid,
-                              ),
-                            )
-                          else if (card?.identityStatus == 'not_verified')
-                            Text(
-                              l10n.identityNeedsReview,
-                              style: text.bodySmall.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                          if (card != null && card.awaitsAadhaarOtp)
-                            Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: TextButton(
-                                onPressed: busy
-                                    ? null
-                                    : () => verifyAadhaar(context, card),
-                                child: Text(l10n.identityVerifyWithOtp),
-                              ),
-                            ),
-                        ],
+    // No screenshots while identity cards are on screen.
+    return SecureArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l10n.identityCardsTitle, style: text.h3),
+          const Gap.xs(),
+          Text(
+            l10n.identityCardsHint,
+            style: text.bodySmall.copyWith(color: colors.textSecondary),
+          ),
+          const Gap.md(),
+          for (final (index, kind) in IdentityCardKind.values.indexed) ...[
+            if (index > 0) const Gap.sm(),
+            Builder(
+              builder: (context) {
+                final card = cardOf(documents, kind);
+                final note = card == null
+                    ? null
+                    : scanNote(l10n, card.scanStatus);
+                return AppCard(
+                  child: Row(
+                    children: [
+                      Icon(
+                        card == null
+                            ? Icons.badge_outlined
+                            : Icons.verified_user_outlined,
+                        color: card == null
+                            ? colors.textSecondary
+                            : colors.success.solid,
                       ),
-                    ),
-                    if (card == null)
-                      // With large text the label wraps, and the card's
-                      // name keeps its room.
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+                      const Gap.md(),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(cardLabel(l10n, kind), style: text.body),
+                            Text(
+                              card == null
+                                  ? l10n.identityNotAdded
+                                  : l10n.identityAddedNumber(
+                                      card.documentNumber ?? '',
+                                    ),
+                              style: text.bodySmall.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                            if (note != null)
+                              Text(
+                                note,
+                                style: text.bodySmall.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            if (card?.identityStatus == 'verified')
+                              Text(
+                                l10n.identityVerified,
+                                style: text.bodySmall.copyWith(
+                                  color: colors.success.solid,
+                                ),
+                              )
+                            else if (card?.identityStatus == 'not_verified')
+                              Text(
+                                l10n.identityNeedsReview,
+                                style: text.bodySmall.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            if (card != null && card.awaitsAadhaarOtp)
+                              Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: TextButton(
+                                  onPressed: busy
+                                      ? null
+                                      : () => verifyAadhaar(context, card),
+                                  child: Text(l10n.identityVerifyWithOtp),
+                                ),
+                              ),
+                          ],
                         ),
-                        child: TextButton(
-                          onPressed: busy
-                              ? null
-                              : () async {
-                                  final withOtp =
-                                      kind == IdentityCardKind.aadhaar &&
-                                      (ref
-                                              .read(ownerDocumentsProvider)
-                                              .valueOrNull
-                                              ?.identity
-                                              .aadhaarNeedsOtp ??
-                                          false);
-                                  final saved =
+                      ),
+                      if (card == null)
+                        // With large text the label wraps, and the card's
+                        // name keeps its room.
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+                          ),
+                          child: TextButton(
+                            onPressed: busy
+                                ? null
+                                : () async {
+                                    final withOtp =
+                                        kind == IdentityCardKind.aadhaar &&
+                                        (ref
+                                                .read(ownerDocumentsProvider)
+                                                .valueOrNull
+                                                ?.identity
+                                                .aadhaarNeedsOtp ??
+                                            false);
+                                    final saved =
+                                        await showModalBottomSheet<String>(
+                                          context: context,
+                                          isScrollControlled: true,
+                                          builder: (context) => SecureArea(
+                                            child: withOtp
+                                                ? const _AadhaarCardSheet()
+                                                : _IdentityCardSheet(
+                                                    kind: kind,
+                                                  ),
+                                          ),
+                                        );
+                                    if (saved == null || !context.mounted) {
+                                      return;
+                                    }
+                                    // Aadhaar done: straight on to the PAN details.
+                                    if (saved == _AadhaarCardSheet.addPan &&
+                                        cardOf(
+                                              ref
+                                                      .read(
+                                                        ownerDocumentsProvider,
+                                                      )
+                                                      .valueOrNull
+                                                      ?.documents ??
+                                                  const <OwnerDocument>[],
+                                              IdentityCardKind.pan,
+                                            ) ==
+                                            null) {
                                       await showModalBottomSheet<String>(
                                         context: context,
                                         isScrollControlled: true,
-                                        builder: (context) => withOtp
-                                            ? const _AadhaarCardSheet()
-                                            : _IdentityCardSheet(kind: kind),
-                                      );
-                                  if (saved == null || !context.mounted) return;
-                                  // Aadhaar done: straight on to the PAN details.
-                                  if (saved == _AadhaarCardSheet.addPan &&
-                                      cardOf(
-                                            ref
-                                                    .read(
-                                                      ownerDocumentsProvider,
-                                                    )
-                                                    .valueOrNull
-                                                    ?.documents ??
-                                                const <OwnerDocument>[],
-                                            IdentityCardKind.pan,
-                                          ) ==
-                                          null) {
-                                    await showModalBottomSheet<String>(
-                                      context: context,
-                                      isScrollControlled: true,
-                                      builder: (context) =>
-                                          const _IdentityCardSheet(
+                                        builder: (context) => const SecureArea(
+                                          child: _IdentityCardSheet(
                                             kind: IdentityCardKind.pan,
                                           ),
+                                        ),
+                                      );
+                                      if (!context.mounted) return;
+                                    }
+                                    final now =
+                                        ref
+                                            .read(ownerDocumentsProvider)
+                                            .valueOrNull
+                                            ?.documents ??
+                                        const <OwnerDocument>[];
+                                    final both = IdentityCardKind.values.every(
+                                      (kind) => cardOf(now, kind) != null,
                                     );
-                                    if (!context.mounted) return;
-                                  }
-                                  final now =
-                                      ref
-                                          .read(ownerDocumentsProvider)
-                                          .valueOrNull
-                                          ?.documents ??
-                                      const <OwnerDocument>[];
-                                  final both = IdentityCardKind.values.every(
-                                    (kind) => cardOf(now, kind) != null,
-                                  );
-                                  if (both) onComplete?.call();
-                                },
-                          child: Text(
-                            l10n.identityAddCard(cardLabel(l10n, kind)),
-                            textAlign: TextAlign.center,
+                                    if (both) onComplete?.call();
+                                  },
+                            child: Text(
+                              l10n.identityAddCard(cardLabel(l10n, kind)),
+                              textAlign: TextAlign.center,
+                            ),
                           ),
+                        )
+                      else if (canRemove)
+                        IconButton(
+                          tooltip: l10n.documentRemove,
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: busy
+                              ? null
+                              : () => _remove(context, ref, card),
                         ),
-                      )
-                    else if (canRemove)
-                      IconButton(
-                        tooltip: l10n.documentRemove,
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: busy
-                            ? null
-                            : () => _remove(context, ref, card),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

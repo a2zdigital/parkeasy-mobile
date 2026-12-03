@@ -7,6 +7,7 @@ import 'package:app/core/config/app_config.dart';
 import 'package:app/core/files/picked_file.dart';
 import 'package:app/core/location/location_service.dart';
 import 'package:app/core/payment/checkout_launcher.dart';
+import 'package:app/core/platform/secure_screen.dart';
 import 'package:app/core/push/push_messaging.dart';
 import 'package:app/core/scanning/qr_scanner.dart';
 import 'package:dio/dio.dart';
@@ -239,6 +240,12 @@ class FakeFilePicker implements FilePickerService {
   /// Whether each pick asked for the photo gallery.
   final List<bool> askedImages = [];
 
+  /// How many times the picker's cached copies were cleared.
+  int cleared = 0;
+
+  @override
+  Future<void> clearTemporaryFiles() async => cleared++;
+
   @override
   Future<PickedFile?> pick({
     required List<String> extensions,
@@ -339,6 +346,28 @@ class FakePushMessaging implements PushMessaging {
     await refreshes.close();
     await opened.close();
     await foreground.close();
+  }
+}
+
+/// Screen-capture protection, recording what is asked instead of
+/// reaching the platform.
+class FakeSecureScreen implements SecureScreen {
+  int holders = 0;
+
+  /// The most requests held at once.
+  int peak = 0;
+
+  bool get isSecure => holders > 0;
+
+  @override
+  Future<void> acquire() async {
+    holders++;
+    if (holders > peak) peak = holders;
+  }
+
+  @override
+  Future<void> release() async {
+    if (holders > 0) holders--;
   }
 }
 

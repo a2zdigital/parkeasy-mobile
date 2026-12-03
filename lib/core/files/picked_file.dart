@@ -47,6 +47,11 @@ abstract interface class FilePickerService {
     required List<String> extensions,
     bool images = false,
   });
+
+  /// Deletes the copies the picker keeps in the app's cache (identity
+  /// documents among them). Called after an upload finishes and when the
+  /// session ends. Never throws.
+  Future<void> clearTemporaryFiles();
 }
 
 final filePickerServiceProvider = Provider<FilePickerService>(
@@ -75,7 +80,7 @@ class PlatformFilePickerService implements FilePickerService {
             );
       file = result == null || result.files.isEmpty ? null : result.files.first;
     } on PlatformException catch (error) {
-      debugPrint('File picker failed: ${error.code}');
+      if (kDebugMode) debugPrint('File picker failed: ${error.code}');
       throw const PickException(PickProblem.unreadable);
     }
     if (file == null) return null;
@@ -112,8 +117,22 @@ class PlatformFilePickerService implements FilePickerService {
     } on PickException {
       rethrow;
     } on Exception catch (error) {
-      debugPrint('Could not read the chosen file: ${error.runtimeType}');
+      if (kDebugMode) {
+        debugPrint('Could not read the chosen file: ${error.runtimeType}');
+      }
       throw const PickException(PickProblem.unreadable);
+    }
+  }
+
+  @override
+  Future<void> clearTemporaryFiles() async {
+    try {
+      await FilePicker.clearTemporaryFiles();
+    } on Object catch (error) {
+      // Nothing to clear on this platform, or the cache is already gone.
+      if (kDebugMode) {
+        debugPrint('Could not clear picked files: ${error.runtimeType}');
+      }
     }
   }
 }
