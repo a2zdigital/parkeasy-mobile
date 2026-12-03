@@ -28,7 +28,6 @@ class PushRegistration {
   final Ref _ref;
   final List<StreamSubscription<Object?>> _subscriptions = [];
   ProviderSubscription<SessionState>? _session;
-  String? _registeredToken;
   bool _listening = false;
 
   PushMessaging get _messaging => _ref.read(pushMessagingProvider);
@@ -88,28 +87,45 @@ class PushRegistration {
                   : 'android',
             },
           );
-      _registeredToken = token;
     } on ApiException catch (failure) {
       // Tried again at the next sign-in or token refresh.
-      debugPrint('Push token not registered: ${failure.code}');
+      if (kDebugMode) debugPrint('Push token not registered: ${failure.code}');
     }
   }
 
   /// Before signing out: this device should no longer get the user's
   /// notifications. Best-effort; signing out never waits on it for long.
-  Future<void> unregister() async {
-    final token = _registeredToken;
-    _registeredToken = null;
-    if (token == null) return;
-    try {
-      await _ref
-          .read(apiClientProvider)
-          .delete('/me/push-token', body: {'token': token})
-          .timeout(const Duration(seconds: 3));
-    } on Object catch (error) {
-      debugPrint('Push token not removed: $error');
+  ///
+  /// Always asks the API to forget this device's current Firebase token,
+  /// whether or not this session registered it (registration may have
+  /// failed, or happened in an earlier run of the app), and always deletes
+  /// the token from Firebase so the next person gets a new one. After the
+  /// account was closed the sign-in token no longer works, so only
+  /// Firebase is told.
+  Future<void> unregister({bool accountClosed = false}) async {
+    const limit = Duration(seconds: 3);
+    if (!accountClosed) {
+      try {
+        final token = await _messaging.token().timeout(limit);
+        if (token != null) {
+          await _ref
+              .read(apiClientProvider)
+              .delete('/me/push-token', body: {'token': token})
+              .timeout(limit);
+        }
+      } on Object catch (error) {
+        if (kDebugMode) {
+          debugPrint('Push token not removed: ${error.runtimeType}');
+        }
+      }
     }
-    await _messaging.deleteToken();
+    try {
+      await _messaging.deleteToken().timeout(limit);
+    } on Object catch (error) {
+      if (kDebugMode) {
+        debugPrint('Push token not deleted: ${error.runtimeType}');
+      }
+    }
   }
 
   void _open(PushData data) {

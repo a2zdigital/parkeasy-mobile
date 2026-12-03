@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
 import 'package:app/core/auth/token_store.dart';
+import 'package:app/core/files/picked_file.dart';
 import 'package:app/core/providers.dart';
 import 'package:app/features/auth/data/auth_repository.dart';
 import 'package:app/features/auth/data/models/session.dart';
@@ -12,12 +13,16 @@ import 'package:app/features/auth/state/session_state.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Work that must run before signing out, while the token still works,
-/// such as removing this device's push token. Features add to it; the
-/// session does not depend on them.
-final beforeSignOutProvider = Provider<List<Future<void> Function()>>(
-  (ref) => [],
-);
+/// Work that runs when the person signs out or closes their account,
+/// before the token is cleared, such as removing this device's push token.
+///
+/// [accountClosed] is true after the account was closed: the server has
+/// already ended every session, so only work on this device is done.
+typedef SessionEndTask = Future<void> Function({required bool accountClosed});
+
+/// Features add to it; the session does not depend on them. Each task is
+/// best-effort and must not throw.
+final beforeSignOutProvider = Provider<List<SessionEndTask>>((ref) => []);
 
 final sessionControllerProvider =
     NotifierProvider<SessionController, SessionState>(SessionController.new);
@@ -124,9 +129,7 @@ class SessionController extends Notifier<SessionState> {
   /// this device never waits for or depends on the answer.
   Future<void> signOut() async {
     // While the token is still valid, for example to stop pushes here.
-    for (final task in [...ref.read(beforeSignOutProvider)]) {
-      await task();
-    }
+    await _runSessionEndTasks(accountClosed: false);
     final requestPrepared = Completer<void>();
     final logout = ref
         .read(authRepositoryProvider)
@@ -145,6 +148,24 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
+  /// The API closed the account (`DELETE /me`). Clears this device exactly
+  /// as signing out does; the server has already ended every session, so
+  /// it is not asked to log out.
+  Future<void> endClosedAccount() async {
+    await _runSessionEndTasks(accountClosed: true);
+    await expire();
+  }
+
+  Future<void> _runSessionEndTasks({required bool accountClosed}) async {
+    for (final task in [...ref.read(beforeSignOutProvider)]) {
+      try {
+        await task(accountClosed: accountClosed);
+      } on Object {
+        // Best-effort: nothing stops the session from ending.
+      }
+    }
+  }
+
   Future<void> _ignoreExpectedLogoutFailure(Future<void> logout) async {
     try {
       await logout;
@@ -157,5 +178,7 @@ class SessionController extends Notifier<SessionState> {
   Future<void> expire() async {
     await ref.read(tokenStoreProvider).clear();
     state = const SignedOut();
+    // Copies of identity documents the picker left in the app's cache.
+    unawaited(ref.read(filePickerServiceProvider).clearTemporaryFiles());
   }
 }

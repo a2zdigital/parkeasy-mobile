@@ -235,6 +235,64 @@ void main() {
       expect(h.tokens.token, isNull);
     });
 
+    Future<void> signOut(WidgetTester tester, Harness h) async {
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sign out'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Sign out'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'signing out removes the current token even when registering failed',
+      (tester) async {
+        final h = Harness(token: validToken());
+        h.push.configured = true;
+        h.http.respond(200, {'data': userJson()});
+        // The registration after sign-in fails.
+        h.http.respond(503, {
+          'error': {'code': 'SERVICE_UNAVAILABLE', 'message': 'Down.'},
+        });
+        await tester.pumpWidget(
+          ProviderScope(overrides: h.overrides, child: const App()),
+        );
+        await tester.pumpAndSettle();
+        expect(tokenCalls(h).single.method, 'PUT');
+
+        h.http
+          ..respond(204, '')
+          ..respond(200, {'data': <String, Object?>{}});
+        await signOut(tester, h);
+
+        final removal = tokenCalls(h).last;
+        expect(removal.method, 'DELETE');
+        expect(body(removal), {'token': 'fcm-token-0000000000000001'});
+        expect(h.push.deleted, 1);
+        expect(h.tokens.token, isNull);
+      },
+    );
+
+    testWidgets(
+      'a failed removal still deletes the Firebase token and signs out',
+      (tester) async {
+        final h = Harness(token: validToken());
+        h.push.configured = true;
+        await start(tester, h, tokenAccepted: true);
+        await tester.pumpAndSettle();
+
+        h.http
+          ..fail(DioExceptionType.connectionError)
+          ..respond(200, {'data': <String, Object?>{}});
+        await signOut(tester, h);
+
+        expect(tokenCalls(h).last.method, 'DELETE');
+        expect(h.push.deleted, 1);
+        expect(h.tokens.token, isNull);
+        expect(find.text('Profile'), findsNothing);
+      },
+    );
+
     testWidgets('tapping a booking notification opens the booking', (
       tester,
     ) async {

@@ -222,6 +222,58 @@ void main() {
         expect(state(), isA<SignedOut>());
       },
     );
+
+    test(
+      'runs the sign-out tasks first, and a failing one does not stop it',
+      () async {
+        start(token: validToken());
+        final seen = <bool>[];
+        container.read(beforeSignOutProvider)
+          ..add(({required accountClosed}) async => throw StateError('boom'))
+          ..add(({required accountClosed}) async => seen.add(accountClosed));
+        harness.http.respond(200, {'data': <String, Object?>{}});
+
+        await controller().signOut();
+
+        expect(seen, [false]);
+        expect(harness.tokens.token, isNull);
+        expect(state(), isA<SignedOut>());
+      },
+    );
+
+    test("clears the picker's cached copies of chosen files", () async {
+      start(token: validToken());
+      harness.http.respond(200, {'data': <String, Object?>{}});
+
+      await controller().signOut();
+      await harness.http.idle();
+
+      expect(harness.files.cleared, 1);
+    });
+  });
+
+  group('endClosedAccount', () {
+    test(
+      'clears this device like sign-out, without asking the server to log out',
+      () async {
+        start(token: validToken());
+        harness.tokens.registrationIntent = 'owner';
+        final seen = <bool>[];
+        container
+            .read(beforeSignOutProvider)
+            .add(({required accountClosed}) async => seen.add(accountClosed));
+
+        await controller().endClosedAccount();
+        await harness.http.idle();
+
+        expect(seen, [true]);
+        expect(harness.http.requests, isEmpty);
+        expect(harness.tokens.token, isNull);
+        expect(harness.tokens.registrationIntent, isNull);
+        expect(harness.files.cleared, 1);
+        expect(state(), isA<SignedOut>());
+      },
+    );
   });
 
   test('a refused token anywhere in the app signs the user out', () async {
