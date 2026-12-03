@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>VIRAMO uses your location to find parking near you, only when you tap Use my location.</string>
+	<string>$(APP_DISPLAY_NAME) uses your location to find parking near you, only when you tap Use my location.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>VIRAMO uses photos you choose to show your parking facility to customers.</string>
+	<string>$(APP_DISPLAY_NAME) uses photos you choose to show your parking facility to customers.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>VIRAMO uses the camera to scan a customer's check-in QR code.</string>
+	<string>$(APP_DISPLAY_NAME) uses the camera to scan a customer's check-in QR code.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
