@@ -15,8 +15,12 @@ import '../../../support/fakes.dart';
 import '../../../support/harness.dart';
 
 void main() {
-  Future<Harness> openSheet(WidgetTester tester) async {
+  Future<Harness> openSheet(
+    WidgetTester tester, {
+    Map<String, dynamic>? appInfo,
+  }) async {
     final harness = Harness(token: validToken());
+    if (appInfo != null) harness.http.stubs['/app/info'] = appInfo;
     await tester.pumpWidget(
       ProviderScope(
         overrides: harness.overrides,
@@ -74,6 +78,38 @@ void main() {
     expect(find.textContaining("booking that hasn't ended"), findsOneWidget);
     final button = tester.widget<PrimaryButton>(confirm());
     expect(button.isDestructive, isTrue);
+  });
+
+  testWidgets('shows how to contact support when the server says', (
+    tester,
+  ) async {
+    await openSheet(
+      tester,
+      appInfo: {
+        'data': {
+          'support': {'email': 'help@example.test', 'phone': null},
+          'links': <String, Object?>{},
+        },
+      },
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+
+    expect(find.text('To contact support'), findsOneWidget);
+    expect(find.text('help@example.test'), findsOneWidget);
+    expect(find.byTooltip('Copy email address'), findsOneWidget);
+    expect(find.byTooltip('Copy phone number'), findsNothing);
+  });
+
+  testWidgets('without a known contact, shows no contact section', (
+    tester,
+  ) async {
+    await openSheet(tester);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+
+    expect(find.text('To contact support'), findsNothing);
+    expect(find.text('Delete your account?'), findsOneWidget);
   });
 
   testWidgets('closes the account and confirms it', (tester) async {
@@ -140,7 +176,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Delete your account?'), findsNothing);
-    expect(harness.http.requests, isEmpty);
+    // Only the support contact was asked for; nothing was closed.
+    expect(
+      harness.http.requests.where((request) => request.path != '/app/info'),
+      isEmpty,
+    );
   });
 
   testWidgets('the button is disabled while the request runs', (tester) async {

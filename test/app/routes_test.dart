@@ -51,6 +51,21 @@ void main() {
     }
   });
 
+  test('the privacy policy and terms open in every known session', () {
+    final owner = SignedIn(
+      User.fromJson(userJson(roles: ['customer', 'owner'])),
+    );
+    final applying = SignedIn(
+      User.fromJson(userJson()),
+      registrationRole: RegistrationRole.owner,
+    );
+    for (final session in [signedOut, complete, incomplete, owner, applying]) {
+      for (final location in [Routes.privacyPolicy, Routes.termsConditions]) {
+        expect(Routes.redirect(session, location), isNull, reason: '$session');
+      }
+    }
+  });
+
   test('signed out: sign-in screens and guest browsing are reachable', () {
     for (final location in [
       Routes.launch,

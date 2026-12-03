@@ -55,6 +55,8 @@ A placeholder is an example, never the label. A field keeps what the user typed 
 | `SectionHeader` | `h2` title with an optional `TextAction` on the right |
 | `MetricTile` | Label (`label`) above a value (`h2`, tabular): owner earnings and counts |
 | `AmenityTag` | Icon and word, neutral; never colour-coded |
+| `CopyableDetail` | Icon, label (`label`) and a selectable value (`body`), with a copy button that confirms "Copied". For values to use outside the app (support email, a web address); the app opens no mail, phone or browser app |
+| `ContactDetails` | The support email and phone as `CopyableDetail`s; draws nothing when neither is known |
 
 A card is `surface`, radius `card`, 1 px `border`, padding 16, no shadow.
 

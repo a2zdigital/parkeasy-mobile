@@ -6,7 +6,9 @@ import 'package:app/core/widgets/api_error_text.dart';
 import 'package:app/core/widgets/app_banner.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_text_field.dart';
+import 'package:app/core/widgets/contact_details.dart';
 import 'package:app/features/profile/state/close_account_notifier.dart';
+import 'package:app/features/profile/state/support_contact_provider.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -61,6 +63,8 @@ class _CloseAccountSheetState extends ConsumerState<CloseAccountSheet> {
     final refusal = state.refusal;
     final failure = state.failure;
     final busy = state.isSubmitting;
+    // The points and a refusal say "contact support": this is how.
+    final contact = ref.watch(supportContactProvider);
 
     final points = [
       (Icons.logout, l10n.closeAccountSignedOut),
@@ -103,6 +107,18 @@ class _CloseAccountSheetState extends ConsumerState<CloseAccountSheet> {
                     ),
                   ),
                 ),
+              if (!contact.isEmpty) ...[
+                const Gap.lg(),
+                Text(
+                  l10n.closeAccountContactTitle,
+                  style: text.label.copyWith(color: colors.textSecondary),
+                ),
+                const Gap.sm(),
+                ContactDetails(
+                  email: contact.emailAddress,
+                  phone: contact.phoneNumber,
+                ),
+              ],
               const Gap.lg(),
               AppTextField(
                 key: const ValueKey('close-account-reason'),

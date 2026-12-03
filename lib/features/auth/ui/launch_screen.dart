@@ -88,8 +88,24 @@ class LaunchScreen extends StatelessWidget {
                   onNavy: true,
                   onPressed: () => context.push(Routes.registrationRole),
                 ),
-                // Lifts the buttons off the bottom edge, nearer the thumb.
-                const Gap(AppSize.touchTarget),
+                const Gap.sm(),
+                // Readable before signing up, as the stores require.
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: AppSpace.sm,
+                  children: [
+                    TextAction(
+                      label: l10n.legalPrivacyPolicy,
+                      onNavy: true,
+                      onPressed: () => context.push(Routes.privacyPolicy),
+                    ),
+                    TextAction(
+                      label: l10n.legalTermsConditions,
+                      onNavy: true,
+                      onPressed: () => context.push(Routes.termsConditions),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),

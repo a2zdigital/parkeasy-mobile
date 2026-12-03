@@ -2,6 +2,7 @@ import 'package:app/app/routes.dart';
 import 'package:app/core/motion/motion.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
+import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_list_row.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/confirm_dialog.dart';
@@ -150,6 +151,22 @@ class ProfileScreen extends ConsumerWidget {
                 ),
               ],
             ),
+          ),
+          const Gap.md(),
+          // Small, below everything: always reachable, never in the way.
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: AppSpace.sm,
+            children: [
+              TextAction(
+                label: l10n.legalPrivacyPolicy,
+                onPressed: () => context.push(Routes.privacyPolicy),
+              ),
+              TextAction(
+                label: l10n.legalTermsConditions,
+                onPressed: () => context.push(Routes.termsConditions),
+              ),
+            ],
           ),
           const Gap.xl(),
         ],

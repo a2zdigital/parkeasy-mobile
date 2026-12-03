@@ -37,7 +37,9 @@ import 'package:app/features/profile/ui/edit_profile_screen.dart';
 import 'package:app/features/profile/ui/my_details_screen.dart';
 import 'package:app/features/profile/ui/profile_screen.dart';
 import 'package:app/features/search/ui/explore_screen.dart';
+import 'package:app/features/support/data/models/legal_kind.dart';
 import 'package:app/features/support/ui/help_screen.dart';
+import 'package:app/features/support/ui/legal_screen.dart';
 import 'package:app/features/support/ui/new_ticket_screen.dart';
 import 'package:app/features/support/ui/ticket_screen.dart';
 import 'package:flutter/foundation.dart';
@@ -119,6 +121,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         redirect: (context, state) =>
             state.extra is CodeSent ? null : Routes.phone,
         builder: (context, state) => OtpScreen(sent: state.extra! as CodeSent),
+      ),
+      GoRoute(
+        path: Routes.privacyPolicy,
+        builder: (context, state) =>
+            const LegalScreen(kind: LegalKind.privacyPolicy),
+      ),
+      GoRoute(
+        path: Routes.termsConditions,
+        builder: (context, state) =>
+            const LegalScreen(kind: LegalKind.termsConditions),
       ),
       GoRoute(
         path: Routes.completeProfile,

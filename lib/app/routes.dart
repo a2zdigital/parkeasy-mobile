@@ -39,6 +39,10 @@ abstract final class Routes {
   /// Paying for a booking online.
   static String pay(String id) => '${booking(id)}/pay';
 
+  /// The privacy policy and the terms, open to everyone, signed in or not.
+  static const String privacyPolicy = '/legal/privacy_policy';
+  static const String termsConditions = '/legal/terms_conditions';
+
   /// The way into the owner area: apply, or see the application.
   static const String owner = '/owner';
   static const String ownerBookings = '/owner/bookings';
@@ -85,6 +89,10 @@ abstract final class Routes {
     registrationPhone,
   };
 
+  /// Pages anyone may read, in any session: the legal documents.
+  static bool isPublic(String location) =>
+      location == privacyPolicy || location == termsConditions;
+
   /// What a guest may see without an account: search and a facility's
   /// public details. Choosing a time, booking and everything personal
   /// needs sign-in.
@@ -117,11 +125,14 @@ abstract final class Routes {
         return location == startUp ? null : startUp;
 
       case SignedOut():
-        return _signedOut.contains(location) || isGuestBrowsable(location)
+        return _signedOut.contains(location) ||
+                isGuestBrowsable(location) ||
+                isPublic(location)
             ? null
             : launch;
 
       case SignedIn(:final user, :final registrationRole):
+        if (isPublic(location)) return null;
         if (!user.isProfileComplete) {
           return location == completeProfile ? null : completeProfile;
         }

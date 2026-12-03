@@ -8,7 +8,7 @@ Every screen in the first version, and the API call behind it. A screen is in sc
 
 | # | Screen | Main content | API |
 |---|---|---|---|
-| C1 | Welcome | Centred mark, name and one line over a drawn city at night (`WelcomeScene`); log in or create an account | — |
+| C1 | Welcome | Centred mark, name and one line over a drawn city at night (`WelcomeScene`); log in or create an account; small Privacy policy and Terms and conditions links | — |
 | C2 | Account choice and phone | Existing-account login, or role selection followed by phone entry for registration; SMS verification and account-creation explanation | `POST /auth/otp/request` |
 | C3 | Verification code | `OtpField`, resend countdown | `POST /auth/otp/verify` |
 | C4 | Customer details (new users) | Verified mobile number, required name, optional email; owner applicants continue to the owner application | `PATCH /me`, `POST /owner/application` |
@@ -21,7 +21,9 @@ Every screen in the first version, and the API call behind it. A screen is in sc
 | C11 | Bookings | Upcoming active statuses and past terminal statuses, `BookingCard`s | `GET /bookings?filter[status]=…` |
 | C12 | Booking details | Status, reference, times, facility, price, payment; cancel | `GET /bookings/{id}`, `POST …/cancel` |
 | C13 | Activity | All, Bookings, Facilities, Payments and Account filters; unread indicators, mark-read actions and notification destinations | `GET /notifications`, read endpoints |
-| C14 | Profile | Name, phone, email, edit name and email (phone remains read-only), sign out, delete account (a sheet that says what happens, then back to Welcome) | `GET /me`, `PATCH /me`, `POST /auth/logout`, `DELETE /me` |
+| C14 | Profile | Name, phone, email, edit name and email (phone remains read-only), sign out, delete account (a sheet that says what happens and how to contact support, then back to Welcome); small Privacy policy and Terms and conditions links at the foot | `GET /me`, `PATCH /me`, `POST /auth/logout`, `DELETE /me`, `GET /app/info` |
+| C15 | Help and support (customer and owner Profile) | The support email and phone when the server has them (selectable, with a copy button; the app opens no mail or phone app), the person's tickets, links to the privacy policy and terms | `GET /app/info`, `GET /support/tickets` |
+| C16 | Privacy policy, Terms and conditions | Title, effective date and the text as plain paragraphs (never HTML or markdown); loading, error with retry, and "not published yet" with the web address to copy when the server has one. Open signed in or not | `GET /legal/{kind}`, `GET /app/info` |
 
 The journey designed first: **Explore → Facility → Choose time → Review → Pay or pay at facility → Result → Booking details.**
 
@@ -58,7 +60,7 @@ The owner sees a booking's reference, never the customer's name or phone.
 | Apple, Google sign-in | The API signs in by phone and code only | Phone and code |
 | Fixed time-slot grid, "2 hours save 8%" | The API prices any start and end, by started hour or day, and has no multi-hour discount | Start and end pickers; the quote shows the real price |
 | Owner charts: occupancy, revenue by hour | The API offers an earnings summary and entries, not time series | `MetricTile`s and the entries list |
-| Support chat, invite and earn | Not in scope | A support contact in Profile |
+| Support chat, invite and earn | Not in scope | Support tickets and the support contact in Help and support |
 | Map with price pins | Map UI and a client Maps SDK remain deferred; MD-02 selected only the server-side place-search provider | Search and choose a place, then see the list |
 
 Each of these can be added when the API and the product decision exist. None may be mocked in the meantime.

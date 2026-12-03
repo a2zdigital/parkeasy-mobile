@@ -142,6 +142,24 @@ class FakeHttpAdapter implements HttpClientAdapter {
 
   void fail(DioExceptionType type) => _answers.add(type);
 
+  /// Answers kept for one path, used before the shared queue: for requests
+  /// that happen in the background, such as the support contact.
+  final Map<String, List<Object>> _byPath = {};
+
+  void respondTo(String path, int status, Object? body) =>
+      (_byPath[path] ??= []).add(
+        ResponseBody.fromString(
+          jsonEncode(body),
+          status,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        ),
+      );
+
+  void failFor(String path, DioExceptionType type) =>
+      (_byPath[path] ??= []).add(type);
+
   RequestOptions get last => requests.last;
 
   Object? get lastBody {
@@ -165,6 +183,14 @@ class FakeHttpAdapter implements HttpClientAdapter {
   }
 
   Future<ResponseBody> _answer(RequestOptions options) async {
+    final forPath = _byPath[options.path];
+    if (forPath != null && forPath.isNotEmpty) {
+      final answer = forPath.removeAt(0);
+      if (answer is DioExceptionType) {
+        throw DioException(requestOptions: options, type: answer);
+      }
+      return answer as ResponseBody;
+    }
     if (options.method == 'GET' && stubs.containsKey(options.path)) {
       return ResponseBody.fromString(
         jsonEncode(stubs[options.path]),
@@ -198,6 +224,20 @@ class FakeHttpAdapter implements HttpClientAdapter {
       return ResponseBody.fromString(
         jsonEncode({'data': <Object>[]}),
         200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+    // The support contact and legal links, asked for by Help and the
+    // close-account sheet: unknown unless a test stubs it or answers it with
+    // respondTo, never taking an answer queued for something else.
+    if (options.method == 'GET' && options.path == '/app/info') {
+      return ResponseBody.fromString(
+        jsonEncode({
+          'error': {'code': 'NOT_FOUND', 'message': 'Not found.'},
+        }),
+        404,
         headers: {
           Headers.contentTypeHeader: [Headers.jsonContentType],
         },

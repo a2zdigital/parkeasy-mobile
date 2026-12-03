@@ -6,6 +6,8 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- **support:** Privacy policy and Terms and conditions screens, readable before signing in (links on Welcome) and after (Profile and Help and support). They show the published text, its effective date, a retry when loading fails, and "not published yet" with the web address to copy when there is one. Needs the API's `GET /legal/{kind}` and `GET /app/info`.
+- **support:** Help and support shows the support email and phone when the server has them, with a copy button for each; the delete-account sheet shows them too.
 - **profile:** Delete account, in Profile. A sheet says plainly what happens first: the account is closed and signed out everywhere, name and email are erased, bookings, payments and invoices are kept as the law requires, the same phone number cannot sign up again without contacting support, and an account with an open booking can be closed only after it ends. When the account cannot be closed, the reason is shown and the person stays signed in. Needs the API's `DELETE /me`.
 - **owner:** On Android, screenshots and screen recordings are blocked, and the recent-apps preview is blank, while Aadhaar and PAN cards are on screen.
 - **brand:** The final VIRAMO logo: a V whose arm becomes a road into a map pin. It is the launcher icon on Android (including round, squircle and themed icons) and iOS, the launch screen is navy with the logo, and the logo shows on the Welcome, start-up and sign-in screens. Buttons, links and the navy surfaces use the brand blue and navy.
