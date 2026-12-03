@@ -5,4 +5,4 @@ const String appDisplayName = 'VIRAMO';
 
 /// The Android application ID and iOS bundle ID, for services that ask an
 /// app to identify itself (such as the OpenStreetMap tile servers).
-const String appApplicationId = 'com.swanlabstechnologies.parkeasy';
+const String appApplicationId = 'com.swanlabstechnologies.viramo';

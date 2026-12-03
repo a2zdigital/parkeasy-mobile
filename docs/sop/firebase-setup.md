@@ -15,9 +15,9 @@
 | Item | Who | Where it goes |
 |---|---|---|
 | A Firebase project, owned by a company Google account | Management / technical lead | Firebase console |
-| Android app registered with ID `com.swanlabstechnologies.parkeasy` | Technical lead | Firebase console |
+| Android app registered with ID `com.swanlabstechnologies.viramo` | Technical lead | Firebase console |
 | `google-services.json` for that app | Technical lead | `android/app/google-services.json` (git-ignored; never commit it) |
-| iOS app registered with bundle ID `com.swanlabstechnologies.parkeasy` | Technical lead | Firebase console |
+| iOS app registered with bundle ID `com.swanlabstechnologies.viramo` | Technical lead | Firebase console |
 | `GoogleService-Info.plist` for that app | Technical lead | `ios/Runner/GoogleService-Info.plist`, added to the Runner target in Xcode (git-ignored) |
 | A paid Apple Developer Program membership | Management | developer.apple.com |
 | An APNs authentication key (.p8) with its Key ID and Team ID | Technical lead | Uploaded in Firebase: Project settings > Cloud Messaging > Apple app configuration |

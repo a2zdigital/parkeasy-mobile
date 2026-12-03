@@ -59,6 +59,7 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 - **tooling:** `tool/check.dart` no longer fails the app-name check on Windows line endings.
 
 ### Changed
+- **app:** The app ID is now `com.swanlabstechnologies.viramo`. Installed test builds with the old ID stay as a separate app: uninstall them before installing the new build.
 - **booking:** Booking review and facility setup explain automatic approval and always create a booking instead of an owner request; the owner booking list opens on all statuses so online bookings awaiting payment are visible.
 - **ios:** Minimum iOS version is now 15.0 (needed by Firebase). iOS 15 runs on every iPhone that runs iOS 13.
 - **explore:** Keep the configured default as the active area while starting the editable location search field empty.

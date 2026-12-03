@@ -20,7 +20,7 @@ A decision that is not made yet. **Never decide one in code.** If a ticket depen
 | ID | Decision | Where |
 |---|---|---|
 | MD-02 | Google Places API (New) Text Search behind the API; the API team owns its server key and usage cost. Map SDK and map view remain deferred. | [ADR-0015](../../../parkeasy-api/docs/adr/0015-google-places-search.md) |
-| — | Application ID `com.swanlabstechnologies.parkeasy` | Project settings |
+| — | Application ID `com.swanlabstechnologies.viramo` (Android applicationId and iOS bundle ID; chosen 3 December 2026, before the first store upload, and fixed from then on) | `app_identity.json` |
 | — | One app for both roles | [ADR-0001](../adr/0001-one-app-two-roles.md) |
 | — | Technology stack | [ADR-0002](../adr/0002-technology-stack.md) |
 | — | Folder structure | [ADR-0003](../adr/0003-feature-first-structure.md) |

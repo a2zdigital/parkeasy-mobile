@@ -1,4 +1,4 @@
-package com.swanlabstechnologies.parkeasy
+package com.swanlabstechnologies.viramo
 
 import io.flutter.embedding.android.FlutterActivity
 
