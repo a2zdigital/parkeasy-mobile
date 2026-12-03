@@ -90,6 +90,87 @@ void main() {
         expect(request.name, 'Parking Co');
         expect(request.description, 'Booking BK-K2M5XCN4');
         expect(request.contact, '+919000000001');
+        // The order's deadline is 04:28 and it is 04:00: 28 minutes.
+        expect(request.timeout, const Duration(minutes: 28));
+      },
+    );
+
+    test(
+      'gives the window at least a minute when the hold is almost over',
+      () async {
+        harness.now = DateTime.utc(2026, 11, 2, 4, 27, 40);
+        harness.http
+          ..respond(201, {'data': orderJson()})
+          ..respond(
+            200,
+            paymentJson(orderStatus: 'succeeded', bookingStatus: 'confirmed'),
+          );
+        await open();
+
+        expect(
+          checkout.opened.single.timeout,
+          PaymentNotifier.minimumCheckoutTime,
+        );
+      },
+    );
+
+    test(
+      'leaves the window\'s own time limit when there is no deadline',
+      () async {
+        harness.http
+          ..respond(201, {'data': orderJson()..['expires_at'] = null})
+          ..respond(
+            200,
+            paymentJson(orderStatus: 'succeeded', bookingStatus: 'confirmed'),
+          );
+        await open();
+
+        expect(checkout.opened.single.timeout, isNull);
+      },
+    );
+
+    test(
+      'money that arrived after the hold ran out is not success: the space is released and refunded',
+      () async {
+        harness.http
+          ..respond(201, {'data': orderJson()})
+          ..respond(
+            200,
+            paymentJson(orderStatus: 'succeeded', bookingStatus: 'expired'),
+          );
+        await open();
+
+        expect(state().stage, PaymentStage.paidTooLate);
+      },
+    );
+
+    test('a refunded order on a cancelled booking is paid too late', () async {
+      harness.http
+        ..respond(201, {'data': orderJson()})
+        ..respond(
+          200,
+          paymentJson(orderStatus: 'refunded', bookingStatus: 'cancelled'),
+        );
+      await open();
+
+      expect(state().stage, PaymentStage.paidTooLate);
+    });
+
+    test(
+      'a succeeded order is not success until the booking is confirmed',
+      () async {
+        harness.http
+          ..respond(201, {'data': orderJson()})
+          ..respond(200, paymentJson(orderStatus: 'succeeded'))
+          ..respond(
+            200,
+            paymentJson(orderStatus: 'succeeded', bookingStatus: 'confirmed'),
+          );
+        await open();
+
+        expect(state().stage, PaymentStage.succeeded);
+        expect(to(status), hasLength(2), reason: 'kept polling');
+        expect(waits, 1);
       },
     );
 
@@ -262,14 +343,56 @@ void main() {
   });
 
   group('when the API will not start a payment', () {
-    test('already paid counts as success', () async {
-      harness.http.respond(409, {
-        'error': {'code': 'PAYMENT_ALREADY_COMPLETED', 'message': 'Paid.'},
-      });
-      await open();
+    test(
+      'already paid counts as success once the booking is confirmed',
+      () async {
+        harness.http
+          ..respond(409, {
+            'error': {'code': 'PAYMENT_ALREADY_COMPLETED', 'message': 'Paid.'},
+          })
+          ..respond(
+            200,
+            paymentJson(orderStatus: 'succeeded', bookingStatus: 'confirmed'),
+          );
+        await open();
 
-      expect(state().stage, PaymentStage.succeeded);
-    });
+        expect(state().stage, PaymentStage.succeeded);
+        expect(to(status), hasLength(1));
+      },
+    );
+
+    test(
+      'already paid, but after the hold ran out, is paid too late',
+      () async {
+        harness.http
+          ..respond(409, {
+            'error': {'code': 'PAYMENT_ALREADY_COMPLETED', 'message': 'Paid.'},
+          })
+          ..respond(
+            200,
+            paymentJson(orderStatus: 'refunded', bookingStatus: 'expired'),
+          );
+        await open();
+
+        expect(state().stage, PaymentStage.paidTooLate);
+      },
+    );
+
+    test(
+      'an order that is already paid is checked against the booking',
+      () async {
+        harness.http
+          ..respond(201, {'data': orderJson(status: 'succeeded')})
+          ..respond(
+            200,
+            paymentJson(orderStatus: 'succeeded', bookingStatus: 'expired'),
+          );
+        await open();
+
+        expect(state().stage, PaymentStage.paidTooLate);
+        expect(checkout.opened, isEmpty);
+      },
+    );
 
     test('a refusal is reported with its reason', () async {
       harness.http.respond(409, {
@@ -376,6 +499,22 @@ void main() {
           'razorpay_signature': 'sig_456',
         });
         expect(to(status), isEmpty, reason: 'No polling once verified');
+      },
+    );
+
+    test(
+      'a verified payment on an expired booking is paid too late, not success',
+      () async {
+        harness.http
+          ..respond(201, {'data': orderJson()})
+          ..respond(
+            200,
+            paymentJson(orderStatus: 'refunded', bookingStatus: 'expired'),
+          );
+        await open();
+
+        expect(state().stage, PaymentStage.paidTooLate);
+        expect(to(status), isEmpty);
       },
     );
 

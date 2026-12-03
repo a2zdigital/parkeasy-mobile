@@ -18,7 +18,7 @@ Last updated: 2026-10-27.
 | Activity | Notifications newest first, unread badge on the tab, mark one or all read, open the booking a notification is about |
 | Owner area | Apply and see the application's status; bookings at your facilities filtered by status, opening on requests waiting, or found by reference; approve, reject, check in, record payment taken at the facility, check out; earnings summary and entries |
 | Facility editor | Create a facility (details, location, booking mode, payments, amenities); add spaces and rates per vehicle type; set opening hours; submit for review; see why it was not approved and submit again. A facility in review is locked |
-| Pay online | A "Pay ₹…" button on a booking waiting for payment; Razorpay checkout opened with the order our API creates; the booking is confirmed only when our API confirms the payment; clear outcomes for paid, failed, window closed and still confirming. On a test server the payment is simulated |
+| Pay online | A "Pay ₹…" button on a booking waiting for payment; Razorpay checkout opened with the order our API creates; the booking is confirmed only when our API confirms the payment; clear outcomes for paid, failed, window closed, still confirming, and paid after the hold ran out (space released, refund on its way); the checkout window closes itself when the hold ends. On a test server the payment is simulated |
 | Profile | Name, phone, email, sign out, delete account (`DELETE /me`; needs the API endpoint, built in parallel) |
 | Under everything | Loading, empty and error states; no-network handling; a refused token signs out; text scales to 200% |
 

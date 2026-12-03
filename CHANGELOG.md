@@ -57,6 +57,8 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 - **booking:** Separate customer bookings into Upcoming and Past tabs using the API's status filters.
 
 ### Fixed
+- **payment:** A payment that arrives after the booking's hold has run out no longer shows "Payment received". The screen says the space was released and the payment is being refunded in full, with a button back to Bookings. Success is shown only when the booking is confirmed.
+- **payment:** The Razorpay window closes itself when the booking's hold ends (given at least a minute), so nobody pays for a space that has been released.
 - **notifications:** Signing out always stops push notifications to the phone, even when registering the phone had failed or the app had been restarted since.
 - **owner:** Copies of identity documents chosen for upload are deleted from the phone after the upload, and when signing out.
 - **booking:** Refresh customer bookings when the app returns to the foreground, so server-side status changes no longer leave the active list stale.

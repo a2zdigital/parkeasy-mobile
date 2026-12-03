@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app/core/payment/checkout_launcher.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:flutter/foundation.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 /// Razorpay's standard checkout. The only file that imports the SDK.
@@ -48,25 +49,34 @@ class RazorpayCheckoutLauncher implements CheckoutLauncher {
         (ExternalWalletResponse _) => finish(CheckoutOutcome.completed),
       );
 
-    final brand = AppColors.light.primary.toARGB32() & 0xFFFFFF;
-    final contact = request.contact;
-
     try {
-      razorpay.open({
-        'key': request.keyId,
-        'order_id': request.orderId,
-        'amount': request.amountMinor,
-        'currency': request.currency,
-        'name': request.name,
-        'description': request.description,
-        'theme': {'color': '#${brand.toRadixString(16).padLeft(6, '0')}'},
-        'retry': {'enabled': false},
-        if (contact != null) 'prefill': {'contact': contact},
-      });
+      razorpay.open(options(request));
     } on Object {
       finish(CheckoutOutcome.failed);
     }
 
     return result.future;
+  }
+
+  /// What is passed to Razorpay's `open`. `timeout` is in seconds; the
+  /// window closes itself then, as if dismissed.
+  @visibleForTesting
+  static Map<String, Object> options(CheckoutRequest request) {
+    final brand = AppColors.light.primary.toARGB32() & 0xFFFFFF;
+    final contact = request.contact;
+    final timeout = request.timeout;
+
+    return {
+      'key': request.keyId,
+      'order_id': request.orderId,
+      'amount': request.amountMinor,
+      'currency': request.currency,
+      'name': request.name,
+      'description': request.description,
+      'theme': {'color': '#${brand.toRadixString(16).padLeft(6, '0')}'},
+      'retry': {'enabled': false},
+      if (contact != null) 'prefill': {'contact': contact},
+      if (timeout != null) 'timeout': timeout.inSeconds,
+    };
   }
 }

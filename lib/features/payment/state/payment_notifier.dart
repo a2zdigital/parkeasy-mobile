@@ -9,6 +9,7 @@ import 'package:app/features/booking/data/models/booking_status.dart';
 import 'package:app/features/booking/state/booking_details_notifier.dart';
 import 'package:app/features/booking/state/bookings_notifier.dart';
 import 'package:app/features/booking/state/create_booking_notifier.dart';
+import 'package:app/features/payment/data/models/booking_payment.dart';
 import 'package:app/features/payment/data/models/checkout_details.dart';
 import 'package:app/features/payment/data/models/payment_order.dart';
 import 'package:app/features/payment/data/models/payment_order_status.dart';
@@ -37,8 +38,13 @@ enum PaymentStage {
   /// Asking the API whether the money arrived.
   confirming,
 
-  /// The API confirmed the payment.
+  /// The API confirmed the booking: paid and the space is held.
   succeeded,
+
+  /// The money arrived after the booking's hold ran out (or the booking
+  /// was cancelled), so the API released the space and refunds the
+  /// payment in full. Not a success, and nothing to pay again.
+  paidTooLate,
 
   /// The API reported the payment failed.
   failed,
@@ -77,6 +83,10 @@ class PaymentNotifier extends AutoDisposeFamilyNotifier<PaymentState, String> {
   /// About a minute of checking after the window reports success.
   static const int confirmAttempts = 30;
 
+  /// The shortest time the payment window is given, even when the hold is
+  /// about to end: less than this cannot realistically be paid in.
+  static const Duration minimumCheckoutTime = Duration(seconds: 60);
+
   String? _key;
   String? _verifiedPayment;
   bool _disposed = false;
@@ -107,7 +117,9 @@ class PaymentNotifier extends AutoDisposeFamilyNotifier<PaymentState, String> {
     } on ApiException catch (failure) {
       if (!failure.isTransient) _key = null;
       if (failure.code == ApiErrorCode.paymentAlreadyCompleted) {
-        _succeeded(null);
+        // Paid, but not necessarily booked: a payment that arrived after
+        // the hold ran out is refunded. Ask what became of the booking.
+        await _confirm(null, confirmAttempts, PaymentStage.stillPending);
       } else {
         _set(PaymentState(stage: PaymentStage.refused, failure: failure));
       }
@@ -116,7 +128,8 @@ class PaymentNotifier extends AutoDisposeFamilyNotifier<PaymentState, String> {
     if (_disposed) return;
 
     if (order.status == PaymentOrderStatus.succeeded) {
-      _succeeded(order);
+      // The order alone does not say whether the booking was confirmed.
+      await _confirm(order, confirmAttempts, PaymentStage.stillPending);
       return;
     }
 
@@ -157,6 +170,7 @@ class PaymentNotifier extends AutoDisposeFamilyNotifier<PaymentState, String> {
             name: details.name ?? appDisplayName,
             description: details.description ?? '',
             contact: session is SignedIn ? session.user.phone : null,
+            timeout: _checkoutTime(order),
           ),
         );
     if (_disposed) return;
@@ -210,18 +224,8 @@ class PaymentNotifier extends AutoDisposeFamilyNotifier<PaymentState, String> {
           .read(paymentRepositoryProvider)
           .verify(arg, receipt);
       if (_disposed) return true;
-      final latest = payment.order;
-      if (latest?.status == PaymentOrderStatus.succeeded ||
-          payment.bookingStatus == BookingStatus.confirmed) {
-        _succeeded(latest ?? order);
-        return true;
-      }
-      if (latest?.status == PaymentOrderStatus.failed) {
-        _set(PaymentState(stage: PaymentStage.failed, order: latest));
-        return true;
-      }
       // Not captured yet: the provider or the webhook finishes it.
-      return false;
+      return _settle(payment, order);
     } on ApiException catch (failure) {
       if (_disposed) return true;
       if (failure.code == ApiErrorCode.paymentSignatureInvalid) {
@@ -242,7 +246,7 @@ class PaymentNotifier extends AutoDisposeFamilyNotifier<PaymentState, String> {
   /// Asks the API up to [attempts] times whether the payment arrived, and
   /// ends in [otherwise] if it gives no definite answer.
   Future<void> _confirm(
-    PaymentOrder order,
+    PaymentOrder? order,
     int attempts,
     PaymentStage otherwise,
   ) async {
@@ -255,16 +259,7 @@ class PaymentNotifier extends AutoDisposeFamilyNotifier<PaymentState, String> {
         final payment = await repository.status(arg);
         if (_disposed) return;
 
-        final latest = payment.order;
-        if (latest?.status == PaymentOrderStatus.succeeded ||
-            payment.bookingStatus == BookingStatus.confirmed) {
-          _succeeded(latest ?? order);
-          return;
-        }
-        if (latest?.status == PaymentOrderStatus.failed) {
-          _set(PaymentState(stage: PaymentStage.failed, order: latest));
-          return;
-        }
+        if (_settle(payment, order)) return;
       } on ApiException {
         // A lost connection while checking is not an answer: keep asking.
         if (_disposed) return;
@@ -279,13 +274,58 @@ class PaymentNotifier extends AutoDisposeFamilyNotifier<PaymentState, String> {
     _set(PaymentState(stage: otherwise, order: order));
   }
 
-  void _succeeded(PaymentOrder? order) {
+  /// Ends the flow when the API's answer is final, and says whether it was.
+  ///
+  /// Success is the **booking** being confirmed, never the order alone: a
+  /// payment can succeed after the hold ran out, and then the API releases
+  /// the space and refunds the money.
+  bool _settle(BookingPayment payment, PaymentOrder? order) {
+    final latest = payment.order ?? order;
+    final paid = switch (latest?.status) {
+      PaymentOrderStatus.succeeded ||
+      PaymentOrderStatus.partiallyRefunded ||
+      PaymentOrderStatus.refunded => true,
+      _ => false,
+    };
+
+    switch (payment.bookingStatus) {
+      // Parked and completed follow confirmed: the booking was paid for.
+      case BookingStatus.confirmed ||
+          BookingStatus.parked ||
+          BookingStatus.completed:
+        _finish(PaymentStage.succeeded, latest);
+        return true;
+      case BookingStatus.expired || BookingStatus.cancelled when paid:
+        _finish(PaymentStage.paidTooLate, latest);
+        return true;
+      default:
+        break;
+    }
+    if (latest?.status == PaymentOrderStatus.failed) {
+      _set(PaymentState(stage: PaymentStage.failed, order: latest));
+      return true;
+    }
+    // Paid but the booking not updated yet, or not paid yet: keep asking.
+    return false;
+  }
+
+  /// How long the payment window may stay open: until the hold on the
+  /// space ends, so nobody pays for a space that has been released. Null
+  /// when the API gives no deadline.
+  Duration? _checkoutTime(PaymentOrder order) {
+    final deadline = order.expiresAt;
+    if (deadline == null) return null;
+    final left = deadline.difference(ref.read(clockProvider)().toUtc());
+    return left < minimumCheckoutTime ? minimumCheckoutTime : left;
+  }
+
+  void _finish(PaymentStage stage, PaymentOrder? order) {
     if (_disposed) return;
     // The booking changed on the server: let its screens reload.
     ref
       ..invalidate(bookingDetailsProvider(arg))
       ..invalidate(bookingsProvider);
-    state = PaymentState(stage: PaymentStage.succeeded, order: order);
+    state = PaymentState(stage: stage, order: order);
   }
 
   void _set(PaymentState next) {

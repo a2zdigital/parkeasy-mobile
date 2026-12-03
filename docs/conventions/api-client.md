@@ -89,6 +89,10 @@ The customer bookings list refreshes from the API when the app returns to the fo
 
 After the payment window closes, its result is never taken as proof. `PaymentNotifier` asks `GET /bookings/{id}/payment` every two seconds: for up to a minute when the window reported success, once when it was closed or reported failure. Only the API's answer confirms a booking. If the API has not confirmed in time the screen says "still confirming" and offers no retry, because a second payment could charge the customer twice.
 
+Success means the **booking** is confirmed (`booking_status` `confirmed`, or later `parked` or `completed`), never the order alone. An order that `succeeded` (or was refunded) on a booking that is `expired` or `cancelled` was paid after the hold ran out: the API released the space and refunds the money, and the screen says so, with a way back to Bookings and no retry. An order already paid when the screen opens (`PAYMENT_ALREADY_COMPLETED`, or a `succeeded` order) is checked the same way.
+
+The checkout window is given a `timeout` of the time left until the order's `expires_at`, at least 60 seconds, so it closes itself when the hold ends. With no `expires_at` the provider's default applies.
+
 The provider's SDK is used only in `lib/core/payment/razorpay_checkout_launcher.dart`, behind the `CheckoutLauncher` interface; tests replace it. On a server running the simulated provider (and with `ENABLE_PAYMENT_SIMULATION` on) the screen offers "simulate success" and "simulate failure" instead of opening a window.
 
 ## A new API call

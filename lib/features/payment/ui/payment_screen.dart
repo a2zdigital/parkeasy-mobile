@@ -1,3 +1,4 @@
+import 'package:app/app/routes.dart';
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
 import 'package:app/core/money/money_format.dart';
@@ -118,6 +119,20 @@ class PaymentScreen extends ConsumerWidget {
           footer: viewBooking,
         ),
         tryAgain,
+      ),
+      // Paid after the hold ran out: the space is gone and the money is on
+      // its way back. Nothing to retry here; another booking starts over.
+      PaymentStage.paidTooLate => (
+        _Result(
+          icon: Icons.timer_off_outlined,
+          color: colors.warning.solid,
+          title: l10n.paymentTooLateTitle,
+          body: l10n.paymentTooLateBody,
+        ),
+        PrimaryButton(
+          label: l10n.paymentBackToBookings,
+          onPressed: () => context.go(Routes.bookings),
+        ),
       ),
       // No "Try again" here on purpose: the first payment may still land,
       // and a second one would charge the customer twice.

@@ -42,6 +42,7 @@ class CheckoutRequest {
     required this.name,
     required this.description,
     this.contact,
+    this.timeout,
   });
 
   /// The provider's **public** key ID. The key secret never leaves the
@@ -59,6 +60,11 @@ class CheckoutRequest {
 
   /// The payer's phone number, to save them typing it.
   final String? contact;
+
+  /// How long the window may stay open before it closes itself: the time
+  /// left on the booking's hold, so nobody pays after the space is
+  /// released. Null leaves the provider's default.
+  final Duration? timeout;
 }
 
 /// Opens a payment provider's checkout. The provider's SDK is used only
