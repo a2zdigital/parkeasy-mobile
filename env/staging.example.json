@@ -1,5 +1,5 @@
 {
-  "API_BASE_URL": "https://api.staging.example.com",
+  "API_BASE_URL": "https://api.example.com",
   "ENVIRONMENT": "staging",
   "ENABLE_PAYMENT_SIMULATION": false,
   "DEFAULT_SEARCH_LAT": "12.9716",
