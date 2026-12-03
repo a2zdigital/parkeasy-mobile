@@ -9,6 +9,7 @@ import 'package:app/features/auth/state/phone_number.dart';
 import 'package:app/features/auth/state/session_controller.dart';
 import 'package:app/features/auth/state/session_state.dart';
 import 'package:app/features/gate/data/gate_repository.dart';
+import 'package:app/features/profile/ui/close_account_sheet.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -140,6 +141,12 @@ class ProfileScreen extends ConsumerWidget {
                   title: l10n.profileSignOut,
                   isDestructive: true,
                   onTap: () => _signOut(context, ref),
+                ),
+                AppListRow(
+                  icon: Icons.person_remove_outlined,
+                  title: l10n.profileCloseAccount,
+                  isDestructive: true,
+                  onTap: () => showCloseAccountSheet(context),
                 ),
               ],
             ),

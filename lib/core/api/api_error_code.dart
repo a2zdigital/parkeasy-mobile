@@ -28,6 +28,7 @@ enum ApiErrorCode {
   otpAttemptsExceeded('OTP_ATTEMPTS_EXCEEDED'),
   otpDeliveryFailed('OTP_DELIVERY_FAILED'),
   accountSuspended('ACCOUNT_SUSPENDED'),
+  accountClosureNotAllowed('ACCOUNT_CLOSURE_NOT_ALLOWED'),
 
   // Parking
   ownerNotVerified('OWNER_NOT_VERIFIED'),

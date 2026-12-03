@@ -1,4 +1,5 @@
 import 'package:app/core/api/api_client.dart';
+import 'package:app/core/api/api_exception.dart';
 import 'package:app/core/providers.dart';
 import 'package:app/features/auth/data/models/user.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,5 +25,12 @@ class ProfileRepository {
       body: {if (name != null) 'name': name, if (includeEmail) 'email': email},
     );
     return User.fromJson(ApiClient.object(envelope));
+  }
+
+  /// Closes the signed-in user's account (`DELETE /me`). [reason] is
+  /// optional, at most 500 characters. Throws [ApiException] with
+  /// `ACCOUNT_CLOSURE_NOT_ALLOWED` when the account cannot be closed yet.
+  Future<void> closeAccount({String? reason}) async {
+    await _api.delete('/me', body: {'reason': ?reason});
   }
 }
