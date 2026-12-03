@@ -61,3 +61,21 @@ Debug builds keep the general rules: https outside local, and no simulation in p
 ## Values that belong to the server
 
 Booking timings, commission, search radius and prices come from the API. Do not copy them into the app.
+
+### Known duplicates of server rules
+
+These copies exist today so a screen can guide the person before the API answers. The API still decides; when a server value changes, change the copy in the same release, or better, have the API send it.
+
+| App file | Value | Server rule it mirrors |
+|---|---|---|
+| `lib/features/owner/state/owner_booking_notifier.dart` (`checkInEarlyMinutes`) | Check-in opens 30 minutes before the start | `config/parkeasy.php` `booking.check_in_early_minutes` |
+| `lib/core/files/picked_file.dart` (`maxUploadBytes`) | 5 MB per document or photo | `App\Support\Files\FileProfile::maxKilobytes()` (5 × 1024 KB) |
+| `lib/features/booking/ui/choose_time_screen.dart` (`lastDate`) | Bookings at most 90 days ahead | `config/parkeasy.php` `booking.max_advance_days` |
+| `lib/features/booking/state/choose_time_notifier.dart` (`defaultStay`, `minimumStay`) | A new choice starts at 2 hours; at least 1 hour | No server setting: the API prices an hourly rate per started hour and has no minimum. The app's own default |
+| `lib/features/owner/ui/pool_spaces_screen.dart` and `baysRangeInvalid` in `app_en.arb` | At most 200 bays added at a time | `ParkingSpaceRequest` rule `labels` `max:200` |
+
+### Must change before public launch
+
+| What | Where | Why |
+|---|---|---|
+| OpenStreetMap tile URL `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | `lib/core/maps/location_picker.dart` (`mapTileLayerProvider`) | The OSM tile usage policy does not allow heavy production use of the volunteer tile servers. Fine for the closed test; switch to a commercial OSM-based tile provider before public launch ([ADR-0002](../adr/0002-technology-stack.md)) |
