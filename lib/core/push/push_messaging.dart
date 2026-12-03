@@ -65,9 +65,11 @@ class FirebasePushMessaging implements PushMessaging {
       }
       _started = true;
     } on Object catch (error) {
-      debugPrint(
-        'Push notifications are off: Firebase did not start ($error).',
-      );
+      if (kDebugMode) {
+        debugPrint(
+          'Push notifications are off: Firebase did not start ($error).',
+        );
+      }
     }
     return _started;
   }
@@ -91,7 +93,7 @@ class FirebasePushMessaging implements PushMessaging {
       return await _messaging.getToken();
     } on Object catch (error) {
       // iOS without an APNs key in Firebase, or no network.
-      debugPrint('No push token: $error');
+      if (kDebugMode) debugPrint('No push token: $error');
       return null;
     }
   }
@@ -126,7 +128,7 @@ class FirebasePushMessaging implements PushMessaging {
       // ignore: deprecated_member_use
       await _messaging.deleteToken();
     } on Object catch (error) {
-      debugPrint('Could not delete the push token: $error');
+      if (kDebugMode) debugPrint('Could not delete the push token: $error');
     }
   }
 
