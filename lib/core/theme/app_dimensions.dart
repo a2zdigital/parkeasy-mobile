@@ -54,8 +54,10 @@ abstract final class AppSize {
   /// The mark above a sign-in step.
   static const double headerMark = 64;
 
-  /// The mark on the welcome screen.
+  /// The mark on the welcome screen, and the wordmark under it (half as
+  /// wide again as the mark, as in the stacked logo).
   static const double welcomeMark = 112;
+  static const double welcomeWordmark = 32;
 
   static const double touchTarget = 48;
   static const double primaryButtonHeight = 52;
@@ -158,6 +160,10 @@ abstract final class AppMotion {
 
   /// The delay between items of a list that arrive one after another.
   static const Duration stagger = Duration(milliseconds: 40);
+
+  /// The logo, tagline and ways in arriving on the welcome screen, once,
+  /// right after the system launch screen.
+  static const Duration brandIntro = Duration(milliseconds: 1200);
 
   /// A money total counting up when it loads.
   static const Duration countUp = Duration(milliseconds: 700);

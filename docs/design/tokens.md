@@ -187,6 +187,7 @@ No coloured shadows, no glow, no blur behind surfaces.
 | Curve | Ease out (enter), ease in (exit) | |
 | `stagger` | 40 ms | Between list items that arrive one after another |
 | `countUp` | 700 ms, ease out cubic (`countUpCurve`) | A money total counting up |
+| `brandIntro` | 1200 ms | The welcome screen's opening, once |
 | `pressedScale`, `revealStartScale`, `pageRise` | 0.98, 0.94, 3% | How far a press shrinks, a reveal grows from, a page rises |
 
 Motion explains a change of state and nothing else. No looping animation except a progress indicator. When the device asks for reduced motion, transitions become fades.
@@ -199,6 +200,7 @@ The approved uses, all in `lib/core/motion/motion.dart` and all off with reduced
 | `FadeSlideIn` | The first screenful of a list arrives: fade and rise 12 px, staggered 40 ms for the first six items | `slow` |
 | `PressScale` | Buttons and tappable cards shrink to 98% while pressed | `fast` |
 | `Reveal` | Something to act on appears: the check-in code and QR, a payment result | `slow` |
+| `BrandIntro`, `IntroPart` | The welcome screen carries on from the system launch screen: the mark grows in (0–40%), the wordmark is uncovered left to right (25–65%), the tagline rises (50–80%), then the buttons (70–100%). Nothing hidden can be tapped | `brandIntro` |
 | `CountUpText` | A loaded money total (owner earnings) counts up; screen readers get only the final figure | 700 ms |
 | `AnimatedSwitcher` | A booking's status chip and banner cross-fade when the status changes | `base` |
 | `AnimatedSize` | Sections that open (place matches, manual location options, coordinates) grow instead of jumping | `base` |

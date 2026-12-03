@@ -69,6 +69,7 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 - **tooling:** `tool/check.dart` no longer fails the app-name check on Windows line endings.
 
 ### Changed
+- **brand:** The launch screen shows the full logo, the mark above the wordmark, on navy (Android 11 and below, and iOS). Android 12 and above, which allows only an icon in the centre, show the wordmark at the bottom. The welcome screen then plays the logo in: the mark grows in, the wordmark is uncovered, the tagline and buttons rise, in 1.2 seconds, once; with reduced motion it all shows at once. The welcome screen no longer sets the name in a font: it uses the drawn wordmark.
 - **owner:** Owners are asked to upload a masked Aadhaar (downloaded from the UIDAI website or app, showing only the last 4 digits) instead of the full card.
 - **owner:** The Aadhaar OTP step is gone, because the identity provider switched off its Aadhaar OTP service: Aadhaar is verified with DigiLocker instead, and the owner never types an OTP for it.
 - **app:** Release builds, which testers install, start only against an https server and never offer the simulated payment buttons: on staging, payment goes through Razorpay's real checkout window with test cards. Simulated payment stays in local development builds.

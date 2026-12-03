@@ -207,4 +207,88 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
   });
+
+  group('BrandIntro', () {
+    Widget intro({bool reduced = false}) => host(
+      const BrandIntro(
+        child: Column(
+          children: [
+            IntroPart(
+              begin: 0,
+              end: 0.4,
+              effect: IntroEffect.reveal,
+              child: Text('Mark'),
+            ),
+            IntroPart(
+              begin: 0.25,
+              end: 0.65,
+              effect: IntroEffect.wipe,
+              child: Text('Wordmark'),
+            ),
+            IntroPart(
+              begin: 0.7,
+              end: 1,
+              effect: IntroEffect.rise,
+              child: Text('Log in'),
+            ),
+          ],
+        ),
+      ),
+      reduced: reduced,
+    );
+
+    testWidgets('parts arrive in order on one timeline and end in place', (
+      tester,
+    ) async {
+      await tester.pumpWidget(intro());
+      await tester.pump(AppMotion.brandIntro * 0.3);
+      expect(opacityOf(tester, find.text('Mark')), greaterThan(0));
+      expect(opacityOf(tester, find.text('Log in')), 0);
+
+      await tester.pumpAndSettle();
+      for (final part in ['Mark', 'Wordmark', 'Log in']) {
+        expect(opacityOf(tester, find.text(part)), 1);
+      }
+    });
+
+    testWidgets('a part still hidden cannot be tapped', (tester) async {
+      await tester.pumpWidget(intro());
+      final ignoring = tester
+          .widget<IgnorePointer>(
+            find
+                .ancestor(
+                  of: find.text('Log in'),
+                  matching: find.byType(IgnorePointer),
+                )
+                .first,
+          )
+          .ignoring;
+      expect(ignoring, isTrue);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('with reduced motion everything is there at once', (
+      tester,
+    ) async {
+      await tester.pumpWidget(intro(reduced: true));
+      for (final part in ['Mark', 'Wordmark', 'Log in']) {
+        expect(opacityOf(tester, find.text(part)), 1);
+      }
+    });
+
+    testWidgets('outside an intro a part simply shows', (tester) async {
+      await tester.pumpWidget(
+        host(
+          const IntroPart(
+            begin: 0,
+            end: 1,
+            effect: IntroEffect.wipe,
+            child: Text('Alone'),
+          ),
+        ),
+      );
+      expect(find.byType(Opacity), findsNothing);
+      expect(find.text('Alone'), findsOneWidget);
+    });
+  });
 }

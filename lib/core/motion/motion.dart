@@ -223,3 +223,135 @@ class AppPageTransitionsBuilder extends PageTransitionsBuilder {
     );
   }
 }
+
+/// How a part of a [BrandIntro] arrives.
+enum IntroEffect {
+  /// Fades in while growing from slightly smaller (the mark).
+  reveal,
+
+  /// Uncovered from left to right while fading in (the wordmark).
+  wipe,
+
+  /// Fades in while rising a little (text and buttons).
+  rise,
+}
+
+/// The welcome screen's opening: one timeline of [AppMotion.brandIntro]
+/// that its [IntroPart]s share, so the logo, the tagline and the ways in
+/// arrive in order and never drift apart. It carries on from the system
+/// launch screen, plays once, and with reduced motion everything is there
+/// at once.
+class BrandIntro extends StatefulWidget {
+  const BrandIntro({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  State<BrandIntro> createState() => _BrandIntroState();
+}
+
+class _BrandIntroState extends State<BrandIntro>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: AppMotion.brandIntro,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (reduceMotion(context)) {
+      _controller.value = 1;
+    } else if (!_controller.isAnimating && _controller.value == 0) {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _IntroTimeline(progress: _controller, child: widget.child);
+}
+
+class _IntroTimeline extends InheritedWidget {
+  const _IntroTimeline({required this.progress, required super.child});
+
+  final Animation<double> progress;
+
+  @override
+  bool updateShouldNotify(_IntroTimeline oldWidget) =>
+      progress != oldWidget.progress;
+}
+
+/// A part of a [BrandIntro] that plays between [begin] and [end], as
+/// shares of the timeline. Outside a [BrandIntro] it simply shows.
+class IntroPart extends StatelessWidget {
+  const IntroPart({
+    required this.begin,
+    required this.end,
+    required this.effect,
+    required this.child,
+    super.key,
+  }) : assert(0 <= begin && begin < end && end <= 1, 'begin < end, in 0..1');
+
+  final double begin;
+  final double end;
+  final IntroEffect effect;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final timeline = context
+        .dependOnInheritedWidgetOfExactType<_IntroTimeline>();
+    if (timeline == null) return child;
+    final interval = Interval(begin, end, curve: AppMotion.enter);
+    return AnimatedBuilder(
+      animation: timeline.progress,
+      child: child,
+      builder: (context, child) {
+        final t = interval.transform(timeline.progress.value);
+        // Nothing still hidden can be tapped.
+        return IgnorePointer(
+          ignoring: t == 0,
+          child: Opacity(
+            opacity: t,
+            child: switch (effect) {
+              IntroEffect.reveal => Transform.scale(
+                scale:
+                    AppMotion.revealStartScale +
+                    (1 - AppMotion.revealStartScale) * t,
+                child: child,
+              ),
+              IntroEffect.wipe => ClipRect(
+                clipper: _WipeClipper(t),
+                child: child,
+              ),
+              IntroEffect.rise => Transform.translate(
+                offset: Offset(0, (1 - t) * AppSpace.md),
+                child: child,
+              ),
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _WipeClipper extends CustomClipper<Rect> {
+  const _WipeClipper(this.share);
+
+  final double share;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(0, 0, size.width * share, size.height);
+
+  @override
+  bool shouldReclip(_WipeClipper oldClipper) => oldClipper.share != share;
+}

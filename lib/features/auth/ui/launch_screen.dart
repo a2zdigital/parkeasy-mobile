@@ -12,9 +12,10 @@ import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-/// The first screen for someone who is not signed in, after the brand
-/// board: the mark, the name and one line over the city at night, then
-/// the ways in. Nothing else.
+/// The first screen for someone who is not signed in, carrying on from
+/// the system launch screen: the mark, then the wordmark, then one line
+/// over the city at night, then the ways in, on one [BrandIntro]
+/// timeline. Nothing else.
 class LaunchScreen extends StatelessWidget {
   const LaunchScreen({super.key});
 
@@ -24,89 +25,108 @@ class LaunchScreen extends StatelessWidget {
     final colors = context.colors;
     final text = context.text;
 
-    return AppScaffold(
-      onNavy: true,
-      background: const WelcomeScene(),
-      body: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Gap.xl(),
-          const FadeSlideIn(
-            child: ExcludeSemantics(
-              child: AppLogo(
-                variant: AppLogoVariant.markOnDark,
-                height: AppSize.welcomeMark,
-              ),
-            ),
-          ),
-          const Gap.xl(),
-          FadeSlideIn(
-            index: 1,
-            child: Semantics(
+    return BrandIntro(
+      child: AppScaffold(
+        onNavy: true,
+        background: const WelcomeScene(),
+        body: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Gap.xl(),
+            // The logo is drawn artwork; a screen reader hears the name once,
+            // as the screen's heading.
+            Semantics(
               header: true,
-              child: Text(
-                appDisplayName,
-                textAlign: TextAlign.center,
-                style: text.display.copyWith(color: colors.onNavy),
-              ),
-            ),
-          ),
-          const Gap.sm(),
-          FadeSlideIn(
-            index: 2,
-            child: Text(
-              l10n.launchTagline,
-              textAlign: TextAlign.center,
-              style: text.body.copyWith(
-                color: colors.onNavy.withValues(
-                  alpha: AppOpacity.secondaryOnNavy,
-                ),
-              ),
-            ),
-          ),
-          // Lifts the group above the middle, clear of the city.
-          const Gap(AppSize.welcomeMark),
-        ],
-      ),
-      bottom: FadeSlideIn(
-        index: 3,
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: AppSize.readableWidth),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                PrimaryButton(
-                  label: l10n.launchLogIn,
-                  onPressed: () => context.push(Routes.phone),
-                ),
-                const Gap.md(),
-                SecondaryButton(
-                  label: l10n.launchCreateAccount,
-                  onNavy: true,
-                  onPressed: () => context.push(Routes.registrationRole),
-                ),
-                const Gap.sm(),
-                // Readable before signing up, as the stores require.
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: AppSpace.sm,
+              label: appDisplayName,
+              child: const ExcludeSemantics(
+                child: Column(
                   children: [
-                    TextAction(
-                      label: l10n.legalPrivacyPolicy,
-                      onNavy: true,
-                      onPressed: () => context.push(Routes.privacyPolicy),
+                    IntroPart(
+                      begin: 0,
+                      end: 0.4,
+                      effect: IntroEffect.reveal,
+                      child: AppLogo(
+                        variant: AppLogoVariant.markOnDark,
+                        height: AppSize.welcomeMark,
+                      ),
                     ),
-                    TextAction(
-                      label: l10n.legalTermsConditions,
-                      onNavy: true,
-                      onPressed: () => context.push(Routes.termsConditions),
+                    Gap.lg(),
+                    IntroPart(
+                      begin: 0.25,
+                      end: 0.65,
+                      effect: IntroEffect.wipe,
+                      child: AppLogo(
+                        variant: AppLogoVariant.wordmarkOnDark,
+                        height: AppSize.welcomeWordmark,
+                      ),
                     ),
                   ],
                 ),
-              ],
+              ),
+            ),
+            const Gap.lg(),
+            IntroPart(
+              begin: 0.5,
+              end: 0.8,
+              effect: IntroEffect.rise,
+              child: Text(
+                l10n.launchTagline,
+                textAlign: TextAlign.center,
+                style: text.body.copyWith(
+                  color: colors.onNavy.withValues(
+                    alpha: AppOpacity.secondaryOnNavy,
+                  ),
+                ),
+              ),
+            ),
+            // Lifts the group above the middle, clear of the city.
+            const Gap(AppSize.welcomeMark),
+          ],
+        ),
+        bottom: IntroPart(
+          begin: 0.7,
+          end: 1,
+          effect: IntroEffect.rise,
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppSize.readableWidth,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  PrimaryButton(
+                    label: l10n.launchLogIn,
+                    onPressed: () => context.push(Routes.phone),
+                  ),
+                  const Gap.md(),
+                  SecondaryButton(
+                    label: l10n.launchCreateAccount,
+                    onNavy: true,
+                    onPressed: () => context.push(Routes.registrationRole),
+                  ),
+                  const Gap.sm(),
+                  // Readable before signing up, as the stores require.
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: AppSpace.sm,
+                    children: [
+                      TextAction(
+                        label: l10n.legalPrivacyPolicy,
+                        onNavy: true,
+                        onPressed: () => context.push(Routes.privacyPolicy),
+                      ),
+                      TextAction(
+                        label: l10n.legalTermsConditions,
+                        onNavy: true,
+                        onPressed: () => context.push(Routes.termsConditions),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),

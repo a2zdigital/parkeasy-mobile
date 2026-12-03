@@ -13,6 +13,10 @@ abstract final class BrandAssets {
   /// Mark and wordmark, for the navy surface.
   static const String fullOnDark = 'assets/brand/logo_full_on_dark.png';
 
+  /// The wordmark alone, reversed, for the navy surface. Drawn artwork:
+  /// the name is never set in a font as a logo.
+  static const String wordmarkOnDark = 'assets/brand/logo_wordmark_on_dark.png';
+
   /// Source image for the launcher icon. Not shown inside the app.
   static const String appIcon = 'assets/brand/app_icon.png';
 
@@ -21,6 +25,7 @@ abstract final class BrandAssets {
     markOnDark,
     fullOnLight,
     fullOnDark,
+    wordmarkOnDark,
     appIcon,
   ];
 }
