@@ -1,13 +1,16 @@
 import 'package:app/app/routes.dart';
+import 'package:app/core/motion/motion.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/widgets/app_buttons.dart';
-import 'package:app/core/widgets/app_card.dart';
+import 'package:app/core/widgets/app_list_row.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/confirm_dialog.dart';
 import 'package:app/features/auth/state/phone_number.dart';
 import 'package:app/features/auth/state/session_controller.dart';
 import 'package:app/features/auth/state/session_state.dart';
+import 'package:app/features/gate/data/gate_repository.dart';
+import 'package:app/features/profile/ui/close_account_sheet.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,124 +43,228 @@ class ProfileScreen extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final user = session.user;
+    final hasGate =
+        ref.watch(gateFacilitiesProvider).valueOrNull?.isNotEmpty ?? false;
+
+    Future<void> editProfile() async {
+      final saved = await context.push<bool>(
+        user.isOwner ? Routes.ownerProfileEdit : Routes.profileEdit,
+      );
+      if (saved == true && context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.profileSaved)));
+      }
+    }
 
     return AppScaffold(
       title: l10n.profileTitle,
+      centerTitle: true,
+      headerOverlap: AppSize.profileOverlap,
+      // Everything the person has given the app, in one place.
+      actions: [
+        IconButton(
+          tooltip: l10n.myDetailsTitle,
+          icon: const Icon(Icons.badge_outlined),
+          onPressed: () => context.push(
+            user.isOwner ? Routes.ownerProfileDetails : Routes.profileDetails,
+          ),
+        ),
+      ],
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Gap.xl(),
-          Text(user.name ?? l10n.profileNameMissing, style: context.text.h2),
-          const Gap.lg(),
-          _Details(
-            rows: [
-              (l10n.profilePhone, PhoneNumber.format(user.phone)),
-              (l10n.profileEmail, user.email ?? l10n.profileEmailMissing),
-            ],
-          ),
-          const Gap.md(),
-          Semantics(
-            button: true,
-            child: AppCard(
-              onTap: () => context.push(
-                user.isOwner ? Routes.ownerBookings : Routes.owner,
-              ),
-              child: Row(
-                children: [
-                  ExcludeSemantics(
-                    child: Icon(
-                      Icons.storefront_outlined,
-                      size: AppSize.icon,
-                      color: context.colors.primary,
-                    ),
-                  ),
-                  const Gap.md(),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(l10n.profileOwnerArea, style: context.text.body),
-                        Text(
-                          l10n.profileOwnerAreaHint,
-                          style: context.text.bodySmall.copyWith(
-                            color: context.colors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  ExcludeSemantics(
-                    child: Icon(
-                      Icons.chevron_right,
-                      color: context.colors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
+          FadeSlideIn(
+            child: _Header(
+              name: user.name,
+              rows: [
+                (
+                  Icons.phone_outlined,
+                  l10n.profilePhone,
+                  PhoneNumber.format(user.phone),
+                ),
+                (
+                  Icons.mail_outline,
+                  l10n.profileEmail,
+                  user.email ?? l10n.profileEmailMissing,
+                ),
+              ],
             ),
           ),
-          const Gap.xl(),
-          TextAction(
-            label: l10n.profileSignOut,
-            isDestructive: true,
-            onPressed: () => _signOut(context, ref),
+          const Gap.lg(),
+          FadeSlideIn(
+            index: 1,
+            child: AppListGroup(
+              children: [
+                AppListRow(
+                  icon: Icons.edit_outlined,
+                  title: l10n.profileEdit,
+                  onTap: editProfile,
+                ),
+                // Only for someone an owner made a gate attendant.
+                if (!user.isOwner && hasGate)
+                  AppListRow(
+                    icon: Icons.qr_code_scanner,
+                    title: l10n.profileGate,
+                    subtitle: l10n.profileGateHint,
+                    onTap: () => context.push(Routes.gate),
+                  ),
+                if (user.isOwner)
+                  AppListRow(
+                    icon: Icons.description_outlined,
+                    title: l10n.profileDocuments,
+                    onTap: () => context.push(Routes.ownerProfileDocuments),
+                  ),
+                if (user.isOwner)
+                  AppListRow(
+                    icon: Icons.receipt_long_outlined,
+                    title: l10n.gstTitle,
+                    subtitle: l10n.profileGstHint,
+                    onTap: () => context.push(Routes.ownerProfileGst),
+                  ),
+                AppListRow(
+                  icon: Icons.help_outline,
+                  title: l10n.profileHelp,
+                  onTap: () => context.push(
+                    user.isOwner ? Routes.ownerProfileHelp : Routes.profileHelp,
+                  ),
+                ),
+              ],
+            ),
           ),
+          const Gap.lg(),
+          FadeSlideIn(
+            index: 2,
+            child: AppListGroup(
+              children: [
+                AppListRow(
+                  icon: Icons.logout,
+                  title: l10n.profileSignOut,
+                  isDestructive: true,
+                  onTap: () => _signOut(context, ref),
+                ),
+                AppListRow(
+                  icon: Icons.person_remove_outlined,
+                  title: l10n.profileCloseAccount,
+                  isDestructive: true,
+                  onTap: () => showCloseAccountSheet(context),
+                ),
+              ],
+            ),
+          ),
+          const Gap.md(),
+          // Small, below everything: always reachable, never in the way.
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: AppSpace.sm,
+            children: [
+              TextAction(
+                label: l10n.legalPrivacyPolicy,
+                onPressed: () => context.push(Routes.privacyPolicy),
+              ),
+              TextAction(
+                label: l10n.legalTermsConditions,
+                onPressed: () => context.push(Routes.termsConditions),
+              ),
+            ],
+          ),
+          const Gap.xl(),
         ],
       ),
     );
   }
 }
 
-class _Details extends StatelessWidget {
-  const _Details({required this.rows});
+/// The person at the top of Profile: their photo circle (their initials,
+/// as there are no photos) over the edge of a card with their name and how
+/// to reach them.
+class _Header extends StatelessWidget {
+  const _Header({required this.name, required this.rows});
 
-  final List<(String label, String value)> rows;
+  final String? name;
+  final List<(IconData icon, String label, String value)> rows;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final text = context.text;
+    const half = AppSize.profilePhoto / 2;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: AppRadius.cardAll,
-        border: Border.all(color: colors.border),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpace.lg),
-        child: Column(
-          children: [
-            for (final (index, (label, value)) in rows.indexed) ...[
-              if (index > 0)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: AppSpace.md),
-                  child: Divider(),
-                ),
-              MergeSemantics(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: context.text.bodySmall.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                    const Gap.lg(),
-                    Expanded(
-                      child: Text(
-                        value,
-                        style: context.text.body,
-                        textAlign: TextAlign.end,
-                      ),
-                    ),
-                  ],
-                ),
+    return Stack(
+      alignment: Alignment.topCenter,
+      children: [
+        Container(
+          margin: const EdgeInsets.only(top: half),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.lg,
+            half + AppSpace.md,
+            AppSpace.lg,
+            AppSpace.lg,
+          ),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: AppRadius.cardAll,
+            border: Border.all(color: colors.border),
+            boxShadow: AppShadows.card(colors),
+          ),
+          child: Column(
+            children: [
+              Text(
+                name ?? context.l10n.profileNameMissing,
+                style: text.h1,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
+              const Gap.xs(),
+              for (final (icon, label, value) in rows)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.md),
+                  child: MergeSemantics(
+                    child: Row(
+                      children: [
+                        Icon(
+                          icon,
+                          size: AppSize.iconSmall,
+                          color: colors.textSecondary,
+                        ),
+                        const Gap.md(),
+                        Text(
+                          label,
+                          style: text.bodySmall.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                        const Gap.lg(),
+                        Expanded(
+                          child: Text(
+                            value,
+                            style: text.body,
+                            textAlign: TextAlign.end,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
             ],
-          ],
+          ),
         ),
-      ),
+        Container(
+          padding: const EdgeInsets.all(AppSpace.xs),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            shape: BoxShape.circle,
+            boxShadow: AppShadows.raised(colors),
+          ),
+          child: AppAvatar(
+            name: name,
+            size: AppSize.profilePhoto - AppSpace.xs * 2,
+          ),
+        ),
+      ],
     );
   }
 }

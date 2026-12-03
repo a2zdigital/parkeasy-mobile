@@ -4,7 +4,10 @@
 
 - The access token is stored only with `flutter_secure_storage`. Never in shared preferences, a file, a log or a crash report.
 - Only `core/auth` reads or writes it.
-- On `UNAUTHENTICATED`, or on sign-out, delete the token and every cached piece of user data.
+- On `UNAUTHENTICATED`, or on sign-out, delete the token and every cached piece of user data, including the copies of chosen files the file picker keeps in the app's cache.
+- Sign-out clears the local token without waiting for server revocation; the server request is best-effort.
+- Before the token is cleared, sign-out asks the API to forget this device's current push token (`DELETE /me/push-token` with the token Firebase reports now, not one remembered from registration) and deletes the token from Firebase. Each step is best-effort, limited to a few seconds, and never stops sign-out.
+- Deleting the account (`DELETE /me`) ends the session on this device exactly as sign-out does, except that the server is not asked to log out or to forget the push token: the account's sessions have already ended. Firebase's token is still deleted.
 - There is no refresh token; the user signs in again when the token ends.
 
 ## What must never be logged or reported
@@ -35,15 +38,14 @@ Tokens · OTP codes · phone numbers and emails · payment details · full reque
 
 ### What exists today
 
-No key is in the project. The Razorpay SDK is installed, and it needs none from us: the public key ID arrives from our API with each order and is passed straight to the checkout window (`lib/core/payment`); the key secret and the webhook secret exist only on the API server. There is no Maps or Firebase SDK yet.
+No key is in the project. The Razorpay SDK is installed, and it needs none from us: the public key ID arrives from our API with each order and is passed straight to the checkout window (`lib/core/payment`); the key secret and the webhook secret exist only on the API server. The Firebase SDK is installed for push; its configuration files are not in the repository, and without them push stays off. There is no Maps SDK.
 
 | When this is added | The key goes |
 |---|---|
-| Google Maps SDK (MD-02) | Restricted per platform; `android/secrets.properties` → manifest placeholder; `ios/Flutter/Secrets.xcconfig` → `Info.plist` variable. Both files untracked; CI writes them from its secrets |
-| Place search or geocoding | A server-side key on our API; the app calls our API |
+| Google Places API (New) place search | A server-side key on our API; the app calls `GET /places/search`, never the provider directly. See the API repository's ADR-0015 for billing and restrictions |
 | Firebase (push, crash reports) | `google-services.json` and `GoogleService-Info.plist` written by CI from its secrets; App Check enabled |
 | Razorpay checkout (**in place**) | Key ID arrives from our API per order; nothing stored in the app. Switching from test to live keys is a server change only; the app is not rebuilt |
-| Release signing | Keystore and passwords from CI secrets; `key.properties` untracked |
+| Release signing (**in place** for Android) | Google Play App Signing holds the app signing key (MD-09). The upload keystore and its passwords are kept by the technical lead; `android/key.properties` (untracked, from `android/key.properties.example`) points Gradle at them. A release build without it fails; it never falls back to the debug key. See [release.md](../process/release.md) |
 
 ## Trust
 
@@ -54,14 +56,17 @@ No key is in the project. The Razorpay SDK is installed, and it needs none from 
 ## Network
 
 - HTTPS only outside local development: the configuration refuses a non-HTTPS URL for staging or production, Android allows plain HTTP in debug builds only, and iOS only to the local network.
-- Android backups are disabled so the sign-in token is never copied off the device.
+- Android backups are disabled so the sign-in token is never copied off the device: `allowBackup` and `fullBackupContent` are off, and on Android 12 and later `data_extraction_rules.xml` excludes everything from cloud backup and device-to-device transfer.
 - Certificate pinning is **Planned**, to be decided before production.
 
 ## Device
 
 - Request a permission (location) at the moment it is needed, after explaining why. The app must work when it is refused: search by a typed place.
 - Screens showing payment are not captured in logs or analytics.
-- Release builds are obfuscated (`--obfuscate --split-debug-info`), and debug logging is off.
+- Identity documents: while the owner's Aadhaar and PAN cards, or a sheet for adding or verifying one, are on screen, Android's `FLAG_SECURE` is set (`SecureArea` and `lib/core/platform/secure_screen.dart`, through a channel in `MainActivity`): no screenshots, no screen recording, and a blank recent-apps preview. iOS has no equivalent, so there it does nothing.
+- Aadhaar is verified with DigiLocker in the phone's own browser (`ExternalLinkOpener`, `lib/core/platform/external_link_opener.dart`), never in a web view inside the app, so the app never sees the owner's DigiLocker sign-in. Only an `https` page sent by our API is opened. Nothing is sent before the owner ticks the consent, and the app keeps nothing from DigiLocker: the result and the last 4 digits come from our API.
+- The file picker copies a chosen file into the app's cache. After an owner document upload finishes, saved or not, and when the session ends, those copies are deleted.
+- Release builds are shrunk and obfuscated by R8 (`android/app/proguard-rules.pro`) and built with `--obfuscate --split-debug-info`. Diagnostic `debugPrint` calls run only in debug builds (`kDebugMode`).
 
 ## Dependencies
 

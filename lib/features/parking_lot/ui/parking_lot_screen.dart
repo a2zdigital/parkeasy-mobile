@@ -6,18 +6,21 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/time/facility_time.dart';
-import 'package:app/core/widgets/app_banner.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_card.dart';
+import 'package:app/core/widgets/app_list_row.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
+import 'package:app/core/widgets/brand_chrome.dart';
 import 'package:app/core/widgets/state_views.dart';
 import 'package:app/core/widgets/status_chip.dart';
+import 'package:app/features/booking/ui/rate_booking_card.dart';
 import 'package:app/features/parking_lot/data/models/booking_mode.dart';
 import 'package:app/features/parking_lot/data/models/inventory_pool.dart';
 import 'package:app/features/parking_lot/data/models/operating_hour.dart';
 import 'package:app/features/parking_lot/data/models/parking_lot.dart';
 import 'package:app/features/parking_lot/data/models/rate_type.dart';
 import 'package:app/features/parking_lot/state/parking_lot_provider.dart';
+import 'package:app/features/parking_lot/ui/photo_strip.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -53,6 +56,10 @@ class ParkingLotScreen extends ConsumerWidget {
       ),
       data: (lot) => AppScaffold(
         title: '',
+        hero: PageHero(
+          title: lot.name,
+          subtitle: '${lot.addressLine}, ${lot.city} ${lot.postalCode}',
+        ),
         body: _Details(lot: lot),
         bottom: lot.pools.isEmpty
             ? null
@@ -89,38 +96,49 @@ class _Details extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Gap.sm(),
-        Text(lot.name, style: text.h1),
-        const Gap.sm(),
-        Text(
-          '${lot.addressLine}, ${lot.city} ${lot.postalCode}',
-          style: text.body.copyWith(color: colors.textSecondary),
-        ),
+        // The name and address are the page's hero.
+        if (lot.rating.average case final average?) ...[
+          const Gap.xs(),
+          Row(
+            children: [
+              Icon(
+                Icons.star_rounded,
+                size: AppSize.ratingStar,
+                color: colors.warning.solid,
+              ),
+              const Gap.xs(),
+              Flexible(
+                child: Text(
+                  l10n.ratingSummary(average, lot.rating.count),
+                  style: text.bodySmall.copyWith(color: colors.textSecondary),
+                ),
+              ),
+            ],
+          ),
+        ],
+        if (lot.photos.isNotEmpty) ...[
+          const Gap.md(),
+          PhotoStrip(photos: lot.photos),
+        ],
         if (description != null && description.isNotEmpty) ...[
           const Gap.md(),
           Text(description, style: text.body),
         ],
         const Gap.lg(),
-        AppBanner(
-          tone: lot.bookingMode == BookingMode.ownerApproval
-              ? StatusTone.warning
-              : StatusTone.info,
-          message: lot.bookingMode == BookingMode.ownerApproval
-              ? l10n.lotApprovalNote
-              : l10n.lotInstantNote,
-        ),
-        const Gap.md(),
-        Row(
+        AppListGroup(
           children: [
-            ExcludeSemantics(
-              child: Icon(
-                Icons.payments_outlined,
-                size: AppSize.iconSmall,
-                color: colors.textSecondary,
-              ),
+            AppListRow(
+              icon: lot.bookingMode == BookingMode.ownerApproval
+                  ? Icons.schedule
+                  : Icons.bolt_outlined,
+              tone: lot.bookingMode == BookingMode.ownerApproval
+                  ? colors.warning
+                  : colors.success,
+              title: lot.bookingMode == BookingMode.ownerApproval
+                  ? l10n.lotApprovalNote
+                  : l10n.lotInstantNote,
             ),
-            const Gap.sm(),
-            Expanded(child: Text(payment, style: text.bodySmall)),
+            AppListRow(icon: Icons.payments_outlined, title: payment),
           ],
         ),
         SectionHeader(l10n.lotRates),
@@ -149,8 +167,87 @@ class _Details extends StatelessWidget {
             ],
           ),
         ],
+        SectionHeader(l10n.reviewsTitle),
+        _Reviews(lotId: lot.id, count: lot.rating.count),
         const Gap.xl(),
       ],
+    );
+  }
+}
+
+/// The facility's newest reviews: stars, the comment if any, and the date.
+class _Reviews extends ConsumerWidget {
+  const _Reviews({required this.lotId, required this.count});
+
+  final String lotId;
+  final int count;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final text = context.text;
+    final colors = context.colors;
+    final reviews = ref.watch(facilityReviewsProvider(lotId));
+
+    return reviews.when(
+      loading: () => const SkeletonCard(),
+      error: (error, _) => ErrorState(
+        failure: error is ApiException
+            ? error
+            : const ApiException(code: ApiErrorCode.unknown),
+        onRetry: () => ref.invalidate(facilityReviewsProvider(lotId)),
+      ),
+      data: (list) {
+        if (list.isEmpty) {
+          return Text(
+            l10n.reviewsEmpty,
+            style: text.body.copyWith(color: colors.textSecondary),
+          );
+        }
+        final dates = MaterialLocalizations.of(context);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (index, review) in list.indexed) ...[
+              if (index > 0) const Gap.sm(),
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        RatingStars(
+                          score: review.score,
+                          size: AppSize.ratingStarSmall,
+                        ),
+                        const Spacer(),
+                        Text(
+                          dates.formatMediumDate(review.createdAt.toLocal()),
+                          style: text.bodySmall.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (review.comment case final comment?
+                        when comment.trim().isNotEmpty) ...[
+                      const Gap.xs(),
+                      Text(comment, style: text.body),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+            if (count > list.length) ...[
+              const Gap.sm(),
+              Text(
+                l10n.reviewsShowingLatest(list.length, count),
+                style: text.bodySmall.copyWith(color: colors.textSecondary),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -172,10 +269,13 @@ class _PoolCard extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text(pool.vehicleType.name, style: text.h3)),
-              Text(
-                l10n.lotSpaces(pool.capacity),
-                style: text.bodySmall.copyWith(
-                  color: context.colors.textSecondary,
+              Expanded(
+                child: Text(
+                  l10n.lotSpaces(pool.capacity),
+                  textAlign: TextAlign.end,
+                  style: text.bodySmall.copyWith(
+                    color: context.colors.textSecondary,
+                  ),
                 ),
               ),
             ],
@@ -238,10 +338,15 @@ class _HoursCard extends StatelessWidget {
                       style: text.bodySmall,
                     ),
                   ),
-                  Text(
-                    _describe(l10n, day, locale),
-                    style: text.bodySmall.copyWith(
-                      color: context.colors.textSecondary,
+                  // Wraps with large text instead of running off the card.
+                  Expanded(
+                    flex: 2,
+                    child: Text(
+                      _describe(l10n, day, locale),
+                      textAlign: TextAlign.end,
+                      style: text.bodySmall.copyWith(
+                        color: context.colors.textSecondary,
+                      ),
                     ),
                   ),
                 ],

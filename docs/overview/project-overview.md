@@ -2,7 +2,7 @@
 
 ## What it is
 
-ParkEasy is a two-sided parking marketplace. Owners list parking facilities; customers find one nearby, see the price, book by the hour or the day, and pay online or at the facility. The pilot is a single city in India, in INR.
+VIRAMO is a two-sided parking marketplace. Owners list parking facilities; customers find one nearby, see the price, book by the hour or the day, and pay online or at the facility. The pilot is a single city in India, in INR.
 
 This repository is the mobile app. The API and the admin web dashboard are separate repositories. **The API holds every business rule**; the app shows what the API says and sends what the user chose.
 

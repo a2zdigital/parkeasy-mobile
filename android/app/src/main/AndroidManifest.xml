@@ -1,13 +1,24 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- "Use my location" in Explore: asked only when tapped, foreground only. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <!-- Owners scan the customer's check-in QR code. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <!-- Android 13+: push notifications need the user's permission. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
     <!-- allowBackup is off so the sign-in token is never copied into a cloud
-         or adb backup. Plain HTTP is blocked by Android's default; only the
-         debug manifest allows it. -->
+         or adb backup; on Android 12 and later dataExtractionRules also
+         excludes everything from cloud backup and device-to-device transfer.
+         Plain HTTP is blocked by Android's default; only the debug manifest
+         allows it. -->
     <application
         android:label="@string/app_name"
         android:allowBackup="false"
         android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -47,6 +58,12 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- Lets url_launcher find a browser for https links, such as the
+             DigiLocker sign-in page (lib/core/platform/external_link_opener.dart). -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
         </intent>
     </queries>
 </manifest>

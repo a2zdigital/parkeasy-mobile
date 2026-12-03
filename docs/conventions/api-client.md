@@ -31,7 +31,7 @@ Success is `{ "data": …, "meta": … }`; failure is `{ "error": { "code", "mes
 | `requestId` | `error.request_id` |
 | `status` | HTTP status |
 
-No network, a timeout and a non-JSON response become `ApiException` too, with the codes `network`, `timeout` and `unknown`. **Features never see a `DioException`.**
+Connection failures, timeouts and non-JSON responses become `ApiException` too, with the codes `network`, `timeout` and `unknown`. Only a connection failure is reported as offline; an unknown transport failure or certificate error is not assumed to be a connectivity problem. **Features never see a `DioException`.**
 
 ## Errors every screen gets for free
 
@@ -46,6 +46,8 @@ Handled once, centrally:
 | `network`, `timeout`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR` | The standard "Try again" state, showing the request ID |
 
 A feature handles only the codes that mean something on its screen (`SLOT_UNAVAILABLE`, `QUOTE_EXPIRED`, `OTP_INVALID`…), and always by `code`.
+
+One code shows the API's own message: `ACCOUNT_CLOSURE_NOT_ALLOWED` from `DELETE /me`, because only the server knows why the account cannot be closed (an open booking; an owner or staff account, which closes through support). The app branches on the code and shows the message, with its own text when there is none.
 
 ## Models
 
@@ -67,6 +69,8 @@ The API sends `"80.00"` with a `currency`. Parse it into `Money` (`core/money`, 
 
 Lists return `meta.next_cursor` and `meta.has_more`; pass `cursor` and `per_page`. Facility search is ordered by distance and uses `page`. One shared paginated-list notifier in `core` serves both.
 
+The customer bookings list refreshes from the API when the app returns to the foreground. It displays the server's status; it never infers expiry from a deadline locally.
+
 ## Idempotency
 
 `POST /bookings` and `POST /bookings/{id}/payment-orders` need an `Idempotency-Key`.
@@ -85,6 +89,12 @@ Lists return `meta.next_cursor` and `meta.has_more`; pass `cursor` and `per_page
 
 After the payment window closes, its result is never taken as proof. `PaymentNotifier` asks `GET /bookings/{id}/payment` every two seconds: for up to a minute when the window reported success, once when it was closed or reported failure. Only the API's answer confirms a booking. If the API has not confirmed in time the screen says "still confirming" and offers no retry, because a second payment could charge the customer twice.
 
+Success means the **booking** is confirmed (`booking_status` `confirmed`, or later `parked` or `completed`), never the order alone. An order that `succeeded` (or was refunded) on a booking that is `expired` or `cancelled` was paid after the hold ran out: the API released the space and refunds the money, and the screen says so, with a way back to Bookings and no retry. An order already paid when the screen opens (`PAYMENT_ALREADY_COMPLETED`, or a `succeeded` order) is checked the same way.
+
+The checkout window is given a `timeout` of the time left until the order's `expires_at`, at least 60 seconds, so it closes itself when the hold ends. With no `expires_at` the provider's default applies.
+
+`PAYMENT_PROVIDER_UNAVAILABLE` (503) is temporary, like a lost connection: the screen offers "Try again", which sends the same idempotency key.
+
 The provider's SDK is used only in `lib/core/payment/razorpay_checkout_launcher.dart`, behind the `CheckoutLauncher` interface; tests replace it. On a server running the simulated provider (and with `ENABLE_PAYMENT_SIMULATION` on) the screen offers "simulate success" and "simulate failure" instead of opening a window.
 
 ## A new API call
@@ -92,3 +102,5 @@ The provider's SDK is used only in `lib/core/payment/razorpay_checkout_launcher.
 1. Find it in `openapi.yaml`. If it is not there, ask the API team; do not guess a shape.
 2. Add the model and the repository method.
 3. Add a repository test with the JSON from the specification's example.
+
+Explore resolves a typed place through `GET /places/search?query=` and then continues to use `GET /parking-lots` with the selected `lat` and `lng`; the mobile app never calls Google Places directly.

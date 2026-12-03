@@ -1,10 +1,18 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:app/core/auth/token_store.dart';
 import 'package:app/core/config/app_config.dart';
+import 'package:app/core/files/picked_file.dart';
+import 'package:app/core/location/location_service.dart';
 import 'package:app/core/payment/checkout_launcher.dart';
+import 'package:app/core/platform/external_link_opener.dart';
+import 'package:app/core/platform/secure_screen.dart';
+import 'package:app/core/push/push_messaging.dart';
+import 'package:app/core/scanning/qr_scanner.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart';
 
 final testConfig = AppConfig.validated(
   apiBaseUrl: 'http://api.test',
@@ -21,6 +29,7 @@ class InMemoryTokenStore implements TokenStore {
   InMemoryTokenStore([this.token]);
 
   StoredToken? token;
+  String? registrationIntent;
 
   @override
   Future<StoredToken?> read() async => token;
@@ -29,7 +38,20 @@ class InMemoryTokenStore implements TokenStore {
   Future<void> write(StoredToken token) async => this.token = token;
 
   @override
-  Future<void> clear() async => token = null;
+  Future<String?> readRegistrationIntent() async => registrationIntent;
+
+  @override
+  Future<void> writeRegistrationIntent(String intent) async =>
+      registrationIntent = intent;
+
+  @override
+  Future<void> clearRegistrationIntent() async => registrationIntent = null;
+
+  @override
+  Future<void> clear() async {
+    token = null;
+    registrationIntent = null;
+  }
 }
 
 StoredToken validToken([String value = 'token-1']) =>
@@ -67,6 +89,18 @@ class FakeHttpAdapter implements HttpClientAdapter {
     }
   }
 
+  Future<void> waitForRequests(int count) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 5));
+    while (requests.length < count && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    if (requests.length < count) {
+      throw StateError(
+        'Expected $count HTTP requests; got ${requests.length}.',
+      );
+    }
+  }
+
   void respond(int status, Object? body, {Map<String, String>? headers}) {
     _answers.add(
       ResponseBody.fromString(
@@ -83,7 +117,49 @@ class FakeHttpAdapter implements HttpClientAdapter {
     );
   }
 
+  void respondLater(
+    int status,
+    Object? body, {
+    required Completer<void> release,
+    Map<String, String>? headers,
+  }) {
+    _answers.add(
+      _DeferredAnswer(
+        ResponseBody.fromString(
+          body is String ? body : jsonEncode(body),
+          status,
+          headers: {
+            Headers.contentTypeHeader: [
+              body is String ? 'text/html' : Headers.jsonContentType,
+            ],
+            for (final entry in (headers ?? const <String, String>{}).entries)
+              entry.key: [entry.value],
+          },
+        ),
+        release.future,
+      ),
+    );
+  }
+
   void fail(DioExceptionType type) => _answers.add(type);
+
+  /// Answers kept for one path, used before the shared queue: for requests
+  /// that happen in the background, such as the support contact.
+  final Map<String, List<Object>> _byPath = {};
+
+  void respondTo(String path, int status, Object? body) =>
+      (_byPath[path] ??= []).add(
+        ResponseBody.fromString(
+          jsonEncode(body),
+          status,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        ),
+      );
+
+  void failFor(String path, DioExceptionType type) =>
+      (_byPath[path] ??= []).add(type);
 
   RequestOptions get last => requests.last;
 
@@ -108,6 +184,14 @@ class FakeHttpAdapter implements HttpClientAdapter {
   }
 
   Future<ResponseBody> _answer(RequestOptions options) async {
+    final forPath = _byPath[options.path];
+    if (forPath != null && forPath.isNotEmpty) {
+      final answer = forPath.removeAt(0);
+      if (answer is DioExceptionType) {
+        throw DioException(requestOptions: options, type: answer);
+      }
+      return answer as ResponseBody;
+    }
     if (options.method == 'GET' && stubs.containsKey(options.path)) {
       return ResponseBody.fromString(
         jsonEncode(stubs[options.path]),
@@ -117,10 +201,57 @@ class FakeHttpAdapter implements HttpClientAdapter {
         },
       );
     }
+    // A gate pass nobody stubbed: the API has none, and the app falls back
+    // to the plain code. Never takes an answer queued for something else.
+    if (options.method == 'GET' &&
+        (options.path.endsWith('/check-in-pass') ||
+            options.path.endsWith('/check-out-pass'))) {
+      return ResponseBody.fromString(
+        jsonEncode({
+          'error': {'code': 'NOT_FOUND', 'message': 'Not found.'},
+        }),
+        404,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+    // Background lists nobody stubbed are empty, never taking an answer
+    // queued for the step under test: the gate facilities on Profile and a
+    // facility's attendants.
+    if (options.method == 'GET' &&
+        (options.path == '/gate/facilities' ||
+            options.path.endsWith('/attendants'))) {
+      return ResponseBody.fromString(
+        jsonEncode({'data': <Object>[]}),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+    // The support contact and legal links, asked for by Help and the
+    // close-account sheet: unknown unless a test stubs it or answers it with
+    // respondTo, never taking an answer queued for something else.
+    if (options.method == 'GET' && options.path == '/app/info') {
+      return ResponseBody.fromString(
+        jsonEncode({
+          'error': {'code': 'NOT_FOUND', 'message': 'Not found.'},
+        }),
+        404,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
     if (_answers.isEmpty) {
       throw StateError('No fake answer queued for ${options.path}.');
     }
     final answer = _answers.removeAt(0);
+    if (answer is _DeferredAnswer) {
+      await answer.release;
+      return answer.response;
+    }
     if (answer is DioExceptionType) {
       throw DioException(requestOptions: options, type: answer);
     }
@@ -131,17 +262,177 @@ class FakeHttpAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+class _DeferredAnswer {
+  const _DeferredAnswer(this.response, this.release);
+
+  final ResponseBody response;
+  final Future<void> release;
+}
+
+/// Stands in for the system file picker: hands back [next] (null = the
+/// user cancelled) and records the extensions it was asked for.
+class FakeFilePicker implements FilePickerService {
+  PickedFile? next;
+
+  /// Set to make the next pick fail the way the platform picker can.
+  PickProblem? problem;
+  final List<List<String>> asked = [];
+
+  /// Whether each pick asked for the photo gallery.
+  final List<bool> askedImages = [];
+
+  /// How many times the picker's cached copies were cleared.
+  int cleared = 0;
+
+  @override
+  Future<void> clearTemporaryFiles() async => cleared++;
+
+  @override
+  Future<PickedFile?> pick({
+    required List<String> extensions,
+    bool images = false,
+  }) async {
+    asked.add(extensions);
+    askedImages.add(images);
+    final problem = this.problem;
+    if (problem != null) {
+      this.problem = null;
+      throw PickException(problem);
+    }
+    return next;
+  }
+}
+
+/// A small file of [sizeBytes] bytes.
+PickedFile pickedFile(String name, {int sizeBytes = 2048}) =>
+    PickedFile(name: name, bytes: Uint8List(sizeBytes));
+
 /// Stands in for the payment provider's window: records what it was asked
 /// to open and reports the outcome the test chose.
 class FakeCheckoutLauncher implements CheckoutLauncher {
   FakeCheckoutLauncher([this.outcome = CheckoutOutcome.completed]);
 
   CheckoutOutcome outcome;
+
+  /// Returned with [CheckoutOutcome.completed]; null like an external wallet.
+  CheckoutReceipt? receipt;
   final List<CheckoutRequest> opened = [];
 
   @override
-  Future<CheckoutOutcome> open(CheckoutRequest request) async {
+  Future<CheckoutResult> open(CheckoutRequest request) async {
     opened.add(request);
-    return outcome;
+    return CheckoutResult(
+      outcome,
+      receipt: outcome == CheckoutOutcome.completed ? receipt : null,
+    );
+  }
+}
+
+/// The phone's location: a fixed [position], or [failure] when set.
+class FakeLocationService implements LocationService {
+  DevicePosition position = (latitude: 12.9352, longitude: 77.6245);
+  LocationFailure? failure;
+  int asked = 0;
+  int settingsOpened = 0;
+
+  @override
+  Future<DevicePosition> current() async {
+    asked++;
+    final failure = this.failure;
+    if (failure != null) throw LocationException(failure);
+    return position;
+  }
+
+  @override
+  Future<void> openSettings() async => settingsOpened++;
+}
+
+/// Firebase as the test sets it up. By default not configured, as in a
+/// build without the Firebase files: nothing is registered or sent.
+class FakePushMessaging implements PushMessaging {
+  bool configured = false;
+  bool allowed = true;
+  String? currentToken = 'fcm-token-0000000000000001';
+  int deleted = 0;
+  PushData? launchedBy;
+  final refreshes = StreamController<String>.broadcast();
+  final opened = StreamController<PushData>.broadcast();
+  final foreground = StreamController<PushData>.broadcast();
+
+  @override
+  Future<bool> start() async => configured;
+
+  @override
+  Future<bool> requestPermission() async => configured && allowed;
+
+  @override
+  Future<String?> token() async => configured ? currentToken : null;
+
+  @override
+  Stream<String> get tokenRefreshes => refreshes.stream;
+
+  @override
+  Stream<PushData> get openedMessages => opened.stream;
+
+  @override
+  Stream<PushData> get foregroundMessages => foreground.stream;
+
+  @override
+  Future<PushData?> launchMessage() async => launchedBy;
+
+  @override
+  Future<void> deleteToken() async => deleted++;
+
+  Future<void> close() async {
+    await refreshes.close();
+    await opened.close();
+    await foreground.close();
+  }
+}
+
+/// Screen-capture protection, recording what is asked instead of
+/// reaching the platform.
+class FakeSecureScreen implements SecureScreen {
+  int holders = 0;
+
+  /// The most requests held at once.
+  int peak = 0;
+
+  bool get isSecure => holders > 0;
+
+  @override
+  Future<void> acquire() async {
+    holders++;
+    if (holders > peak) peak = holders;
+  }
+
+  @override
+  Future<void> release() async {
+    if (holders > 0) holders--;
+  }
+}
+
+/// The camera: returns [next] as if that QR code was scanned.
+class FakeQrScanner implements QrScanner {
+  String? next;
+  int scans = 0;
+
+  @override
+  Future<String?> scan(BuildContext context) async {
+    scans++;
+    return next;
+  }
+}
+
+/// Stands in for the phone's browser: records each page it was asked to
+/// open, and opens it unless [opens] is false.
+class FakeLinkOpener implements ExternalLinkOpener {
+  bool opens = true;
+  final List<Uri> opened = [];
+
+  @override
+  Future<bool> open(Uri url) async {
+    opened.add(url);
+    return opens;
   }
 }

@@ -1,8 +1,8 @@
-# ParkEasy Mobile
+# VIRAMO Mobile
 
-The Flutter app for ParkEasy, a parking marketplace: customers find and book parking; owners list facilities and manage bookings. One app serves both roles. Android and iOS.
+The Flutter app for VIRAMO, a parking marketplace: customers find and book parking; owners list facilities and manage bookings. One app serves both roles. Android and iOS.
 
-The app talks to the ParkEasy API (separate repository). The API contract is its `docs/api/openapi.yaml`.
+The app talks to the VIRAMO API (separate repository). The API contract is its `docs/api/openapi.yaml`.
 
 ## Quick start
 

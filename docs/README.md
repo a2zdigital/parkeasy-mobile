@@ -1,4 +1,4 @@
-# ParkEasy Mobile — Documentation
+# VIRAMO Mobile — Documentation
 
 Working documentation for everyone who builds or tests the app. It is versioned with the code: a change and its documentation ship in the same pull request.
 
