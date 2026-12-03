@@ -22,6 +22,7 @@
 | Maps | `flutter_map` with OpenStreetMap tiles (`latlong2` for its points), behind `pickLocationOnMap` in `lib/core/maps` | Owners place their facility's pin. Follows the OSM tile usage policy: identifying User-Agent, max zoom 19, on-device caching, no prefetching, attribution always shown. Heavy production traffic needs a commercial OSM-based tile provider (switch the URL in `mapTileLayerProvider`). |
 | QR codes | `qr_flutter` (show), `mobile_scanner` (scan, behind `QrScanner` in `lib/core/scanning`) | Gate check-in |
 | Push | `firebase_core`, `firebase_messaging`, behind `PushMessaging` in `lib/core/push` | The API sends through FCM; off when the Firebase files are absent ([firebase-setup.md](../sop/firebase-setup.md)) |
+| External links | `url_launcher`, behind `ExternalLinkOpener` in `lib/core/platform`; https pages only, opened in the phone's browser (`LaunchMode.externalApplication`), never a web view inside the app | Aadhaar verification with DigiLocker. Approved by the technical lead on 3 December 2026, after the identity provider switched off its Aadhaar OTP service. Android declares an https `VIEW` intent in `<queries>`; iOS needs no `LSApplicationQueriesSchemes` entry, because the app opens https links without asking `canLaunchUrl` |
 | Tests | `flutter_test`, `mocktail` | No code generation for mocks |
 
 Packages are added when the first feature needs them, not in advance. Each addition follows [dependencies.md](../conventions/dependencies.md).

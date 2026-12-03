@@ -7,6 +7,7 @@ import 'package:app/core/config/app_config.dart';
 import 'package:app/core/files/picked_file.dart';
 import 'package:app/core/location/location_service.dart';
 import 'package:app/core/payment/checkout_launcher.dart';
+import 'package:app/core/platform/external_link_opener.dart';
 import 'package:app/core/platform/secure_screen.dart';
 import 'package:app/core/push/push_messaging.dart';
 import 'package:app/core/scanning/qr_scanner.dart';
@@ -420,5 +421,18 @@ class FakeQrScanner implements QrScanner {
   Future<String?> scan(BuildContext context) async {
     scans++;
     return next;
+  }
+}
+
+/// Stands in for the phone's browser: records each page it was asked to
+/// open, and opens it unless [opens] is false.
+class FakeLinkOpener implements ExternalLinkOpener {
+  bool opens = true;
+  final List<Uri> opened = [];
+
+  @override
+  Future<bool> open(Uri url) async {
+    opened.add(url);
+    return opens;
   }
 }

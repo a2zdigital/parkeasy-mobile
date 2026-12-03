@@ -55,6 +55,9 @@ dependencies:
   firebase_messaging: ^17.0.1
   flutter_map: 8.3.2
   latlong2: 0.10.1
+  # Opens https pages in the phone's browser, only behind ExternalLinkOpener
+  # in lib/core/platform. Approved by the technical lead on 3 December 2026.
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   flutter_test:
