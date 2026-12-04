@@ -134,7 +134,7 @@ void main() {
       tester,
     ) async {
       final h = await atGate(tester);
-      // No plate camera in this build: typing only.
+      // No plate reader in this test: typing only.
       await tester.tap(find.text('Vehicle number').first);
       await tester.pumpAndSettle();
       expect(find.text('Scan number plate'), findsNothing);

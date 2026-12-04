@@ -1,5 +1,10 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'package:image_picker/image_picker.dart';
 
 /// Reads an Indian number plate with the camera, on the device, and
 /// returns the registration numbers it could be, most likely first.
@@ -13,9 +18,52 @@ abstract class PlateReader {
 }
 
 /// The plate reader, or null where none is available: the gate then offers
-/// typing the number only. No camera reader is wired yet (reading a still
-/// frame needs a camera package that is not approved); tests supply a fake.
-final plateReaderProvider = Provider<PlateReader?>((ref) => null);
+/// typing the number only. Tests supply a fake.
+final plateReaderProvider = Provider<PlateReader?>(
+  (ref) => const CameraPlateReader(),
+);
+
+/// Takes one photo with the phone's camera (image_picker) and reads the
+/// text on it with Google ML Kit, on the device: nothing leaves the phone.
+/// The photo is deleted as soon as it is read. Approved by the technical
+/// lead on 4 December 2026.
+class CameraPlateReader implements PlateReader {
+  const CameraPlateReader();
+
+  @override
+  Future<List<String>?> read(BuildContext context) async {
+    final XFile? photo;
+    try {
+      photo = await ImagePicker().pickImage(
+        source: ImageSource.camera,
+        maxWidth: 1600,
+        imageQuality: 85,
+        requestFullMetadata: false,
+      );
+    } on PlatformException {
+      // No camera, or the person refused it.
+      return null;
+    }
+    if (photo == null) return null;
+
+    final recognizer = TextRecognizer();
+    try {
+      final recognised = await recognizer.processImage(
+        InputImage.fromFilePath(photo.path),
+      );
+      return PlateNumbers.candidates(recognised.text);
+    } on PlatformException {
+      return null;
+    } finally {
+      await recognizer.close();
+      try {
+        await File(photo.path).delete();
+      } on FileSystemException {
+        // Already gone; the picker keeps nothing else.
+      }
+    }
+  }
+}
 
 /// Indian registration numbers, as text recognition reads them.
 abstract final class PlateNumbers {

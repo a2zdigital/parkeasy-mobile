@@ -58,6 +58,13 @@ dependencies:
   # Opens https pages in the phone's browser, only behind ExternalLinkOpener
   # in lib/core/platform. Approved by the technical lead on 3 December 2026.
   url_launcher: ^6.3.2
+  # Reading a number plate at the gate, only behind CameraPlateReader in
+  # lib/core/scanning: image_picker takes one photo with the phone's camera,
+  # ML Kit reads its text on the device. 0.16.0 is the newest release for
+  # this Flutter (3.35); it needs iOS 15.5. Approved by the technical lead on
+  # 4 December 2026.
+  google_mlkit_text_recognition: 0.16.0
+  image_picker: ^1.2.2
 
 dev_dependencies:
   flutter_test:

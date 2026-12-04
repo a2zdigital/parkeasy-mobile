@@ -64,8 +64,8 @@ class Harness {
     locationServiceProvider.overrideWithValue(location),
     pushMessagingProvider.overrideWithValue(push),
     qrScannerProvider.overrideWithValue(scanner),
-    if (plates case final plates?)
-      plateReaderProvider.overrideWithValue(plates),
+    // Never the real camera in a test: no reader unless the test gives one.
+    plateReaderProvider.overrideWithValue(plates),
     secureScreenProvider.overrideWithValue(secureScreen),
     externalLinkOpenerProvider.overrideWithValue(links),
     // The DigiLocker check never waits in real time.

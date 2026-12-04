@@ -81,7 +81,7 @@ What QR and OTP check-in need, in order:
 | A rate cannot be removed once set, only changed | The API has no call to remove a rate |
 | No facility photos | The API has no image upload |
 | Owner earnings entries show times in India's zone | An entry carries no facility |
-| No "Scan number plate" yet: the vehicle number is typed at the gate | Plate reading is behind `PlateReader` (`lib/core/scanning/plate_reader.dart`, with the plate-number rules tested), but taking a still photo for text recognition needs a camera package that is not approved, so no reader is wired and the button is hidden |
+| "Scan number plate" is checked by hand only | `CameraPlateReader` takes a photo and reads it with ML Kit on the device. The plate-number rules are tested; the camera and text recognition themselves cannot run in tests, so they are checked on a phone |
 | The bookings a vehicle number matches are listed in India's time zone | The list the API sends carries no time zone |
 
 ## Later versions

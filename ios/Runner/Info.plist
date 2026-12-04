@@ -7,7 +7,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>$(APP_DISPLAY_NAME) uses photos you choose to show your parking facility to customers.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>$(APP_DISPLAY_NAME) uses the camera to scan a customer's check-in QR code.</string>
+	<string>$(APP_DISPLAY_NAME) uses the camera to scan a customer's check-in QR code and to read a vehicle's number plate at the gate.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
