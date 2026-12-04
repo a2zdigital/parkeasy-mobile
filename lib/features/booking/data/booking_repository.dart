@@ -10,6 +10,7 @@ import 'package:app/features/booking/data/models/booking_status.dart';
 import 'package:app/features/booking/data/models/booking_window_request.dart';
 import 'package:app/features/booking/data/models/create_booking_request.dart';
 import 'package:app/features/booking/data/models/quote.dart';
+import 'package:app/features/vehicles/data/models/vehicle.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final bookingRepositoryProvider = Provider<BookingRepository>(
@@ -81,6 +82,16 @@ class BookingRepository {
       throw const ApiException(code: ApiErrorCode.unknown);
     }
     return CheckInPass(token: token, expiresAt: _time.fromJson(expires));
+  }
+
+  /// The customer's vehicles, default first, to choose one to book for.
+  Future<List<Vehicle>> myVehicles() async {
+    final data = (await _api.get('/vehicles'))['data'];
+    if (data is! List) return const [];
+    return [
+      for (final item in data)
+        if (item is Map) Vehicle.fromJson(Map<String, dynamic>.from(item)),
+    ];
   }
 
   /// Whether a space is free. An estimate: only a booking reserves.

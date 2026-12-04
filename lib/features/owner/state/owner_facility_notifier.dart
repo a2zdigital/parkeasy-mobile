@@ -9,6 +9,7 @@ import 'package:app/features/owner/data/models/parking_lot_options.dart';
 import 'package:app/features/owner/data/owner_repository.dart';
 import 'package:app/features/owner/state/owner_lists.dart';
 import 'package:app/features/parking_lot/data/models/rate_type.dart';
+import 'package:app/features/vehicles/data/models/vehicle_size.dart';
 import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -78,12 +79,14 @@ class OwnerFacilityNotifier
     required int capacity,
     Decimal? hourly,
     Decimal? daily,
+    VehicleSize? largestVehicleSize,
   }) async {
     final repository = ref.read(ownerRepositoryProvider);
     final pool = await repository.createPool(
       arg,
       vehicleType: vehicleType,
       capacity: capacity,
+      largestVehicleSize: largestVehicleSize,
     );
     try {
       await _setRates(pool.id, hourly: hourly, daily: daily);
@@ -100,6 +103,7 @@ class OwnerFacilityNotifier
     required int capacity,
     Decimal? hourly,
     Decimal? daily,
+    VehicleSize? largestVehicleSize,
   }) async {
     final current = state.valueOrNull?.facility.lot.pools
         .where((pool) => pool.id == poolId)
@@ -109,6 +113,12 @@ class OwnerFacilityNotifier
     try {
       if (current == null || current.capacity != capacity) {
         await repository.updatePoolCapacity(poolId, capacity);
+      }
+      // Unset is the API's default, SUV: sent only when it changes.
+      if (largestVehicleSize != null &&
+          largestVehicleSize !=
+              (current?.largestVehicleSize ?? VehicleSize.suv)) {
+        await repository.setPoolLargestVehicleSize(poolId, largestVehicleSize);
       }
       Decimal? existing(RateType type) => current?.rates
           .where((rate) => rate.rateType == type)

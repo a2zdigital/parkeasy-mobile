@@ -6,6 +6,7 @@ import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/widgets/app_banner.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_card.dart';
+import 'package:app/core/widgets/app_filter_chip.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/app_text_field.dart';
 import 'package:app/features/owner/state/owner_facility_notifier.dart';
@@ -14,6 +15,7 @@ import 'package:app/features/parking_lot/data/models/allocation_mode.dart';
 import 'package:app/features/parking_lot/data/models/code_name.dart';
 import 'package:app/features/parking_lot/data/models/inventory_pool.dart';
 import 'package:app/features/parking_lot/data/models/rate_type.dart';
+import 'package:app/features/vehicles/data/models/vehicle_size.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -38,6 +40,12 @@ class _PoolFormScreenState extends ConsumerState<PoolFormScreen> {
   final _daily = TextEditingController();
 
   String? _vehicleType;
+
+  /// The largest car a car pool takes; unset means the API's default, SUV.
+  VehicleSize _largest = VehicleSize.suv;
+
+  /// The vehicle-type code of a car pool, whose largest car can be set.
+  static const _carType = 'car';
   bool _filled = false;
   bool _saving = false;
   String? _capacityError;
@@ -58,6 +66,10 @@ class _PoolFormScreenState extends ConsumerState<PoolFormScreen> {
     if (_filled) return;
     _filled = true;
     _capacity.text = '${pool.capacity}';
+    final largest = pool.largestVehicleSize;
+    if (largest != null && VehicleSize.carSizes.contains(largest)) {
+      _largest = largest;
+    }
     for (final rate in pool.rates) {
       final controller = switch (rate.rateType) {
         RateType.hourly => _hourly,
@@ -118,6 +130,7 @@ class _PoolFormScreenState extends ConsumerState<PoolFormScreen> {
     final notifier = ref.read(
       ownerFacilityProvider(widget.facilityId).notifier,
     );
+    final isCar = (pool?.vehicleType.code ?? _vehicleType) == _carType;
     try {
       if (pool == null) {
         await notifier.addPool(
@@ -125,6 +138,7 @@ class _PoolFormScreenState extends ConsumerState<PoolFormScreen> {
           capacity: capacity!,
           hourly: hourly,
           daily: daily,
+          largestVehicleSize: isCar ? _largest : null,
         );
       } else {
         await notifier.updatePool(
@@ -132,6 +146,7 @@ class _PoolFormScreenState extends ConsumerState<PoolFormScreen> {
           capacity: capacity!,
           hourly: hourly,
           daily: daily,
+          largestVehicleSize: isCar ? _largest : null,
         );
       }
       if (mounted) context.pop();
@@ -293,6 +308,32 @@ class _PoolFormScreenState extends ConsumerState<PoolFormScreen> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               textInputAction: TextInputAction.next,
             ),
+          if ((pool?.vehicleType.code ?? _vehicleType) == _carType) ...[
+            const Gap.lg(),
+            Text(l10n.poolLargestTitle, style: context.text.h3),
+            const Gap.xs(),
+            Text(
+              l10n.poolLargestHelp,
+              style: context.text.bodySmall.copyWith(
+                color: context.colors.textSecondary,
+              ),
+            ),
+            const Gap.sm(),
+            Wrap(
+              spacing: AppSpace.sm,
+              runSpacing: AppSpace.sm,
+              children: [
+                for (final size in VehicleSize.carSizes)
+                  AppFilterChip(
+                    label: _sizeName(l10n, size),
+                    isSelected: _largest == size,
+                    onPressed: _saving
+                        ? null
+                        : () => setState(() => _largest = size),
+                  ),
+              ],
+            ),
+          ],
           const Gap.lg(),
           Text(l10n.lotRates, style: context.text.h3),
           const Gap.xs(),
@@ -347,6 +388,14 @@ class _PoolFormScreenState extends ConsumerState<PoolFormScreen> {
 }
 
 /// An icon for a vehicle type, from its code or name (2, 4, 6 or 8 wheels).
+String _sizeName(AppLocalizations l10n, VehicleSize size) => switch (size) {
+  VehicleSize.compact => l10n.vehicleSizeCompact,
+  VehicleSize.sedan => l10n.vehicleSizeSedan,
+  VehicleSize.suv => l10n.vehicleSizeSuv,
+  VehicleSize.large => l10n.vehicleSizeLarge,
+  _ => size.wire,
+};
+
 IconData vehicleTypeIcon(CodeName type) {
   final text = '${type.code} ${type.name}'.toLowerCase();
   if (RegExp(r'\b(2|two)[-_ ]?wheel|bike|scooter|motorcycle').hasMatch(text)) {

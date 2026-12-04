@@ -216,4 +216,24 @@ void main() {
       expect(Routes.redirect(session, Routes.ownerBookings), Routes.explore);
     }
   });
+
+  test('vehicles are for customers; the bank account for applicants too', () {
+    final owner = SignedIn(
+      User.fromJson(userJson(roles: ['customer', 'owner'])),
+    );
+    final applying = SignedIn(
+      User.fromJson(userJson()),
+      registrationRole: RegistrationRole.owner,
+    );
+
+    expect(Routes.redirect(complete, Routes.vehicles), isNull);
+    expect(Routes.redirect(complete, Routes.vehiclesAdd), isNull);
+    expect(Routes.redirect(signedOut, Routes.vehicles), Routes.launch);
+
+    expect(Routes.redirect(owner, Routes.ownerBankAccount), isNull);
+    expect(Routes.redirect(applying, Routes.ownerBankAccount), isNull);
+    // A customer who applied from Profile can give it from the application.
+    expect(Routes.redirect(complete, Routes.ownerBankAccount), isNull);
+    expect(Routes.redirect(signedOut, Routes.ownerBankAccount), Routes.launch);
+  });
 }

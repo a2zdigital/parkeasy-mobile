@@ -383,6 +383,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a car pool sets the largest car it takes', (tester) async {
+    final h = await atFacilities(tester);
+    final facility = facilityJson(withPool: true);
+    h.http.stubs[list] = pageJson([facility['data']]);
+    h.http.stubs[path] = facility;
+    await openFacility(tester, h);
+
+    await tester.tap(find.text('40 spaces'));
+    await tester.pumpAndSettle();
+    expect(find.text('Largest vehicle'), findsOneWidget);
+    final large = find.text('Large (9 seats or more)');
+    await tester.ensureVisible(large);
+    await tester.pumpAndSettle();
+    await tester.tap(large);
+    await tester.pumpAndSettle();
+    h.http.respond(200, <String, Object?>{'data': <String, Object?>{}});
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    final changed = writes(h).single;
+    expect(changed.method, 'PATCH');
+    expect(changed.path, '/owner/pools/01M4JQSZT0000000000000POOL');
+    expect(changed.data, {'largest_vehicle_size': 'large'});
+  });
+
   testWidgets('a refused delete is explained and the facility stays', (
     tester,
   ) async {

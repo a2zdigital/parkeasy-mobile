@@ -329,6 +329,18 @@ class _Body extends StatelessWidget {
                   style: text.body.copyWith(fontWeight: FontWeight.w600),
                 ),
               ],
+              if (booking.vehicle case final vehicle?) ...[
+                const Gap.xs(),
+                Text(
+                  '${l10n.bookingVehicleNumber} ${vehicle.registrationNumber}',
+                  style: text.body.copyWith(fontWeight: FontWeight.w600),
+                ),
+                if (vehicle.description case final description?)
+                  Text(
+                    description,
+                    style: text.bodySmall.copyWith(color: colors.textSecondary),
+                  ),
+              ],
             ],
           ),
         ),

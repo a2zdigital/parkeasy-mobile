@@ -19,6 +19,9 @@ abstract class CreateBookingRequest with _$CreateBookingRequest {
 
     /// A bay the customer chose; left out to get the first free bay.
     String? parkingSpaceId,
+
+    /// One of the customer's vehicles; left out when they have none.
+    String? vehicleId,
   }) = _CreateBookingRequest;
 
   factory CreateBookingRequest.fromJson(Map<String, dynamic> json) =>

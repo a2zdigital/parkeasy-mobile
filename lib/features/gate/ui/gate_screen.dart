@@ -1,5 +1,6 @@
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
+import 'package:app/core/scanning/plate_reader.dart';
 import 'package:app/core/scanning/qr_scanner.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
@@ -14,13 +15,14 @@ import 'package:app/core/widgets/state_views.dart';
 import 'package:app/features/booking/data/models/booking.dart';
 import 'package:app/features/gate/data/gate_repository.dart';
 import 'package:app/features/gate/ui/check_out_confirm_sheet.dart';
+import 'package:app/features/gate/ui/choose_booking_sheet.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The gate, for an attendant: check a vehicle in or out by scanning the
-/// customer's QR code or typing their code. Shows what happened and stays
+/// customer's QR code, typing their code, or by the vehicle's number. Shows what happened and stays
 /// on this screen for the next car.
 class GateScreen extends ConsumerStatefulWidget {
   const GateScreen({super.key});
@@ -31,7 +33,10 @@ class GateScreen extends ConsumerStatefulWidget {
 
 class _GateScreenState extends ConsumerState<GateScreen> {
   final _code = TextEditingController();
+  final _number = TextEditingController();
   bool _checkingOut = false;
+  bool _byVehicle = false;
+  bool _plateRead = false;
   bool _busy = false;
   String? _error;
   ({Booking booking, bool out})? _done;
@@ -39,7 +44,26 @@ class _GateScreenState extends ConsumerState<GateScreen> {
   @override
   void dispose() {
     _code.dispose();
+    _number.dispose();
     super.dispose();
+  }
+
+  /// Fills in the number read from the plate, for the person to check.
+  Future<void> _scanPlate(PlateReader reader) async {
+    if (_busy) return;
+    final candidates = await reader.read(context);
+    if (candidates == null || !mounted) return;
+    setState(() {
+      _done = null;
+      if (candidates.isEmpty) {
+        _plateRead = false;
+        _error = context.l10n.gatePlateNotRead;
+      } else {
+        _number.text = candidates.first;
+        _plateRead = true;
+        _error = null;
+      }
+    });
   }
 
   Future<void> _scan() async {
@@ -57,11 +81,23 @@ class _GateScreenState extends ConsumerState<GateScreen> {
   Future<void> _submit([String? pass]) async {
     if (_busy) return;
     final l10n = context.l10n;
-    final code =
-        pass ?? _code.text.replaceAll(RegExp(r'[\s-]'), '').toUpperCase();
-    if (code.isEmpty) {
-      setState(() => _error = l10n.ownerCheckInEmpty);
-      return;
+    final GateCredential credential;
+    if (pass != null) {
+      credential = GateCredential.code(pass);
+    } else if (_byVehicle) {
+      final number = PlateNumbers.normalise(_number.text);
+      if (number.isEmpty) {
+        setState(() => _error = l10n.gateVehicleEmpty);
+        return;
+      }
+      credential = GateCredential.vehicle(number);
+    } else {
+      final code = _code.text.replaceAll(RegExp(r'[\s-]'), '').toUpperCase();
+      if (code.isEmpty) {
+        setState(() => _error = l10n.ownerCheckInEmpty);
+        return;
+      }
+      credential = GateCredential.code(code);
     }
 
     setState(() {
@@ -75,21 +111,44 @@ class _GateScreenState extends ConsumerState<GateScreen> {
       final Booking booking;
       if (out) {
         // Verify first and show the booking; nothing changes until confirmed.
-        final found = await gate.verifyCheckOut(code);
+        final found = await sendChoosingBooking(
+          context,
+          credential,
+          gate.verifyCheckOut,
+          onChoosing: (choosing) {
+            if (mounted) setState(() => _busy = !choosing);
+          },
+        );
         if (!mounted) return;
         // No spinner while the person reads and decides.
         setState(() => _busy = false);
-        final choice = await confirmCheckOut(context, found);
+        if (found == null) return;
+        final choice = await confirmCheckOut(context, found.$1);
         if (choice == null || !mounted) return;
         setState(() => _busy = true);
-        booking = await gate.checkOut(code, choice);
+        booking = await gate.checkOut(found.$2, choice);
       } else {
-        booking = await gate.checkIn(code);
+        final done = await sendChoosingBooking(
+          context,
+          credential,
+          gate.checkIn,
+          onChoosing: (choosing) {
+            if (mounted) setState(() => _busy = !choosing);
+          },
+        );
+        if (!mounted) return;
+        if (done == null) {
+          setState(() => _busy = false);
+          return;
+        }
+        booking = done.$1;
       }
       if (!mounted) return;
       _code.clear();
+      _number.clear();
       setState(() {
         _busy = false;
+        _plateRead = false;
         _done = (booking: booking, out: out);
       });
     } on ApiException catch (failure) {
@@ -97,6 +156,8 @@ class _GateScreenState extends ConsumerState<GateScreen> {
       setState(() {
         _busy = false;
         _error = switch (failure.code) {
+          ApiErrorCode.validationFailed when credential.isVehicle =>
+            l10n.errVehicleNumberInvalid,
           ApiErrorCode.checkInCodeNotFound => l10n.gateCodeNotFound,
           ApiErrorCode.checkOutCodeNotFound => l10n.errCheckOutCodeNotFound,
           ApiErrorCode.gatePassExpired => l10n.errGatePassExpired,
@@ -131,6 +192,7 @@ class _GateScreenState extends ConsumerState<GateScreen> {
     final text = context.text;
     final colors = context.colors;
     final facilities = ref.watch(gateFacilitiesProvider);
+    final plateReader = ref.watch(plateReaderProvider);
     final error = _error;
     final done = _done;
 
@@ -168,24 +230,63 @@ class _GateScreenState extends ConsumerState<GateScreen> {
             }),
           ),
           const Gap.lg(),
-          SecondaryButton(
-            label: l10n.ownerCheckInScan,
-            onPressed: _busy ? null : _scan,
+          AppSegmentedControl<bool>(
+            segments: [(false, l10n.gateByCode), (true, l10n.gateByVehicle)],
+            selected: _byVehicle,
+            onChanged: (byVehicle) => setState(() {
+              _byVehicle = byVehicle;
+              _error = null;
+              _done = null;
+            }),
           ),
           const Gap.md(),
-          AppTextField(
-            label: l10n.ownerCheckInCodeLabel,
-            hintText: l10n.ownerCheckInCodeHint,
-            controller: _code,
-            enabled: !_busy,
-            textCapitalization: TextCapitalization.characters,
-            textInputAction: TextInputAction.done,
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9 \-]')),
-              LengthLimitingTextInputFormatter(12),
+          if (_byVehicle) ...[
+            if (plateReader != null) ...[
+              SecondaryButton(
+                label: l10n.gateScanPlate,
+                onPressed: _busy ? null : () => _scanPlate(plateReader),
+              ),
+              const Gap.md(),
             ],
-            onSubmitted: (_) => _submit(),
-          ),
+            AppTextField(
+              label: l10n.gateVehicleLabel,
+              hintText: l10n.gateVehicleHint,
+              helperText: _plateRead
+                  ? l10n.gatePlateRead
+                  : l10n.gateVehicleHelp,
+              controller: _number,
+              enabled: !_busy,
+              textCapitalization: TextCapitalization.characters,
+              textInputAction: TextInputAction.done,
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9 \-]')),
+                LengthLimitingTextInputFormatter(16),
+              ],
+              onChanged: (_) {
+                if (_plateRead) setState(() => _plateRead = false);
+              },
+              onSubmitted: (_) => _submit(),
+            ),
+          ] else ...[
+            SecondaryButton(
+              label: l10n.ownerCheckInScan,
+              onPressed: _busy ? null : _scan,
+            ),
+            const Gap.md(),
+            AppTextField(
+              label: l10n.ownerCheckInCodeLabel,
+              hintText: l10n.ownerCheckInCodeHint,
+              controller: _code,
+              enabled: !_busy,
+              textCapitalization: TextCapitalization.characters,
+              textInputAction: TextInputAction.done,
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9 \-]')),
+                LengthLimitingTextInputFormatter(12),
+              ],
+              onSubmitted: (_) => _submit(),
+            ),
+          ],
           if (error != null) ...[
             const Gap.sm(),
             AppBanner(tone: StatusTone.danger, message: error),

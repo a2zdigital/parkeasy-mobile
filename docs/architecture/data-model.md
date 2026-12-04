@@ -55,11 +55,12 @@ erDiagram
 |---|---|---|---|
 | `auth` | `OtpChallenge`, `Session`, `User` | — | `UserRole`, `UserStatus` |
 | `parking_lot` | `ParkingLot`, `ParkingLotSummary`, `PoolSummary`, `InventoryPool`, `PoolRate`, `OperatingHour`, `CodeName` | — | `BookingMode`, `RateType`, `AllocationMode` |
-| `booking` | `Availability`, `Quote`, `PriceLine`, `Booking`, `BookingLotRef` | `BookingWindowRequest`, `CreateBookingRequest` | `BookingStatus`, `PaymentMode` |
+| `booking` | `Availability`, `Quote`, `PriceLine`, `Booking`, `BookingVehicle`, `BookingLotRef` | `BookingWindowRequest`, `CreateBookingRequest` | `BookingStatus`, `PaymentMode` |
 | `payment` | `BookingPayment`, `PaymentOrder` | — | `PaymentOrderStatus` |
 | `notifications` | `AppNotification` | — | — (the type is kept as text) |
 | `support` | `SupportTicket`, `SupportMessage`, `AppInfo`, `SupportContact`, `AppLinks`, `LegalDocument` | — | `SupportTicketStatus`, `LegalKind` |
-| `owner` | `ParkingOwner`, `OwnerParkingLot`, `ParkingLotOptions`, `OnsiteCollectionState`, `OnsiteCollection`, `OwnerEarnings`, `OnlineEarnings`, `OnsiteEarnings`, `EarningEntry`, `DigilockerStart`, `DigilockerCheck` | `OwnerApplicationInput`, `ParkingLotInput`, `OperatingHourInput` | `VerificationStatus`, `ApprovalStatus`, `EarningKind`, `DigilockerStartStatus`, `DigilockerStatus` |
+| `owner` | `ParkingOwner`, `OwnerParkingLot`, `ParkingLotOptions`, `OnsiteCollectionState`, `OnsiteCollection`, `OwnerEarnings`, `OnlineEarnings`, `OnsiteEarnings`, `EarningEntry`, `DigilockerStart`, `DigilockerCheck`, `OwnerBankAccount` | `OwnerApplicationInput`, `ParkingLotInput`, `OperatingHourInput` | `VerificationStatus`, `ApprovalStatus`, `EarningKind`, `DigilockerStartStatus`, `DigilockerStatus`, `BankAccountStatus` |
+| `vehicles` | `Vehicle` | — | `VehicleSize` (also a pool's `largestVehicleSize`) |
 
 `search` has no models of its own: it shows `ParkingLotSummary`.
 

@@ -14,6 +14,7 @@ import 'package:app/features/booking/data/models/payment_mode.dart';
 import 'package:app/features/booking/state/booking_draft.dart';
 import 'package:app/features/booking/state/create_booking_notifier.dart';
 import 'package:app/features/booking/ui/price_breakdown.dart';
+import 'package:app/features/booking/ui/vehicle_picker_section.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -104,6 +105,7 @@ class ReviewScreen extends ConsumerWidget {
               ],
             ),
           ),
+          VehiclePickerSection(draft: draft),
           const Gap.md(),
           PriceBreakdown(
             lines: quote.lines,

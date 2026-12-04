@@ -25,6 +25,56 @@ void main() {
   });
 
   group('ApiException.fromResponse', () {
+    test('keeps details that are not field errors', () {
+      final sizes = ApiException.fromResponse({
+        'error': {
+          'code': 'VEHICLE_SIZE_REQUIRED',
+          'message': 'Choose a size.',
+          'details': {
+            'size_classes': ['compact', 'sedan', 'suv', 'large'],
+          },
+        },
+      }, status: 422);
+      final several = ApiException.fromResponse({
+        'error': {
+          'code': 'VEHICLE_HAS_SEVERAL_BOOKINGS',
+          'details': {
+            'bookings': [
+              {'id': 'b1', 'reference': 'BK-1'},
+            ],
+          },
+        },
+      }, status: 409);
+      final none = ApiException.fromResponse({
+        'error': {'code': 'NOT_FOUND'},
+      });
+
+      expect(sizes.code, ApiErrorCode.vehicleSizeRequired);
+      expect(sizes.details?['size_classes'], [
+        'compact',
+        'sedan',
+        'suv',
+        'large',
+      ]);
+      expect(several.code, ApiErrorCode.vehicleHasSeveralBookings);
+      expect((several.details?['bookings'] as List).single, {
+        'id': 'b1',
+        'reference': 'BK-1',
+      });
+      expect(none.details, isNull);
+    });
+
+    test('an RC check that could not be made can be tried again', () {
+      expect(
+        const ApiException(code: ApiErrorCode.rcCheckUnavailable).isTransient,
+        isTrue,
+      );
+      expect(
+        const ApiException(code: ApiErrorCode.vehicleNotFoundAtRto).isTransient,
+        isFalse,
+      );
+    });
+
     test('reads the error envelope', () {
       final exception = ApiException.fromResponse({
         'error': {

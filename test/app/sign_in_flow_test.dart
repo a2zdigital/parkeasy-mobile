@@ -106,6 +106,8 @@ void main() {
     expect(find.byType(ProfileScreen), findsOneWidget);
     expect(find.text('+91 90000 00001'), findsOneWidget);
 
+    // Below the vehicles row on a small test screen.
+    await tester.ensureVisible(find.text('Sign out'));
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     expect(find.text('Sign out?'), findsOneWidget);
@@ -115,6 +117,8 @@ void main() {
     expect(h.tokens.token, isNotNull);
 
     h.http.respond(200, {'data': <String, Object?>{}});
+    // Below the vehicles row on a small test screen.
+    await tester.ensureVisible(find.text('Sign out'));
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(PrimaryButton, 'Sign out'));

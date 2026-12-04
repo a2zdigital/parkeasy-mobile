@@ -210,7 +210,7 @@ class _DocumentsList extends ConsumerWidget {
       OwnerDocumentType.business => l10n.documentTypeBusiness,
       OwnerDocumentType.property => l10n.documentTypeProperty,
       OwnerDocumentType.licence => l10n.documentTypeLicence,
-      OwnerDocumentType.unknown => document.fileName,
+      OwnerDocumentType.unknown => document.fileName ?? document.type.wire,
     };
   }
 

@@ -6,6 +6,11 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- **vehicles:** My vehicles, in Profile: add a vehicle by its registration number, which is checked with the RTO; when the RC does not say the car's size, choose it. Rename a vehicle, make one the default, or remove it. Each refusal (number not recognised, not found at the RTO, registration inactive or expired, a vehicle type no facility takes, already added, too many vehicles, too many checks today, RTO check unavailable) has its own message. Needs the API's `/vehicles` endpoints.
+- **booking:** Review and book shows your vehicles with the default chosen, and the booking is made for the one chosen; with no vehicle it asks you to add one, from right there. The booking shows the vehicle's number, make, model and colour, to the customer and to the owner.
+- **gate:** The attendant's gate and the owner's check-in screen can find a booking by the vehicle's number instead of the code, to check in or out. When a number matches several bookings, a list (reference, facility, times) asks which one.
+- **owner:** Bank account, from the application page and owner Profile: holder's name, account number twice and IFSC; the bank's answer is shown as verified (with the name the bank has), not found, or not checked yet. Needs the API's `/owner/bank-account`.
+- **owner:** A car pool's largest vehicle (compact, sedan, SUV or large) in the facility editor.
 - **owner:** Verify your Aadhaar with DigiLocker, a Government of India service. After saving the masked Aadhaar card (or with "Verify with DigiLocker" on the card), the owner agrees to share their Aadhaar details with the verification partner, signs in to DigiLocker in the phone's browser, and comes back to the app, which shows the result by itself (or after "I've finished in DigiLocker"): verified with the last 4 digits, a name that did not match (staff review it), a session that ran out or sharing that was refused (try again), or DigiLocker unavailable (staff check the card by hand). Then on to the PAN card. Needs the API's `POST /owner/application/aadhaar-digilocker` and `GET /owner/application/aadhaar-digilocker/{verification_id}` (adds `url_launcher`).
 - **support:** Privacy policy and Terms and conditions screens, readable before signing in (links on Welcome) and after (Profile and Help and support). They show the published text, its effective date, a retry when loading fails, and "not published yet" with the web address to copy when there is one. Needs the API's `GET /legal/{kind}` and `GET /app/info`.
 - **support:** Help and support shows the support email and phone when the server has them, with a copy button for each; the delete-account sheet shows them too.
@@ -69,6 +74,7 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 - **tooling:** `tool/check.dart` no longer fails the app-name check on Windows line endings.
 
 ### Changed
+- **owner:** Only the PAN card is required now, and it can be given by its number alone (a photo is optional). The Aadhaar card is marked optional.
 - **brand:** The launch screen shows the full logo, the mark above the wordmark, on navy (Android 11 and below, and iOS). Android 12 and above, which allows only an icon in the centre, show the wordmark at the bottom. The welcome screen then plays the logo in: the mark grows in, the wordmark is uncovered, the tagline and buttons rise, in 1.2 seconds, once; with reduced motion it all shows at once. The welcome screen no longer sets the name in a font: it uses the drawn wordmark.
 - **owner:** Owners are asked to upload a masked Aadhaar (downloaded from the UIDAI website or app, showing only the last 4 digits) instead of the full card.
 - **owner:** The Aadhaar OTP step is gone, because the identity provider switched off its Aadhaar OTP service: Aadhaar is verified with DigiLocker instead, and the owner never types an OTP for it.

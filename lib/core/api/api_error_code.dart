@@ -86,6 +86,27 @@ enum ApiErrorCode {
   onsiteCollectionNotAllowed('ONSITE_COLLECTION_NOT_ALLOWED'),
   onsiteCollectionExists('ONSITE_COLLECTION_EXISTS'),
 
+  // Finance
+  bankAccountCheckLimitReached('BANK_ACCOUNT_CHECK_LIMIT_REACHED'),
+
+  // Vehicle
+  vehicleNumberInvalid('VEHICLE_NUMBER_INVALID'),
+  vehicleNotFoundAtRto('VEHICLE_NOT_FOUND_AT_RTO'),
+  vehicleRcInactive('VEHICLE_RC_INACTIVE'),
+  vehicleRcExpired('VEHICLE_RC_EXPIRED'),
+  vehicleTypeNotAllowed('VEHICLE_TYPE_NOT_ALLOWED'),
+  vehicleSizeRequired('VEHICLE_SIZE_REQUIRED'),
+  vehicleAlreadyAdded('VEHICLE_ALREADY_ADDED'),
+  vehicleLimitReached('VEHICLE_LIMIT_REACHED'),
+  vehicleLookupLimitReached('VEHICLE_LOOKUP_LIMIT_REACHED'),
+  rcCheckUnavailable('RC_CHECK_UNAVAILABLE'),
+  vehicleNotFound('VEHICLE_NOT_FOUND'),
+  vehicleTypeMismatch('VEHICLE_TYPE_MISMATCH'),
+  vehicleTooLargeForSpace('VEHICLE_TOO_LARGE_FOR_SPACE'),
+  vehicleNotVerified('VEHICLE_NOT_VERIFIED'),
+  vehicleBookingNotFound('VEHICLE_BOOKING_NOT_FOUND'),
+  vehicleHasSeveralBookings('VEHICLE_HAS_SEVERAL_BOOKINGS'),
+
   // Raised by the app, not the API
   network(null),
   timeout(null),

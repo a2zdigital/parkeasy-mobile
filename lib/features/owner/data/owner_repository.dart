@@ -5,6 +5,7 @@ import 'package:app/core/providers.dart';
 import 'package:app/features/booking/data/models/booking.dart';
 import 'package:app/features/booking/data/models/booking_status.dart';
 import 'package:app/features/gate/data/extra_time_payment.dart';
+import 'package:app/features/gate/data/gate_repository.dart';
 import 'package:app/features/owner/data/models/digilocker_check.dart';
 import 'package:app/features/owner/data/models/digilocker_start.dart';
 import 'package:app/features/owner/data/models/earning_entry.dart';
@@ -12,6 +13,7 @@ import 'package:app/features/owner/data/models/gst_registration.dart';
 import 'package:app/features/owner/data/models/onsite_collection_state.dart';
 import 'package:app/features/owner/data/models/operating_hour_input.dart';
 import 'package:app/features/owner/data/models/owner_application_input.dart';
+import 'package:app/features/owner/data/models/owner_bank_account.dart';
 import 'package:app/features/owner/data/models/owner_document.dart';
 import 'package:app/features/owner/data/models/owner_earnings.dart';
 import 'package:app/features/owner/data/models/owner_parking_lot.dart';
@@ -23,6 +25,7 @@ import 'package:app/features/owner/data/models/parking_space.dart';
 import 'package:app/features/parking_lot/data/models/allocation_mode.dart';
 import 'package:app/features/parking_lot/data/models/inventory_pool.dart';
 import 'package:app/features/parking_lot/data/models/rate_type.dart';
+import 'package:app/features/vehicles/data/models/vehicle_size.dart';
 import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -125,6 +128,54 @@ class OwnerRepository {
     ),
   );
 
+  /// Adds a PAN by its number alone, without a photo of the card: the
+  /// identity service checks the number.
+  Future<OwnerDocument> addPanNumber(
+    String documentNumber, {
+    String? dateOfBirth,
+  }) async => OwnerDocument.fromJson(
+    ApiClient.object(
+      await _api.post(
+        '/owner/application/documents',
+        body: {
+          'type': OwnerDocumentType.identity.wire,
+          'identity_kind': 'pan',
+          'document_number': documentNumber,
+          'date_of_birth': ?dateOfBirth,
+        },
+      ),
+    ),
+  );
+
+  /// The bank account the owner is paid to; null when none was given.
+  Future<OwnerBankAccount?> bankAccount() async {
+    final data = (await _api.get('/owner/bank-account'))['data'];
+    return data is Map
+        ? OwnerBankAccount.fromJson(Map<String, dynamic>.from(data))
+        : null;
+  }
+
+  /// Gives or changes the bank account. The API checks it with the bank
+  /// network before answering; the answer's status says what it found.
+  Future<OwnerBankAccount> saveBankAccount({
+    required String holderName,
+    required String accountNumber,
+    required String accountNumberConfirmation,
+    required String ifsc,
+  }) async => OwnerBankAccount.fromJson(
+    ApiClient.object(
+      await _api.put(
+        '/owner/bank-account',
+        body: {
+          'account_holder_name': holderName,
+          'account_number': accountNumber,
+          'account_number_confirmation': accountNumberConfirmation,
+          'ifsc': ifsc,
+        },
+      ),
+    ),
+  );
+
   /// Refused with INVALID_REVIEW_STATE once the application is approved.
   Future<void> deleteDocument(String id) =>
       _api.delete('/owner/application/documents/$id');
@@ -156,31 +207,38 @@ class OwnerRepository {
   Future<Booking> booking(String id) async =>
       Booking.fromJson(ApiClient.object(await _api.get('/owner/bookings/$id')));
 
-  /// Gate check-in by the code the customer shows. Spaces, dashes and
-  /// case do not matter. Throws `CHECK_IN_CODE_NOT_FOUND` for a code that
-  /// is not one of this owner's bookings.
-  Future<Booking> checkOutByCode(
-    String code, [
+  /// Gate check-out by the customer's code or the vehicle's number.
+  /// Throws `CHECK_OUT_CODE_NOT_FOUND` (or `VEHICLE_BOOKING_NOT_FOUND`) when
+  /// nothing at the owner's facilities matches.
+  Future<Booking> checkOutAtGate(
+    GateCredential credential, [
     CheckOutChoice choice = const CheckOutChoice(),
   ]) async => Booking.fromJson(
     ApiClient.object(
       await _api.post(
         '/owner/check-out',
-        body: {'code': code, ...choice.toJson()},
+        body: {...credential.toJson(), ...choice.toJson()},
       ),
     ),
   );
 
-  /// Checks a check-out code and returns the parked booking; changes nothing.
-  Future<Booking> verifyCheckOut(String code) async => Booking.fromJson(
-    ApiClient.object(
-      await _api.post('/owner/check-out/verify', body: {'code': code}),
-    ),
-  );
+  /// Finds the parked booking for a code or number; changes nothing.
+  Future<Booking> verifyCheckOut(GateCredential credential) async =>
+      Booking.fromJson(
+        ApiClient.object(
+          await _api.post('/owner/check-out/verify', body: credential.toJson()),
+        ),
+      );
 
-  Future<Booking> checkInByCode(String code) async => Booking.fromJson(
-    ApiClient.object(await _api.post('/owner/check-in', body: {'code': code})),
-  );
+  /// Gate check-in by the code the customer shows (spaces, dashes and case
+  /// do not matter) or the vehicle's number. Throws
+  /// `VEHICLE_HAS_SEVERAL_BOOKINGS` when a number matches several.
+  Future<Booking> checkInAtGate(GateCredential credential) async =>
+      Booking.fromJson(
+        ApiClient.object(
+          await _api.post('/owner/check-in', body: credential.toJson()),
+        ),
+      );
 
   Future<Booking> act(
     String id,
@@ -345,18 +403,32 @@ class OwnerRepository {
     body: const <String, Object?>{},
   );
 
+  /// [largestVehicleSize] is for car pools only; the API refuses it on
+  /// another pool.
   Future<InventoryPool> createPool(
     String facilityId, {
     required String vehicleType,
     required int capacity,
+    VehicleSize? largestVehicleSize,
   }) async => InventoryPool.fromJson(
     ApiClient.object(
       await _api.post(
         '/owner/parking-lots/$facilityId/pools',
-        body: {'vehicle_type': vehicleType, 'capacity': capacity},
+        body: {
+          'vehicle_type': vehicleType,
+          'capacity': capacity,
+          'largest_vehicle_size': ?largestVehicleSize?.wire,
+        },
       ),
     ),
   );
+
+  /// The largest car a car pool takes.
+  Future<void> setPoolLargestVehicleSize(String poolId, VehicleSize size) =>
+      _api.patch(
+        '/owner/pools/$poolId',
+        body: {'largest_vehicle_size': size.wire},
+      );
 
   /// A pool's numbered bays, active and inactive, in label order.
   Future<List<ParkingSpace>> spaces(String poolId) async =>

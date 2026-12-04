@@ -31,8 +31,11 @@ void main() {
       : Map<String, dynamic>.from(request.data as Map);
 
   /// Opens the owner's gate screen in check-out mode.
-  Future<Harness> atCheckOut(WidgetTester tester) async {
-    final h = Harness(token: validToken());
+  Future<Harness> atCheckOut(
+    WidgetTester tester, {
+    FakePlateReader? plates,
+  }) async {
+    final h = Harness(token: validToken())..plates = plates;
     h.http.stubs['/owner/bookings'] = pageJson([parked]);
     h.http.stubs['/owner/bookings/$bookingId'] = {'data': parked};
     h.http.stubs['/owner/bookings/$bookingId/collection'] = collectionJson();
@@ -416,5 +419,33 @@ void main() {
 
       expect(body(writes(h).last), {'code': 'Q7M3K9TP'});
     });
+  });
+
+  testWidgets('checks out by the vehicle number read from the plate', (
+    tester,
+  ) async {
+    final plates = FakePlateReader()..next = const ['KA01AB1234'];
+    final h = await atCheckOut(tester, plates: plates);
+    await tester.tap(find.text('Vehicle number').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scan number plate'));
+    await tester.pumpAndSettle();
+    expect(find.text('KA01AB1234'), findsOneWidget);
+
+    h.http
+      ..respond(200, {'data': parked})
+      ..respond(200, {
+        'data': {...parked, 'status': 'completed'},
+      });
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Check out'));
+    await tester.pumpAndSettle();
+    expect(writes(h).first.path, '/owner/check-out/verify');
+    expect(body(writes(h).first), {'vehicle_number': 'KA01AB1234'});
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Confirm check-out'));
+    await tester.pumpAndSettle();
+
+    expect(writes(h).last.path, '/owner/check-out');
+    expect(body(writes(h).last)['vehicle_number'], 'KA01AB1234');
+    expect(body(writes(h).last).containsKey('code'), isFalse);
   });
 }

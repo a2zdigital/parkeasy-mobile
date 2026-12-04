@@ -215,6 +215,8 @@ void main() {
 
       await tester.tap(find.text('Profile'));
       await tester.pumpAndSettle();
+      // Below the vehicles row on a small test screen.
+      await tester.ensureVisible(find.text('Sign out'));
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
       h.http
@@ -238,6 +240,8 @@ void main() {
     Future<void> signOut(WidgetTester tester, Harness h) async {
       await tester.tap(find.text('Profile'));
       await tester.pumpAndSettle();
+      // Below the vehicles row on a small test screen.
+      await tester.ensureVisible(find.text('Sign out'));
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(PrimaryButton, 'Sign out'));

@@ -446,7 +446,7 @@ void main() {
           'identity_kind': 'pan',
         });
         expect(
-          find.textContaining('Your Aadhaar and PAN cards are saved'),
+          find.textContaining('Your identity cards are saved'),
           findsOneWidget,
         );
         expect(

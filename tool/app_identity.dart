@@ -285,8 +285,39 @@ List<String> _checkXcodeProject(Directory root, String applicationId) {
 }
 
 /// The files under [scannedRoots], with paths relative to [root], written
-/// with forward slashes.
-Iterable<(String, File)> _scannedFiles(Directory root) sync* {
+/// with forward slashes. Git-ignored files (a local signing file, for
+/// example) are never committed, so they are left out, as the secret scan
+/// does; outside a git repository every file is scanned.
+Iterable<(String, File)> _scannedFiles(Directory root) {
+  final files = _allScannedFiles(root).toList();
+  final ignored = _gitIgnored(root, [for (final (path, _) in files) path]);
+  return files.where((entry) => !ignored.contains(entry.$1));
+}
+
+/// Which of [paths] git ignores; empty when git cannot say.
+Set<String> _gitIgnored(Directory root, List<String> paths) {
+  if (paths.isEmpty) return const {};
+  final ProcessResult result;
+  try {
+    result = Process.runSync('git', [
+      '-C',
+      root.absolute.path,
+      'check-ignore',
+      ...paths,
+    ]);
+  } on ProcessException {
+    return const {};
+  }
+  // 0: some are ignored; 1: none are; anything else: not a repository.
+  if (result.exitCode != 0) return const {};
+  return (result.stdout as String)
+      .split('\n')
+      .map((line) => line.trim().replaceAll(r'\', '/'))
+      .where((line) => line.isNotEmpty)
+      .toSet();
+}
+
+Iterable<(String, File)> _allScannedFiles(Directory root) sync* {
   final base = root.absolute.path.replaceAll(r'\', '/');
   String relative(String path) =>
       path.replaceAll(r'\', '/').substring(base.length + 1);

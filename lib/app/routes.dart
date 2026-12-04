@@ -24,6 +24,11 @@ abstract final class Routes {
   /// The gate, for someone an owner made an attendant.
   static const String gate = '$profile/gate';
 
+  /// The customer's vehicles, and adding one. Adding closes with the saved
+  /// vehicle, so the screen that opened it can choose it.
+  static const String vehicles = '/vehicles';
+  static const String vehiclesAdd = '$vehicles/add';
+
   /// A facility's details. The ID is the public, opaque one.
   static String parkingLot(String id) => '$explore/lots/$id';
 
@@ -55,6 +60,10 @@ abstract final class Routes {
   static const String ownerProfileDocuments = '$ownerProfile/documents';
   static const String ownerProfileGst = '$ownerProfile/gst';
   static const String ownerProfileDetails = '$ownerProfile/details';
+
+  /// The bank account the owner is paid to. Open to applicants too, from
+  /// the application page, as well as to owners.
+  static const String ownerBankAccount = '/owner/bank-account';
 
   static const String ownerFacilityNew = '$ownerFacilities/new';
 
@@ -148,13 +157,17 @@ abstract final class Routes {
         }
 
         if (registrationRole == RegistrationRole.owner) {
-          return location == owner ? null : owner;
+          return location == owner || location == ownerBankAccount
+              ? null
+              : owner;
         }
 
         // The application page itself is open to anyone signed in (anyone
         // may apply, and an applicant comes back to see it); the owner
         // modules behind it need the owner role.
-        if (_isOwnerRoute(location) && location != owner) {
+        if (_isOwnerRoute(location) &&
+            location != owner &&
+            location != ownerBankAccount) {
           return explore;
         }
         final isOutside =

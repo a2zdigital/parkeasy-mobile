@@ -15,15 +15,17 @@ Every screen in the first version, and the API call behind it. A screen is in sc
 | C5 | Explore | Initially empty place-search field, filter chips (vehicle type, amenities), results as `FacilityCard`s nearest first; friendly empty and no-match states; map view remains deferred | `GET /places/search`, `GET /parking-lots` |
 | C6 | Facility details | Name, address, distance, hours, amenities, rates per vehicle type, booking mode and payment modes; `ActionBar` "Choose time" | `GET /parking-lots/{id}` |
 | C7 | Choose time | Vehicle type, start and end (`DateTimeField`), live availability and price | `GET …/availability`, `POST /bookings/quote` |
-| C8 | Review and book | `PriceBreakdown`, payment mode, instant or approval notice, cancellation rule; "Book parking" / "Send request" | `POST /bookings` |
+| C8 | Review and book | The vehicle to book for (the default chosen; "Add a vehicle" when there is none), `PriceBreakdown`, payment mode, instant or approval notice, cancellation rule; "Book parking" / "Send request" | `POST /bookings` |
 | C9 | Payment | Opens checkout, then "Confirming payment" until the API answers | `POST …/payment-orders`, `GET …/payment` |
 | C10 | Booking result | Confirmed, request sent, or payment failed, each with its next step | `GET /bookings/{id}` |
 | C11 | Bookings | Upcoming active statuses and past terminal statuses, `BookingCard`s | `GET /bookings?filter[status]=…` |
-| C12 | Booking details | Status, reference, times, facility, price, payment; cancel | `GET /bookings/{id}`, `POST …/cancel` |
+| C12 | Booking details | Status, reference, times, facility, the vehicle booked for, price, payment; cancel | `GET /bookings/{id}`, `POST …/cancel` |
 | C13 | Activity | All, Bookings, Facilities, Payments and Account filters; unread indicators, mark-read actions and notification destinations | `GET /notifications`, read endpoints |
 | C14 | Profile | Name, phone, email, edit name and email (phone remains read-only), sign out, delete account (a sheet that says what happens and how to contact support, then back to Welcome); small Privacy policy and Terms and conditions links at the foot | `GET /me`, `PATCH /me`, `POST /auth/logout`, `DELETE /me`, `GET /app/info` |
 | C15 | Help and support (customer and owner Profile) | The support email and phone when the server has them (selectable, with a copy button; the app opens no mail or phone app), the person's tickets, links to the privacy policy and terms | `GET /app/info`, `GET /support/tickets` |
 | C16 | Privacy policy, Terms and conditions | Title, effective date and the text as plain paragraphs (never HTML or markdown); loading, error with retry, and "not published yet" with the web address to copy when the server has one. Open signed in or not | `GET /legal/{kind}`, `GET /app/info` |
+| C17 | My vehicles (Profile) | Each vehicle's number, nickname, make and model, colour, seats and size, the default marked; rename, make default, remove after confirming; empty, loading and error states | `GET /vehicles`, `PATCH`, `DELETE /vehicles/{id}` |
+| C18 | Add a vehicle | Number (and an optional nickname) → checking with the RTO → the size to choose when the RC does not give one → the vehicle as the RC describes it; each refusal in its own words | `POST /vehicles` |
 
 The journey designed first: **Explore → Facility → Choose time → Review → Pay or pay at facility → Result → Booking details.**
 
@@ -42,7 +44,9 @@ The customer and owner experiences use separate navigation shells. Customers kee
 | O3 | Bookings | Filter by status and facility; find by reference | `GET /owner/bookings` |
 | O4 | Booking (owner) | Approve or reject; check in; record payment at facility; check out | The owner booking endpoints |
 | O5 | Facilities | List with review status | `GET /owner/parking-lots` |
-| O6 | Facility editor | Details, location, spaces per vehicle type, rates, opening hours, submit for review | The owner facility endpoints |
+| O6 | Facility editor | Details, location, spaces per vehicle type (a car pool's largest vehicle), rates, opening hours, submit for review | The owner facility endpoints |
+| O8 | Bank account (application page and owner Profile) | The account on file with what the bank said (verified, not found, not checked yet); holder's name, account number twice and IFSC to give or change it | `GET`, `PUT /owner/bank-account` |
+| O9 | Gate check-in and check-out (owner and attendant) | By code or QR pass, or by vehicle number; a list to choose from when a number matches several bookings | `POST /owner/check-in`, `/owner/check-out(/verify)`, `/gate/…` |
 | O7 | Earnings | Summary and entries | `GET /owner/earnings`, `/entries` |
 
 The owner sees a booking's reference, never the customer's name or phone.

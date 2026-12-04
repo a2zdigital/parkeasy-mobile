@@ -4,11 +4,11 @@ import 'package:app/core/api/api_exception.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
-import 'package:app/core/validation/identity_numbers.dart';
 import 'package:app/core/widgets/api_error_text.dart';
 import 'package:app/core/widgets/app_banner.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_card.dart';
+import 'package:app/core/widgets/app_list_row.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/app_text_field.dart';
 import 'package:app/core/widgets/state_views.dart';
@@ -211,10 +211,9 @@ class _Status extends ConsumerWidget {
     final documents =
         ref.watch(ownerDocumentsProvider).valueOrNull?.documents ??
         const <OwnerDocument>[];
-    final cardsDone = IdentityCardKind.values.every(
-      (kind) => IdentityCardsSection.cardOf(documents, kind) != null,
-    );
-    final cardsVerified = IdentityCardsSection.allVerified(documents);
+    // Only the PAN is required; an Aadhaar card is optional.
+    final cardsDone = IdentityCardsSection.requiredAdded(documents);
+    final cardsVerified = IdentityCardsSection.requiredVerified(documents);
     final isRejected =
         application.verificationStatus == VerificationStatus.rejected;
     final applicationState = ref.watch(ownerApplicationProvider).valueOrNull;
@@ -259,11 +258,11 @@ class _Status extends ConsumerWidget {
             OwnerDocumentsSection(
               canRemove: !isApproved,
               onCardsComplete: () {
-                final verified = IdentityCardsSection.allVerified(
+                final verified = IdentityCardsSection.requiredVerified(
                   ref.read(ownerDocumentsProvider).valueOrNull?.documents ??
                       const <OwnerDocument>[],
                 );
-                // Both cards passed: approval may follow within moments, so
+                // The PAN passed: approval may follow within moments, so
                 // the owner stays here and the owner area opens by itself.
                 if (verified && !isApproved) {
                   ref.read(ownerApplicationProvider.notifier).refresh();
@@ -280,6 +279,18 @@ class _Status extends ConsumerWidget {
               active: !isApproved && !isRejected && cardsVerified,
               every: const Duration(seconds: 10),
               onTick: ref.read(ownerApplicationProvider.notifier).refresh,
+            ),
+            const Gap.md(),
+            // Approval also needs the account the owner is paid to.
+            AppListGroup(
+              children: [
+                AppListRow(
+                  icon: Icons.account_balance_outlined,
+                  title: l10n.profileBankAccount,
+                  subtitle: l10n.profileBankAccountHint,
+                  onTap: () => context.push(Routes.ownerBankAccount),
+                ),
+              ],
             ),
             // Waiting: what is checked, what is done and what comes next,
             // under the cards the owner is asked to add first.
@@ -305,7 +316,7 @@ class _Status extends ConsumerWidget {
                   : () => ref.read(ownerApplicationProvider.notifier).reapply(),
             )
           : cardsDone
-          // Both cards are in: nothing more to do here while staff review.
+          // The PAN is in: nothing more is required here while staff review.
           ? PrimaryButton(
               label: l10n.identityGoHome,
               onPressed: () => leaveApplicationForHome(context, ref),

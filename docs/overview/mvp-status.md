@@ -17,7 +17,11 @@ Last updated: 2026-12-03.
 | My bookings | Newest first, with status, time, total and reference; paging; pull to refresh |
 | Activity | Notifications newest first, unread badge on the tab, mark one or all read, open the booking a notification is about |
 | Owner area | Apply and see the application's status; bookings at your facilities filtered by status, opening on requests waiting, or found by reference; approve, reject, check in, record payment taken at the facility, check out; earnings summary and entries |
-| Owner identity cards | Aadhaar and PAN, each with its number checked as typed and a photo or PDF; the Aadhaar as a masked Aadhaar. The Aadhaar is then verified with DigiLocker: consent, DigiLocker in the phone's browser, and the result asked for every 3 seconds for up to 2 minutes while the sheet is open, when the app returns to the foreground, and on "I've finished in DigiLocker". It replaces the Aadhaar OTP, which the identity provider switched off. Needs the API's DigiLocker endpoints, built in parallel |
+| Owner identity cards | The PAN is required and may be given by its number alone (a photo is optional); an Aadhaar card is optional, with its number checked as typed and a photo or PDF of a masked Aadhaar. The Aadhaar is then verified with DigiLocker: consent, DigiLocker in the phone's browser, and the result asked for every 3 seconds for up to 2 minutes while the sheet is open, when the app returns to the foreground, and on "I've finished in DigiLocker". It replaces the Aadhaar OTP, which the identity provider switched off |
+| Owner bank account | From the application page and owner Profile: holder's name, account number typed twice and IFSC, checked on the phone for form, then saved and checked with the bank by the API; the result is shown as verified (with the name at the bank), not found or not checked yet (`GET`, `PUT /owner/bank-account`) |
+| Vehicles | My vehicles in Profile: add by registration number (checked with the RTO by the API), choose a size when the RC does not give one, rename, make default, remove; each refusal has its own text. Review and book lists the vehicles with the default chosen and sends `vehicle_id`; without a vehicle it asks to add one (and still books if the API allows). Bookings show the vehicle's number, make, model and colour, to the customer and the owner |
+| Gate by vehicle number | The attendant's gate and the owner's check-in screen take a vehicle number instead of a code, for check-in and check-out; when a number matches several bookings, the person chooses one from a list (reference, facility, times) and the number is sent again with it |
+| Car pool size | A car pool's largest vehicle (compact, sedan, SUV, large) in the facility editor |
 | Facility editor | Create a facility (details, location, booking mode, payments, amenities); add spaces and rates per vehicle type; set opening hours; submit for review; see why it was not approved and submit again. A facility in review is locked |
 | Pay online | A "Pay ₹…" button on a booking waiting for payment; Razorpay checkout opened with the order our API creates; the booking is confirmed only when our API confirms the payment; clear outcomes for paid, failed, window closed, still confirming, and paid after the hold ran out (space released, refund on its way); the checkout window closes itself when the hold ends. On a test server the payment is simulated |
 | Profile | Name, phone, email, sign out, delete account (`DELETE /me`; needs the API endpoint, built in parallel) |
@@ -77,6 +81,8 @@ What QR and OTP check-in need, in order:
 | A rate cannot be removed once set, only changed | The API has no call to remove a rate |
 | No facility photos | The API has no image upload |
 | Owner earnings entries show times in India's zone | An entry carries no facility |
+| No "Scan number plate" yet: the vehicle number is typed at the gate | Plate reading is behind `PlateReader` (`lib/core/scanning/plate_reader.dart`, with the plate-number rules tested), but taking a still photo for text recognition needs a camera package that is not approved, so no reader is wired and the button is hidden |
+| The bookings a vehicle number matches are listed in India's time zone | The list the API sends carries no time zone |
 
 ## Later versions
 

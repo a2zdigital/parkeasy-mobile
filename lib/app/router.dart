@@ -17,6 +17,7 @@ import 'package:app/features/booking/ui/choose_time_screen.dart';
 import 'package:app/features/booking/ui/review_screen.dart';
 import 'package:app/features/gate/ui/gate_screen.dart';
 import 'package:app/features/notifications/ui/activity_screen.dart';
+import 'package:app/features/owner/ui/bank_account_screen.dart';
 import 'package:app/features/owner/ui/facility_form_screen.dart';
 import 'package:app/features/owner/ui/facility_screen.dart';
 import 'package:app/features/owner/ui/hours_form_screen.dart';
@@ -42,6 +43,8 @@ import 'package:app/features/support/ui/help_screen.dart';
 import 'package:app/features/support/ui/legal_screen.dart';
 import 'package:app/features/support/ui/new_ticket_screen.dart';
 import 'package:app/features/support/ui/ticket_screen.dart';
+import 'package:app/features/vehicles/ui/add_vehicle_screen.dart';
+import 'package:app/features/vehicles/ui/my_vehicles_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -248,10 +251,26 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
+      // Outside the tabs: opened from Profile and from booking review.
+      GoRoute(
+        path: Routes.vehicles,
+        builder: (context, state) => const MyVehiclesScreen(),
+        routes: [
+          GoRoute(
+            path: 'add',
+            builder: (context, state) => const AddVehicleScreen(),
+          ),
+        ],
+      ),
       GoRoute(
         path: Routes.owner,
         builder: (context, state) =>
             const BrandChrome(child: OwnerApplicationScreen()),
+      ),
+      // Outside the owner tabs, so an applicant can give it too.
+      GoRoute(
+        path: Routes.ownerBankAccount,
+        builder: (context, state) => const BankAccountScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>

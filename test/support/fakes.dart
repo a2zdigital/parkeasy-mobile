@@ -10,6 +10,7 @@ import 'package:app/core/payment/checkout_launcher.dart';
 import 'package:app/core/platform/external_link_opener.dart';
 import 'package:app/core/platform/secure_screen.dart';
 import 'package:app/core/push/push_messaging.dart';
+import 'package:app/core/scanning/plate_reader.dart';
 import 'package:app/core/scanning/qr_scanner.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
@@ -434,5 +435,17 @@ class FakeLinkOpener implements ExternalLinkOpener {
   Future<bool> open(Uri url) async {
     opened.add(url);
     return opens;
+  }
+}
+
+/// The plate camera: returns [next] as the numbers read (null = backed out).
+class FakePlateReader implements PlateReader {
+  List<String>? next;
+  int reads = 0;
+
+  @override
+  Future<List<String>?> read(BuildContext context) async {
+    reads++;
+    return next;
   }
 }

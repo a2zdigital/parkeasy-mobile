@@ -7,6 +7,7 @@ import 'package:app/core/platform/external_link_opener.dart';
 import 'package:app/core/platform/secure_screen.dart';
 import 'package:app/core/providers.dart';
 import 'package:app/core/push/push_messaging.dart';
+import 'package:app/core/scanning/plate_reader.dart';
 import 'package:app/core/scanning/qr_scanner.dart';
 import 'package:app/features/owner/state/aadhaar_digilocker_notifier.dart';
 import 'package:dio/dio.dart';
@@ -34,6 +35,8 @@ class Harness {
     http.stubs['/notifications/unread-count'] = unreadJson(0);
     // The owner application screen lists its documents; none by default.
     http.stubs['/owner/application/documents'] = {'data': <Object?>[]};
+    // Booking review lists the customer's vehicles; none by default.
+    http.stubs['/vehicles'] = {'data': <Object?>[]};
   }
 
   final FakeHttpAdapter http;
@@ -44,6 +47,10 @@ class Harness {
   final FakeQrScanner scanner;
   final FakeSecureScreen secureScreen;
   final FakeLinkOpener links;
+
+  /// The plate camera. None by default, as in the app today; set it before
+  /// the app starts to offer "Scan number plate".
+  FakePlateReader? plates;
 
   /// How many times the DigiLocker check waited between two questions.
   int digilockerWaits = 0;
@@ -57,6 +64,8 @@ class Harness {
     locationServiceProvider.overrideWithValue(location),
     pushMessagingProvider.overrideWithValue(push),
     qrScannerProvider.overrideWithValue(scanner),
+    if (plates case final plates?)
+      plateReaderProvider.overrideWithValue(plates),
     secureScreenProvider.overrideWithValue(secureScreen),
     externalLinkOpenerProvider.overrideWithValue(links),
     // The DigiLocker check never waits in real time.
@@ -534,4 +543,38 @@ Map<String, dynamic> optionsJson() => {
     'default_timezone': 'Asia/Kolkata',
     'currency': 'INR',
   },
+};
+
+const vehicleId = '01M4JQZ0VEH1C1E000000000V1';
+
+/// A customer's vehicle as the API sends it.
+Map<String, dynamic> vehicleJson({
+  String id = vehicleId,
+  String number = 'KA 01 AB 1234',
+  String? nickname,
+  bool isDefault = true,
+  String? sizeClass = 'compact',
+  String sizeSource = 'rc',
+  String? vehicleType = 'car',
+}) => {
+  'id': id,
+  'registration_number': number,
+  'nickname': nickname,
+  'is_default': isDefault,
+  'size_class': sizeClass,
+  'size_label': 'Compact',
+  'size_source': sizeSource,
+  'vehicle_type': vehicleType,
+  'maker': 'Maruti',
+  'model': 'Swift',
+  'colour': 'White',
+  'fuel': 'Petrol',
+  'seat_capacity': 5,
+  'rc_valid_until': '2035-03-31',
+  'verified_at': '2026-11-01T10:00:00Z',
+  'created_at': '2026-11-01T10:00:00Z',
+};
+
+Map<String, dynamic> apiError(String code, {Map<String, Object?>? details}) => {
+  'error': {'code': code, 'message': 'Refused.', 'details': ?details},
 };

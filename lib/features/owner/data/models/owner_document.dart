@@ -44,9 +44,11 @@ abstract class OwnerDocument with _$OwnerDocument {
     required String id,
     @JsonKey(unknownEnumValue: OwnerDocumentType.unknown)
     required OwnerDocumentType type,
-    required String fileName,
-    required String mimeType,
-    required int sizeBytes,
+
+    /// Null for a PAN sent as its number alone, without a photo.
+    String? fileName,
+    String? mimeType,
+    int? sizeBytes,
     String? url,
     @JsonKey(unknownEnumValue: DocumentScanStatus.unknown)
     @Default(DocumentScanStatus.clean)

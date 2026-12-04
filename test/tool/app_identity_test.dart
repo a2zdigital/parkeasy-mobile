@@ -101,6 +101,18 @@ void main() {
 
       expect(checkTypedNames(root, _identity), isEmpty);
     });
+
+    test('is not looked for in git-ignored files, but is in tracked ones', () {
+      final init = Process.runSync('git', ['-C', root.path, 'init', '-q']);
+      expect(init.exitCode, 0);
+      write('.gitignore', 'android/key.properties\n');
+      write('android/key.properties', 'storeFile=/keys/acmepark-upload.jks\n');
+      write('android/app/signing.txt', 'Acme Park\n');
+
+      expect(checkTypedNames(root, _identity), [
+        contains('android/app/signing.txt:1'),
+      ]);
+    });
   });
 
   test('a former name is found in any spelling', () {

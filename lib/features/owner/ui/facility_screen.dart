@@ -490,7 +490,7 @@ class _PropertyDocuments extends ConsumerWidget {
                   const Gap.md(),
                   Expanded(
                     child: Text(
-                      document.fileName,
+                      document.fileName ?? document.documentNumber ?? '',
                       style: text.body,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,

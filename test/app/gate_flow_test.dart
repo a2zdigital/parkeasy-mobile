@@ -67,8 +67,11 @@ void main() {
   });
 
   group('attendant', () {
-    Future<Harness> atGate(WidgetTester tester) async {
-      final h = Harness(token: validToken());
+    Future<Harness> atGate(
+      WidgetTester tester, {
+      FakePlateReader? plates,
+    }) async {
+      final h = Harness(token: validToken())..plates = plates;
       h.http.stubs['/gate/facilities'] = {
         'data': [
           {'id': facilityId, 'name': 'MG Road Metro Parking'},
@@ -124,6 +127,124 @@ void main() {
       expect(out.path, '/gate/check-out');
       // A scanned pass is sent exactly as scanned.
       expect(body(out), {'code': checkOutPass});
+      expect(find.text('BK-K2M5XCN4 checked out.'), findsOneWidget);
+    });
+
+    testWidgets('checks a car in by its number, choosing between bookings', (
+      tester,
+    ) async {
+      final h = await atGate(tester);
+      // No plate camera in this build: typing only.
+      await tester.tap(find.text('Vehicle number').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Scan number plate'), findsNothing);
+
+      h.http.respond(409, {
+        'error': {
+          'code': 'VEHICLE_HAS_SEVERAL_BOOKINGS',
+          'message': 'Several.',
+          'details': {
+            'bookings': [
+              {
+                'id': 'b-early',
+                'reference': 'BK-EARLY001',
+                'parking_lot_name': 'MG Road Metro Parking',
+                'start_at': '2026-11-02T04:30:00Z',
+                'end_at': '2026-11-02T06:30:00Z',
+              },
+              {
+                'id': 'b-late',
+                'reference': 'BK-LATE0002',
+                'parking_lot_name': 'MG Road Metro Parking',
+                'start_at': '2026-11-02T10:30:00Z',
+                'end_at': '2026-11-02T12:30:00Z',
+              },
+            ],
+          },
+        },
+      });
+      h.http.respond(200, {
+        'data': bookingJson(
+          reference: 'BK-LATE0002',
+          checkedInAt: '2026-11-02T04:35:00Z',
+        ),
+      });
+      await tester.enterText(find.byType(TextField), 'ka 01-ab 1234');
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Check in'));
+      await tester.pumpAndSettle();
+
+      expect(writes(h).single.path, '/gate/check-in');
+      expect(body(writes(h).single), {'vehicle_number': 'KA01AB1234'});
+      expect(find.text('Which booking?'), findsOneWidget);
+      expect(find.text('BK-EARLY001'), findsOneWidget);
+      expect(find.textContaining('Mon 2 Nov, 4:00 PM'), findsOneWidget);
+
+      await tester.tap(find.text('BK-LATE0002'));
+      await tester.pumpAndSettle();
+
+      expect(body(writes(h).last), {
+        'vehicle_number': 'KA01AB1234',
+        'booking_id': 'b-late',
+      });
+      expect(find.text('BK-LATE0002 checked in.'), findsOneWidget);
+    });
+
+    testWidgets('a number with no booking is explained', (tester) async {
+      final h = await atGate(tester);
+      await tester.tap(find.text('Vehicle number').first);
+      await tester.pumpAndSettle();
+
+      h.http.respond(404, {
+        'error': {'code': 'VEHICLE_BOOKING_NOT_FOUND', 'message': 'No.'},
+      });
+      await tester.enterText(find.byType(TextField), 'KA01AB1234');
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Check in'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('No booking at your facilities matches'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('reads the plate, then checks out by its number', (
+      tester,
+    ) async {
+      final plates = FakePlateReader();
+      final h = await atGate(tester, plates: plates);
+      await tester.tap(find.text('Check out').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Vehicle number').first);
+      await tester.pumpAndSettle();
+
+      plates.next = const [];
+      await tester.tap(find.text('Scan number plate'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('No number plate could be read'), findsOne);
+
+      plates.next = const ['KA01AB1234'];
+      await tester.tap(find.text('Scan number plate'));
+      await tester.pumpAndSettle();
+      // Filled in to be checked, not sent yet.
+      expect(find.text('KA01AB1234'), findsOneWidget);
+      expect(writes(h), isEmpty);
+
+      h.http
+        ..respond(200, {
+          'data': bookingJson(
+            status: 'parked',
+            checkedInAt: '2026-11-02T04:35:00Z',
+          ),
+        })
+        ..respond(200, {'data': bookingJson(status: 'completed')});
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Check out'));
+      await tester.pumpAndSettle();
+      expect(writes(h).last.path, '/gate/check-out/verify');
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Confirm check-out'));
+      await tester.pumpAndSettle();
+
+      expect(writes(h).last.path, '/gate/check-out');
+      expect(body(writes(h).last), {'vehicle_number': 'KA01AB1234'});
       expect(find.text('BK-K2M5XCN4 checked out.'), findsOneWidget);
     });
 

@@ -76,7 +76,7 @@ void main() {
     await start(tester, h);
 
     expect(find.text('What happens next'), findsOneWidget);
-    expect(find.text('Add your Aadhaar and PAN cards'), findsOneWidget);
+    expect(find.text('Add your PAN card'), findsOneWidget);
     expect(find.text('Application approved'), findsOneWidget);
   });
 

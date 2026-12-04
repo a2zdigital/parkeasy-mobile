@@ -77,9 +77,11 @@ class OwnerDocumentsNotifier
 
   /// Returns whether the document was saved. Afterwards, saved or not, the
   /// picker's copy of the file is deleted from the app's cache.
+  ///
+  /// Without a [file], only a PAN can be sent: by its number alone.
   Future<bool> upload(
     OwnerDocumentType type,
-    PickedFile file, {
+    PickedFile? file, {
     String? expiresOn,
     String? parkingLotId,
     String? documentNumber,
@@ -108,13 +110,25 @@ class OwnerDocumentsNotifier
   Future<bool> _upload(
     OwnerDocumentsState current,
     OwnerDocumentType type,
-    PickedFile file, {
+    PickedFile? file, {
     String? expiresOn,
     String? parkingLotId,
     String? documentNumber,
     String? identityKind,
     String? dateOfBirth,
   }) async {
+    if (file == null) {
+      if (type != OwnerDocumentType.identity ||
+          identityKind != 'pan' ||
+          documentNumber == null) {
+        return false;
+      }
+      return _run(current, () async {
+        await ref
+            .read(ownerRepositoryProvider)
+            .addPanNumber(documentNumber, dateOfBirth: dateOfBirth);
+      });
+    }
     if (file.sizeBytes > maxUploadBytes) {
       state = AsyncData(
         OwnerDocumentsState(

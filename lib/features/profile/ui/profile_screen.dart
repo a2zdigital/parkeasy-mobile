@@ -101,6 +101,13 @@ class ProfileScreen extends ConsumerWidget {
                   title: l10n.profileEdit,
                   onTap: editProfile,
                 ),
+                if (!user.isOwner)
+                  AppListRow(
+                    icon: Icons.directions_car_outlined,
+                    title: l10n.profileVehicles,
+                    subtitle: l10n.profileVehiclesHint,
+                    onTap: () => context.push(Routes.vehicles),
+                  ),
                 // Only for someone an owner made a gate attendant.
                 if (!user.isOwner && hasGate)
                   AppListRow(
@@ -114,6 +121,13 @@ class ProfileScreen extends ConsumerWidget {
                     icon: Icons.description_outlined,
                     title: l10n.profileDocuments,
                     onTap: () => context.push(Routes.ownerProfileDocuments),
+                  ),
+                if (user.isOwner)
+                  AppListRow(
+                    icon: Icons.account_balance_outlined,
+                    title: l10n.profileBankAccount,
+                    subtitle: l10n.profileBankAccountHint,
+                    onTap: () => context.push(Routes.ownerBankAccount),
                   ),
                 if (user.isOwner)
                   AppListRow(

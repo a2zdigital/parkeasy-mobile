@@ -22,11 +22,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// The owner's two identity cards: Aadhaar and PAN. Each is added with its
-/// number, which is checked as it is typed; a wrong number is not sent and
-/// the owner is asked to verify it. The server checks it again, and its
-/// identity verification service confirms whether it is genuine: a PAN at
-/// once, an Aadhaar when the owner shares it from DigiLocker.
+/// The owner's identity cards: the PAN, which is required, and an Aadhaar,
+/// which is optional. Each is added with its number, which is checked as it
+/// is typed; a wrong number is not sent and the owner is asked to verify it.
+/// The server checks it again, and its identity verification service
+/// confirms whether it is genuine: a PAN at once (by its number alone; a
+/// photo is optional), an Aadhaar when the owner shares it from DigiLocker.
 class IdentityCardsSection extends ConsumerWidget {
   const IdentityCardsSection({
     required this.canRemove,
@@ -36,8 +37,8 @@ class IdentityCardsSection extends ConsumerWidget {
 
   final bool canRemove;
 
-  /// Called right after the owner saves the second card, so the screen can
-  /// move on (to the home page).
+  /// Called right after the owner saves a card once the PAN is in, so the
+  /// screen can move on (to the home page).
   final VoidCallback? onComplete;
 
   static String cardLabel(AppLocalizations l10n, IdentityCardKind kind) =>
@@ -60,10 +61,13 @@ class IdentityCardsSection extends ConsumerWidget {
     return null;
   }
 
-  /// Whether the identity service confirmed both cards.
-  static bool allVerified(List<OwnerDocument> documents) => IdentityCardKind
-      .values
-      .every((kind) => cardOf(documents, kind)?.identityStatus == 'verified');
+  /// Whether the required card, the PAN, has been added.
+  static bool requiredAdded(List<OwnerDocument> documents) =>
+      cardOf(documents, IdentityCardKind.pan) != null;
+
+  /// Whether the identity service confirmed the required card, the PAN.
+  static bool requiredVerified(List<OwnerDocument> documents) =>
+      cardOf(documents, IdentityCardKind.pan)?.identityStatus == 'verified';
 
   /// Whether the owner can still verify this Aadhaar card with DigiLocker:
   /// the identity service has not confirmed it, and staff are not already
@@ -81,7 +85,9 @@ class IdentityCardsSection extends ConsumerWidget {
     final confirmed = await showConfirmDialog(
       context,
       title: l10n.documentRemoveTitle,
-      body: l10n.documentRemoveBody(document.fileName),
+      body: l10n.documentRemoveBody(
+        document.fileName ?? document.documentNumber ?? '',
+      ),
       confirmLabel: l10n.documentRemove,
       cancelLabel: l10n.actionCancel,
       isDestructive: true,
@@ -126,10 +132,7 @@ class IdentityCardsSection extends ConsumerWidget {
         if (!context.mounted) return;
       }
     }
-    final both = IdentityCardKind.values.every(
-      (kind) => cardOf(documents(), kind) != null,
-    );
-    if (both) onComplete?.call();
+    if (requiredAdded(documents())) onComplete?.call();
   }
 
   @override
@@ -179,9 +182,21 @@ class IdentityCardsSection extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(cardLabel(l10n, kind), style: text.body),
+                            if (kind == IdentityCardKind.aadhaar &&
+                                card == null)
+                              Text(
+                                l10n.identityOptional,
+                                style: text.bodySmall.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
                             Text(
                               card == null
                                   ? l10n.identityNotAdded
+                                  : card.fileName == null
+                                  ? l10n.identityAddedNumberOnly(
+                                      card.documentNumber ?? '',
+                                    )
                                   : l10n.identityAddedNumber(
                                       card.documentNumber ?? '',
                                     ),
@@ -265,7 +280,8 @@ class IdentityCardsSection extends ConsumerWidget {
 
 /// Number and file for one card. "Save card" checks the number first and
 /// asks the owner to verify it when it is wrong; nothing is sent until it is
-/// right and a file is chosen.
+/// right and, for an Aadhaar, a file is chosen. A PAN may be sent by its
+/// number alone.
 class _IdentityCardSheet extends ConsumerStatefulWidget {
   const _IdentityCardSheet({required this.kind});
 
@@ -333,13 +349,15 @@ class _IdentityCardSheetState extends ConsumerState<_IdentityCardSheet> {
     }
   }
 
+  bool get _fileRequired => widget.kind == IdentityCardKind.aadhaar;
+
   Future<void> _save() async {
     setState(() {
       _checked = true;
-      _fileMissing = _file == null;
+      _fileMissing = _fileRequired && _file == null;
     });
     final file = _file;
-    if (!_numberOk || file == null) return;
+    if (!_numberOk || _fileMissing) return;
     if (_needsDateOfBirth && _dateOfBirth == null) return;
 
     setState(() => _saving = true);
@@ -456,6 +474,13 @@ class _IdentityCardSheetState extends ConsumerState<_IdentityCardSheet> {
                     : l10n.identityFileChosen(_file!.name),
                 onPressed: _saving ? null : _pick,
               ),
+              if (!_fileRequired) ...[
+                const Gap.xs(),
+                Text(
+                  l10n.identityPanPhotoOptional,
+                  style: text.bodySmall.copyWith(color: colors.textSecondary),
+                ),
+              ],
               if (_fileMissing) ...[
                 const Gap.xs(),
                 Text(

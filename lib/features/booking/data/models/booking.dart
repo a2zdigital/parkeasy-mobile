@@ -13,6 +13,37 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'booking.freezed.dart';
 part 'booking.g.dart';
 
+/// The vehicle a booking was made for, as the booking keeps it (it stays
+/// even if the customer removes the vehicle). The owner sees it too, to
+/// match the car at the gate; only the customer gets its [id].
+@freezed
+abstract class BookingVehicle with _$BookingVehicle {
+  const BookingVehicle._();
+
+  const factory BookingVehicle({
+    String? id,
+    required String registrationNumber,
+    String? sizeClass,
+    String? maker,
+    String? model,
+    String? colour,
+  }) = _BookingVehicle;
+
+  factory BookingVehicle.fromJson(Map<String, dynamic> json) =>
+      _$BookingVehicleFromJson(json);
+
+  /// Maker, model and colour, such as "Maruti Swift, White"; null when the
+  /// RC said none of them.
+  String? get description {
+    final name = [maker, model].nonNulls.where((p) => p.trim().isNotEmpty);
+    final parts = [
+      if (name.isNotEmpty) name.join(' '),
+      if (colour case final colour? when colour.trim().isNotEmpty) colour,
+    ];
+    return parts.isEmpty ? null : parts.join(', ');
+  }
+}
+
 /// A booking as the API reports it. The owner sees the same shape; it never carries the customer's identity.
 @freezed
 abstract class Booking with _$Booking {
@@ -30,6 +61,9 @@ abstract class Booking with _$Booking {
     @Default(false) bool paymentRequired,
     required BookingLotRef parkingLot,
     required String vehicleType,
+
+    /// The vehicle booked for; null for a booking made without one.
+    BookingVehicle? vehicle,
 
     /// The numbered bay given to this booking; null where any space will do.
     String? spaceLabel,
