@@ -83,3 +83,8 @@ class OwnerEarningEntriesNotifier extends CursorListNotifier<EarningEntry> {
   Future<CursorPage<EarningEntry>> fetchPage(String? cursor) =>
       ref.read(ownerRepositoryProvider).earningEntries(cursor: cursor);
 }
+
+/// India's states and union territories, for the address's state list.
+final indianStatesProvider = FutureProvider.autoDispose<List<String>>(
+  (ref) => ref.watch(ownerRepositoryProvider).states(),
+);

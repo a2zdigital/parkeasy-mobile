@@ -38,7 +38,7 @@ Tokens · OTP codes · phone numbers and emails · payment details · full reque
 
 ### What exists today
 
-No key is in the project. The Razorpay SDK is installed, and it needs none from us: the public key ID arrives from our API with each order and is passed straight to the checkout window (`lib/core/payment`); the key secret and the webhook secret exist only on the API server. The Firebase SDK is installed for push; its configuration files are not in the repository, and without them push stays off. There is no Maps SDK.
+No key is in the project. The Razorpay SDK is installed, and it needs none from us: the public key ID arrives from our API with each order and is passed straight to the checkout window (`lib/core/payment`); the key secret and the webhook secret exist only on the API server. The Firebase SDK is installed for push; its configuration files are not in the repository, and without them push stays off. The Google Maps SDK is installed for the facility pin; its client key is not in the repository: `android/secrets.properties` (`MAPS_API_KEY`, into the manifest through `manifestPlaceholders`) and `ios/Flutter/Secrets.xcconfig` (into `Info.plist` as `GMSApiKey`, read in `AppDelegate`), both git-ignored, with tracked `.example` files. Without them the map step says the map is unavailable. Setup and restrictions: [google-maps-setup.md](../sop/google-maps-setup.md).
 
 | When this is added | The key goes |
 |---|---|

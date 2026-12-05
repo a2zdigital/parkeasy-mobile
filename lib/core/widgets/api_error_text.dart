@@ -16,6 +16,8 @@ extension ApiErrorText on AppLocalizations {
       errorRateLimited(failure.retryAfter!.inSeconds),
     ApiErrorCode.rateLimited => errorRateLimitedNoTime,
     ApiErrorCode.accountSuspended => errorSuspended,
+    ApiErrorCode.pincodeNotFound => errPincodeNotFound,
+    ApiErrorCode.pincodeLookupUnavailable => errPincodeLookupUnavailable,
     ApiErrorCode.bankAccountCheckLimitReached =>
       errBankAccountCheckLimitReached,
     ApiErrorCode.vehicleNumberInvalid => errVehicleNumberInvalid,

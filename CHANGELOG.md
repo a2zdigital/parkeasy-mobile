@@ -6,6 +6,9 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- **owner:** A facility's address: the PIN code fills the state (chosen from a list of India's states and union territories) and lists its places for the city, with "Other" to type one; an unknown PIN code, or a lookup that is down, lets the owner choose the state and type the city. Needs the API's `GET /places/states` and `GET /places/pincodes/{pincode}`.
+- **owner:** The facility's location is one required step, "Pin your facility's entrance": a Google map opens on the PIN code's area with a pin in the middle; move the map under it, or use your current location, and confirm. Without a Google Maps key on the build the step says the map is unavailable and the phone's location can still be used.
+- **owner:** GST is simpler and plainly optional: one GSTIN field and "Check GSTIN" (no legal name; the API matches the business name with the GST records), with the result shown right there: verified with the legal name from the records, rejected with the reason (correct it and check again), or not checked yet ("We'll check it again; you can carry on"). The same form is in the application's optional section, open to applicants, and in Profile > GST. The optional section is titled "Optional — you can skip these" and never holds back the steps or approval.
 - **owner:** The PAN step asks for the name as printed on the PAN (filled in with the account's name) and the date of birth, when the API asks for them, and sends them with "Check PAN". A field the API refuses is explained under that field. Needs the API's `name_on_pan` and `meta.identity.pan_asks_name_on_pan`.
 - **owner:** After the business details are sent, the application is a guided checklist with one action at a time: 1. PAN (type the number and "Check PAN"; a photo is optional) with the check's result shown right there (verified; not verified with the reason, to correct and send again; or not checked yet, retried automatically), and 2. Bank account. Aadhaar and GST are folded under "Optional". The bottom button says what is next: finish the steps, correct the step that failed, "Waiting for approval…" (checked every 5 seconds), then "Add your first facility".
 - **owner:** The bank account screen shows the result after a save (masked number, IFSC, the name at the bank) with "Continue" back to the checklist and "Change account"; an account the bank does not have keeps the form open.
@@ -79,6 +82,7 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 - **tooling:** `tool/check.dart` no longer fails the app-name check on Windows line endings.
 
 ### Changed
+- **owner:** Google Maps replaces the OpenStreetMap map (`flutter_map` and `latlong2` removed, `google_maps_flutter` added). The facility form no longer searches Google Maps by name or offers "Set on map", "Find from address" and "Adjust coordinates".
 - **owner:** A PAN that was sent now always shows as sent. The app did not recognise the masked PAN the API sends back (`XXXXXX234F`), so the card stayed "Not added yet" with no message. The API's own words about a number (for example an Aadhaar that fails its check) now show under the field.
 - **owner:** Only the PAN card is required now, and it can be given by its number alone (a photo is optional). The Aadhaar card is marked optional.
 - **brand:** The launch screen shows the full logo, the mark above the wordmark, on navy (Android 11 and below, and iOS). Android 12 and above, which allows only an icon in the centre, show the wordmark at the bottom. The welcome screen then plays the logo in: the mark grows in, the wordmark is uncovered, the tagline and buttons rise, in 1.2 seconds, once; with reduced motion it all shows at once. The welcome screen no longer sets the name in a font: it uses the drawn wordmark.
@@ -115,6 +119,7 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 - **project:** The app's display name has a single source (`app_identity.json`); the check fails if the name is typed anywhere in code.
 
 ### Changed
+- **owner:** Google Maps replaces the OpenStreetMap map (`flutter_map` and `latlong2` removed, `google_maps_flutter` added). The facility form no longer searches Google Maps by name or offers "Set on map", "Find from address" and "Adjust coordinates".
 - **owner:** Removed the Profile shortcut that duplicated the Bookings tab.
 - **auth:** Route users into separate customer and owner navigation shells using backend-confirmed roles; hide Owner Area from customer Profile and keep pending applicants in the application flow.
 - **profile:** Distinguish invalid email syntax from email addresses rejected by the API, such as an address already in use.

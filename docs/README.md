@@ -79,6 +79,7 @@ Working documentation for everyone who builds or tests the app. It is versioned 
 |---|---|
 | [onboarding.md](sop/onboarding.md) | Setting up for the first time |
 | [feature-development.md](sop/feature-development.md) | Starting any ticket |
+| [google-maps-setup.md](sop/google-maps-setup.md) | Adding the Google Maps SDK key and restricting it |
 
 ## Design
 

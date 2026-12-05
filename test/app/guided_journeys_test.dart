@@ -83,7 +83,7 @@ void main() {
     expect(find.text('Check PAN'), findsOneWidget);
     expect(find.text('Add bank account'), findsOneWidget);
     // Aadhaar and GST are folded away as optional.
-    expect(find.text('Optional: Aadhaar and GST'), findsOneWidget);
+    expect(find.text('Optional — you can skip these'), findsOneWidget);
     expect(find.text('Aadhaar card'), findsNothing);
     final waiting = tester.widget<PrimaryButton>(
       find.widgetWithText(PrimaryButton, 'Finish the steps above'),

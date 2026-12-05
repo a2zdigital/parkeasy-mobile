@@ -6,6 +6,7 @@ import 'package:app/core/auth/token_store.dart';
 import 'package:app/core/config/app_config.dart';
 import 'package:app/core/files/picked_file.dart';
 import 'package:app/core/location/location_service.dart';
+import 'package:app/core/maps/location_picker.dart';
 import 'package:app/core/payment/checkout_launcher.dart';
 import 'package:app/core/platform/external_link_opener.dart';
 import 'package:app/core/platform/secure_screen.dart';
@@ -447,5 +448,35 @@ class FakePlateReader implements PlateReader {
   Future<List<String>?> read(BuildContext context) async {
     reads++;
     return next;
+  }
+}
+
+/// The map: a plain surface. Each tap moves the map by 0.001 degrees north
+/// and east, as if the owner dragged it.
+class FakeMapView implements MapView {
+  static const surface = ValueKey('fake-map');
+
+  MapPoint? lastCenter;
+
+  @override
+  Widget build({
+    required MapPoint center,
+    required double zoom,
+    required ValueChanged<MapPoint> onMoved,
+  }) {
+    lastCenter = center;
+    var current = center;
+    return GestureDetector(
+      key: surface,
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        current = (
+          latitude: current.latitude + 0.001,
+          longitude: current.longitude + 0.001,
+        );
+        onMoved(current);
+      },
+      child: const SizedBox.expand(),
+    );
   }
 }

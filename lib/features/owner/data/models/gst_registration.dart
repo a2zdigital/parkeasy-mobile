@@ -3,7 +3,7 @@ class GstRegistration {
   const GstRegistration({
     required this.id,
     required this.gstin,
-    required this.legalName,
+    this.legalName,
     required this.stateCode,
     required this.status,
     this.rejectionReason,
@@ -16,7 +16,7 @@ class GstRegistration {
       GstRegistration(
         id: json['id'] as String,
         gstin: json['gstin'] as String,
-        legalName: json['legal_name'] as String,
+        legalName: json['legal_name'] as String?,
         stateCode: json['state_code'] as String,
         status: GstRegistrationStatus.from(json['status'] as String?),
         rejectionReason: json['rejection_reason'] as String?,
@@ -27,7 +27,9 @@ class GstRegistration {
 
   final String id;
   final String gstin;
-  final String legalName;
+
+  /// The legal name the owner typed; null when only the GSTIN was sent.
+  final String? legalName;
   final String stateCode;
   final GstRegistrationStatus status;
   final String? rejectionReason;

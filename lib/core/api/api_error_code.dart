@@ -86,6 +86,10 @@ enum ApiErrorCode {
   onsiteCollectionNotAllowed('ONSITE_COLLECTION_NOT_ALLOWED'),
   onsiteCollectionExists('ONSITE_COLLECTION_EXISTS'),
 
+  // Places
+  pincodeNotFound('PINCODE_NOT_FOUND'),
+  pincodeLookupUnavailable('PINCODE_LOOKUP_UNAVAILABLE'),
+
   // Finance
   bankAccountCheckLimitReached('BANK_ACCOUNT_CHECK_LIMIT_REACHED'),
 

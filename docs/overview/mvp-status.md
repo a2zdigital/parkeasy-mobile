@@ -22,7 +22,7 @@ Last updated: 2026-12-03.
 | Vehicles | My vehicles in Profile: add by registration number (checked with the RTO by the API), choose a size when the RC does not give one, rename, make default, remove; each refusal has its own text. Review and book lists the vehicles with the default chosen and sends `vehicle_id`; without a vehicle it asks to add one (and still books if the API allows). Bookings show the vehicle's number, make, model and colour, to the customer and the owner |
 | Gate by vehicle number | The attendant's gate and the owner's check-in screen take a vehicle number instead of a code, for check-in and check-out; when a number matches several bookings, the person chooses one from a list (reference, facility, times) and the number is sent again with it |
 | Car pool size | A car pool's largest vehicle (compact, sedan, SUV, large) in the facility editor |
-| Facility editor | Create a facility (details, location, booking mode, payments, amenities); add spaces and rates per vehicle type; set opening hours; submit for review; see why it was not approved and submit again. A facility in review is locked |
+| Facility editor | Create a facility (details; address with the PIN code filling the state from a list and the city from its places, or typed when the PIN code is unknown; a required pin on a Google map, moved under a fixed centre pin or set from the phone's location, "Map unavailable" without a Maps key; booking mode, payments, amenities); add spaces and rates per vehicle type; set opening hours; submit for review; see why it was not approved and submit again. A facility in review is locked |
 | Pay online | A "Pay ₹…" button on a booking waiting for payment; Razorpay checkout opened with the order our API creates; the booking is confirmed only when our API confirms the payment; clear outcomes for paid, failed, window closed, still confirming, and paid after the hold ran out (space released, refund on its way); the checkout window closes itself when the hold ends. On a test server the payment is simulated |
 | Profile | Name, phone, email, sign out, delete account (`DELETE /me`; needs the API endpoint, built in parallel) |
 | Under everything | Loading, empty and error states; no-network handling; a refused token signs out; text scales to 200% |
@@ -77,7 +77,6 @@ What QR and OTP check-in need, in order:
 | Bookings are one list, newest first, not split into upcoming and past | The split needs a filter the API does not offer yet |
 | A notification about a booking opens it as the customer's booking, except a new request, which opens the owner's view. An owner tapping "booking confirmed" or "cancelled" for their facility sees "couldn't find that booking" | Notifications do not say whether they are for the customer or the owner |
 | The owner area has no dashboard; it opens on all bookings | Owners can see automatically approved bookings as well as legacy requests |
-| A facility's location is still typed as latitude and longitude | Facility location picking is separate from customer place search and still needs a map workflow |
 | A rate cannot be removed once set, only changed | The API has no call to remove a rate |
 | No facility photos | The API has no image upload |
 | Owner earnings entries show times in India's zone | An entry carries no facility |

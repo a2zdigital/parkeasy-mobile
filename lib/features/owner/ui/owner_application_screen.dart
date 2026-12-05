@@ -11,7 +11,6 @@ import 'package:app/core/widgets/api_error_text.dart';
 import 'package:app/core/widgets/app_banner.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_card.dart';
-import 'package:app/core/widgets/app_list_row.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/app_text_field.dart';
 import 'package:app/core/widgets/secure_area.dart';
@@ -30,6 +29,7 @@ import 'package:app/features/owner/state/owner_application_notifier.dart';
 import 'package:app/features/owner/state/owner_documents_notifier.dart';
 import 'package:app/features/owner/ui/identity_cards_section.dart';
 import 'package:app/features/owner/ui/owner_documents_section.dart';
+import 'package:app/features/owner/ui/owner_gst_screen.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -429,17 +429,10 @@ class _ChecklistState extends ConsumerState<_Checklist> {
                 canRemove: true,
                 kinds: [IdentityCardKind.aadhaar],
               ),
-              const Gap.sm(),
-              AppListGroup(
-                children: [
-                  AppListRow(
-                    icon: Icons.receipt_long_outlined,
-                    title: l10n.gstTitle,
-                    subtitle: l10n.profileGstHint,
-                    onTap: () => context.push(Routes.ownerGst),
-                  ),
-                ],
-              ),
+              const Gap.lg(),
+              Text(l10n.ownerOptionalGstTitle, style: context.text.h3),
+              const Gap.xs(),
+              const GstStep(),
             ],
             if (!allDone && pan$ != _StepState.failed) ...[
               const Gap.lg(),

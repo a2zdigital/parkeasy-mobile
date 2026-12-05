@@ -82,6 +82,7 @@ class ApiException implements Exception {
     ApiErrorCode.network ||
     ApiErrorCode.paymentProviderUnavailable ||
     ApiErrorCode.rcCheckUnavailable ||
+    ApiErrorCode.pincodeLookupUnavailable ||
     ApiErrorCode.timeout ||
     ApiErrorCode.serviceUnavailable ||
     ApiErrorCode.internalError ||

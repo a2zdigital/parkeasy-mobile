@@ -36,6 +36,18 @@ fun releaseSigningProblem(): String? {
     return null
 }
 
+// The Google Maps SDK client key, from android/secrets.properties
+// (git-ignored; copy android/secrets.properties.example). Never in this file
+// or the manifest. Without it the app builds, and the map step says the map
+// is unavailable. Setup and key restrictions: docs/sop/google-maps-setup.md.
+val secretsPropertiesFile = rootProject.file("secrets.properties")
+val secretsProperties =
+    Properties().apply {
+        if (secretsPropertiesFile.exists()) {
+            secretsPropertiesFile.inputStream().use { load(it) }
+        }
+    }
+
 android {
     namespace = "com.swanlabstechnologies.viramo"
     compileSdk = flutter.compileSdkVersion
@@ -59,6 +71,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["mapsApiKey"] = secretsProperties.getProperty("MAPS_API_KEY", "")
     }
 
     signingConfigs {

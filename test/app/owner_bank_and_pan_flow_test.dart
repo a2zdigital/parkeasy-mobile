@@ -1,5 +1,6 @@
 import 'package:app/app/app.dart';
 import 'package:app/core/widgets/app_buttons.dart';
+import 'package:app/features/owner/data/models/gst_registration.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -298,7 +299,7 @@ void main() {
     tester,
   ) async {
     final h = await atChecklist(tester);
-    await tester.tap(find.text('Optional: Aadhaar and GST'));
+    await tester.tap(find.text('Optional — you can skip these'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add Aadhaar card'));
     await tester.pumpAndSettle();
@@ -397,5 +398,118 @@ void main() {
       find.text('The name on this PAN does not match your account.'),
       findsOneWidget,
     );
+  });
+
+  group('GST, optional', () {
+    final gstin = '29ABCPE1234F1Z${gstinCheckCharacter('29ABCPE1234F1Z')}';
+
+    Map<String, dynamic> gstJson(
+      String status, {
+      String? reason,
+      String? legalName,
+    }) => {
+      'id': 'g1',
+      'gstin': gstin,
+      'legal_name': null,
+      'state_code': '29',
+      'status': status,
+      'rejection_reason': reason,
+      'service_status': 'active',
+      'service_legal_name': legalName,
+      'name_matches': status == 'verified',
+    };
+
+    Future<Harness> atGst(WidgetTester tester) async {
+      final h = await atChecklist(tester);
+      await tester.tap(find.text('Optional — you can skip these'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Check GSTIN'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('GST registration (optional)'), findsOneWidget);
+      // Optional: it never holds the steps back (the button is unchanged).
+      expect(find.text('Finish the steps above'), findsOneWidget);
+      return h;
+    }
+
+    testWidgets('an applicant sends only the GSTIN and sees it verified', (
+      tester,
+    ) async {
+      final h = await atGst(tester);
+      final verified = gstJson('verified', legalName: 'ASHA PARKING LLP');
+      h.http.respond(201, {'data': verified});
+      h.http.stubs['/owner/gst-registrations'] = {
+        'data': [verified],
+      };
+      await tester.enterText(find.byType(TextField).last, gstin.toLowerCase());
+      await tester.tap(find.text('Check GSTIN'));
+      await tester.pumpAndSettle();
+
+      final sent = writes(h).single;
+      expect(sent.path, '/owner/gst-registrations');
+      expect(sent.data, {'gstin': gstin});
+      expect(find.text('Verified: ASHA PARKING LLP'), findsOneWidget);
+      expect(find.text('Check GSTIN'), findsNothing);
+      expect(find.text("Add another state's GSTIN"), findsOneWidget);
+    });
+
+    testWidgets('a rejected GSTIN shows why and can be sent again', (
+      tester,
+    ) async {
+      final h = await atGst(tester);
+      final rejected = gstJson(
+        'rejected',
+        reason: 'This GSTIN is cancelled in the GST records.',
+      );
+      h.http.respond(201, {'data': rejected});
+      h.http.stubs['/owner/gst-registrations'] = {
+        'data': [rejected],
+      };
+      await tester.enterText(find.byType(TextField).last, gstin);
+      await tester.tap(find.text('Check GSTIN'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('This GSTIN is cancelled in the GST records.'),
+        findsOneWidget,
+      );
+      expect(find.text('Check GSTIN'), findsOneWidget);
+
+      // A field the API refuses is explained under the field.
+      h.http.respond(422, {
+        'error': {
+          'code': 'VALIDATION_FAILED',
+          'message': 'Invalid.',
+          'details': {
+            'gstin': ['This GSTIN is already registered.'],
+          },
+        },
+      });
+      await tester.ensureVisible(find.text('Check GSTIN'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, gstin);
+      await tester.tap(find.text('Check GSTIN'));
+      await tester.pumpAndSettle();
+      expect(writes(h).last.path, '/owner/gst-registrations');
+      expect(find.text('This GSTIN is already registered.'), findsOneWidget);
+    });
+
+    testWidgets('a GSTIN not checked yet lets the owner carry on', (
+      tester,
+    ) async {
+      final h = await atGst(tester);
+      final pending = gstJson('pending');
+      h.http.respond(201, {'data': pending});
+      h.http.stubs['/owner/gst-registrations'] = {
+        'data': [pending],
+      };
+      await tester.enterText(find.byType(TextField).last, gstin);
+      await tester.tap(find.text('Check GSTIN'));
+      await tester.pumpAndSettle();
+      expect(find.text("We'll check it again; you can carry on."), findsOne);
+    });
   });
 }

@@ -79,4 +79,4 @@ These copies exist today so a screen can guide the person before the API answers
 
 | What | Where | Why |
 |---|---|---|
-| OpenStreetMap tile URL `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | `lib/core/maps/location_picker.dart` (`mapTileLayerProvider`) | The OSM tile usage policy does not allow heavy production use of the volunteer tile servers. Fine for the closed test; switch to a commercial OSM-based tile provider before public launch ([ADR-0002](../adr/0002-technology-stack.md)) |
+| Google Maps SDK key for release (Android: release SHA-1; iOS: bundle ID) | `android/secrets.properties`, `ios/Flutter/Secrets.xcconfig` (untracked) | Each build type needs its own restricted key ([google-maps-setup.md](../sop/google-maps-setup.md)) |

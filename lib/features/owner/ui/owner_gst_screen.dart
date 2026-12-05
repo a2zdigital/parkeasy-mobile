@@ -1,3 +1,4 @@
+import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
@@ -21,64 +22,71 @@ final ownerGstRegistrationsProvider =
       (ref) => ref.watch(ownerRepositoryProvider).gstRegistrations(),
     );
 
-/// An owner adds a GSTIN for each state they have facilities in. The platform
-/// checks it; once verified, GST is added to bookings at those facilities.
-class OwnerGstScreen extends ConsumerStatefulWidget {
+/// GST registration, optional: one GSTIN field, checked by the API against
+/// the GST records. Profile > GST and the application's optional section
+/// show the same [GstStep].
+class OwnerGstScreen extends StatelessWidget {
   const OwnerGstScreen({super.key});
 
   @override
-  ConsumerState<OwnerGstScreen> createState() => _OwnerGstScreenState();
+  Widget build(BuildContext context) => AppScaffold(
+    title: context.l10n.gstTitle,
+    body: const Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [Gap.md(), GstStep(), Gap.xl()],
+    ),
+  );
 }
 
-class _OwnerGstScreenState extends ConsumerState<OwnerGstScreen> {
+/// The registrations already sent, each with its result, and the GSTIN
+/// form when there is none yet, the last one was rejected, or the owner
+/// asks to add another state's.
+class GstStep extends ConsumerStatefulWidget {
+  const GstStep({super.key});
+
+  @override
+  ConsumerState<GstStep> createState() => _GstStepState();
+}
+
+class _GstStepState extends ConsumerState<GstStep> {
   final _gstin = TextEditingController();
-  final _name = TextEditingController();
   bool _busy = false;
+  bool _adding = false;
   String? _error;
   String? _gstinError;
-  bool _sent = false;
 
   @override
   void dispose() {
     _gstin.dispose();
-    _name.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
     final l10n = context.l10n;
     final gstin = _gstin.text.trim().toUpperCase();
-    final name = _name.text.trim();
     final problem = gstinProblem(gstin);
     setState(() {
       _error = null;
-      _sent = false;
       _gstinError = problem == null
           ? null
           : gstinProblemText(l10n, problem, gstin.length);
     });
-    if (_gstinError != null || name.length < 2) {
-      if (name.length < 2) setState(() => _error = l10n.gstNameRequired);
-      return;
-    }
+    if (_gstinError != null) return;
     setState(() => _busy = true);
     try {
-      await ref
-          .read(ownerRepositoryProvider)
-          .addGstRegistration(gstin: gstin, legalName: name);
+      await ref.read(ownerRepositoryProvider).addGstRegistration(gstin: gstin);
       if (!mounted) return;
       _gstin.clear();
-      _name.clear();
       setState(() {
         _busy = false;
-        _sent = true;
+        _adding = false;
       });
       ref.invalidate(ownerGstRegistrationsProvider);
     } on ApiException catch (failure) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _gstinError = failure.fieldErrors['gstin']?.first;
+        _gstinError = failure.fieldErrors['gstin']?.firstOrNull;
         _error = _gstinError == null ? l10n.describe(failure) : null;
       });
     }
@@ -87,41 +95,56 @@ class _OwnerGstScreenState extends ConsumerState<OwnerGstScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final text = context.text;
+    final colors = context.colors;
     final registrations = ref.watch(ownerGstRegistrationsProvider);
+    final items = registrations.valueOrNull ?? const <GstRegistration>[];
+    final showForm =
+        registrations.hasValue &&
+        (items.isEmpty ||
+            items.first.status == GstRegistrationStatus.rejected ||
+            _adding);
 
-    return AppScaffold(
-      title: l10n.gstTitle,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(l10n.gstIntro, style: context.text.bodySmall),
-          const Gap.md(),
-          registrations.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, _) => AppBanner(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          l10n.gstOptionalIntro,
+          style: text.bodySmall.copyWith(color: colors.textSecondary),
+        ),
+        const Gap.md(),
+        ...registrations.when(
+          loading: () => const [SkeletonCard()],
+          error: (error, _) => [
+            AppBanner(
               tone: StatusTone.danger,
               message: error is ApiException
-                  ? l10n.describe(error)
+                  ? (error.code == ApiErrorCode.forbidden
+                        ? l10n.gstApplyFirst
+                        : l10n.describe(error))
                   : l10n.gstLoadFailed,
             ),
-            data: (items) => items.isEmpty
-                ? Text(l10n.gstNone, style: context.text.bodySmall)
-                : Column(
-                    children: [
-                      for (final item in items) ...[
-                        _RegistrationCard(item: item),
-                        const Gap.sm(),
-                      ],
-                    ],
-                  ),
-          ),
-          const Gap.lg(),
-          Text(l10n.gstAddTitle, style: context.text.h3),
-          const Gap.sm(),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextAction(
+                label: l10n.actionTryAgain,
+                onPressed: () => ref.invalidate(ownerGstRegistrationsProvider),
+              ),
+            ),
+          ],
+          data: (items) => [
+            for (final item in items) ...[
+              _RegistrationCard(item: item),
+              const Gap.sm(),
+            ],
+          ],
+        ),
+        if (showForm) ...[
           AppTextField(
             label: l10n.gstGstin,
             controller: _gstin,
             errorText: _gstinError,
+            hintText: l10n.gstGstinHint,
             textCapitalization: TextCapitalization.characters,
             // Letters and digits only, shown in capitals, never more than 15.
             inputFormatters: [
@@ -130,30 +153,26 @@ class _OwnerGstScreenState extends ConsumerState<OwnerGstScreen> {
               const _UpperCase(),
             ],
             enabled: !_busy,
-          ),
-          const Gap.sm(),
-          AppTextField(
-            label: l10n.gstLegalName,
-            controller: _name,
-            textCapitalization: TextCapitalization.words,
-            enabled: !_busy,
+            onSubmitted: (_) => _submit(),
           ),
           if (_error != null) ...[
             const Gap.sm(),
             AppBanner(tone: StatusTone.danger, message: _error!),
           ],
-          if (_sent) ...[
-            const Gap.sm(),
-            AppBanner(tone: StatusTone.success, message: l10n.gstSent),
-          ],
-          const Gap.md(),
-          PrimaryButton(
-            label: l10n.gstSubmit,
-            isLoading: _busy,
+          const Gap.sm(),
+          SecondaryButton(
+            label: l10n.gstCheck,
             onPressed: _busy ? null : _submit,
           ),
-        ],
-      ),
+        ] else if (registrations.hasValue)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextAction(
+              label: l10n.gstAddAnother,
+              onPressed: () => setState(() => _adding = true),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -166,30 +185,29 @@ class _RegistrationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final status = switch (item.status) {
-      GstRegistrationStatus.verified => l10n.gstVerified,
-      GstRegistrationStatus.rejected => l10n.gstRejected,
-      _ when item.nameMatches == false => l10n.gstNameMismatch(
-        item.serviceLegalName ?? '',
+    final (tone, message) = switch (item.status) {
+      GstRegistrationStatus.verified => (
+        StatusTone.success,
+        switch (item.serviceLegalName ?? item.legalName) {
+          final name? => l10n.gstVerifiedAs(name),
+          null => l10n.gstVerified,
+        },
       ),
-      _ => l10n.gstPending,
+      GstRegistrationStatus.rejected => (
+        StatusTone.danger,
+        item.rejectionReason ?? l10n.gstRejected,
+      ),
+      _ => (StatusTone.warning, l10n.gstCheckingLater),
     };
     return AppCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(item.gstin, style: context.text.h3),
           const Gap.xs(),
-          Text(
-            '${item.legalName} · ${l10n.gstState(item.stateCode)}',
-            style: context.text.bodySmall,
-          ),
-          const Gap.xs(),
-          Text(status, style: context.text.bodySmall),
-          if (item.rejectionReason != null) ...[
-            const Gap.xs(),
-            Text(item.rejectionReason!, style: context.text.bodySmall),
-          ],
+          Text(l10n.gstState(item.stateCode), style: context.text.bodySmall),
+          const Gap.sm(),
+          AppBanner(tone: tone, message: message),
         ],
       ),
     );

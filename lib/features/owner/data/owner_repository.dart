@@ -22,6 +22,7 @@ import 'package:app/features/owner/data/models/parking_lot_input.dart';
 import 'package:app/features/owner/data/models/parking_lot_options.dart';
 import 'package:app/features/owner/data/models/parking_owner.dart';
 import 'package:app/features/owner/data/models/parking_space.dart';
+import 'package:app/features/owner/data/models/pincode_details.dart';
 import 'package:app/features/parking_lot/data/models/allocation_mode.dart';
 import 'package:app/features/parking_lot/data/models/inventory_pool.dart';
 import 'package:app/features/parking_lot/data/models/rate_type.dart';
@@ -303,17 +304,34 @@ class OwnerRepository {
         .toList();
   }
 
-  Future<GstRegistration> addGstRegistration({
-    required String gstin,
-    required String legalName,
-  }) async => GstRegistration.fromJson(
-    ApiClient.object(
-      await _api.post(
-        '/owner/gst-registrations',
-        body: {'gstin': gstin, 'legal_name': legalName},
-      ),
-    ),
-  );
+  /// Only the GSTIN is needed: the API compares the business name with the
+  /// GST records itself.
+  Future<GstRegistration> addGstRegistration({required String gstin}) async =>
+      GstRegistration.fromJson(
+        ApiClient.object(
+          await _api.post('/owner/gst-registrations', body: {'gstin': gstin}),
+        ),
+      );
+
+  // Addresses --------------------------------------------------------------
+
+  /// India's states and union territories, alphabetically. A facility's
+  /// state must be one of them.
+  Future<List<String>> states() async {
+    final data = (await _api.get('/places/states'))['data'];
+    return [
+      if (data is List)
+        for (final name in data)
+          if (name is String) name,
+    ];
+  }
+
+  /// The state and places of a 6-digit pincode. Throws `PINCODE_NOT_FOUND`,
+  /// or `PINCODE_LOOKUP_UNAVAILABLE` when the data cannot be reached.
+  Future<PincodeDetails> pincode(String pincode) async =>
+      PincodeDetails.fromJson(
+        ApiClient.object(await _api.get('/places/pincodes/$pincode')),
+      );
 
   // Facility editing -------------------------------------------------------
 

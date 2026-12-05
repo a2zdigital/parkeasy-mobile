@@ -11,7 +11,6 @@ import 'package:app/core/scanning/plate_reader.dart';
 import 'package:app/core/scanning/qr_scanner.dart';
 import 'package:app/features/owner/state/aadhaar_digilocker_notifier.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'fakes.dart';
@@ -37,6 +36,20 @@ class Harness {
     http.stubs['/owner/application/documents'] = {'data': <Object?>[]};
     // The application checklist reads the bank account; none by default.
     http.stubs['/owner/bank-account'] = {'data': null};
+    // GST is optional; none by default.
+    http.stubs['/owner/gst-registrations'] = {'data': <Object?>[]};
+    // Addresses: the state list, and one PIN code that is known.
+    http.stubs['/places/states'] = {
+      'data': ['Karnataka', 'Kerala', 'Tamil Nadu'],
+    };
+    http.stubs['/places/pincodes/560001'] = {
+      'data': {
+        'pincode': '560001',
+        'state': 'Karnataka',
+        'district': 'Bengaluru',
+        'cities': ['Bengaluru', 'Bangalore GPO', 'Shivajinagar'],
+      },
+    };
     // Booking review lists the customer's vehicles; none by default.
     http.stubs['/vehicles'] = {'data': <Object?>[]};
   }
@@ -49,6 +62,11 @@ class Harness {
   final FakeQrScanner scanner;
   final FakeSecureScreen secureScreen;
   final FakeLinkOpener links;
+
+  final FakeMapView maps = FakeMapView();
+
+  /// Whether this build has a Google Maps key. Set before the app starts.
+  bool mapsAvailable = true;
 
   /// The plate camera. None by default, as in the app today; set it before
   /// the app starts to offer "Scan number plate".
@@ -75,7 +93,10 @@ class Harness {
       (_) async => digilockerWaits++,
     ),
     // Never reach the OpenStreetMap tile servers from tests.
-    mapTileLayerProvider.overrideWithValue(const SizedBox.shrink()),
+    // The map is drawn by a stand-in; a key is "configured" unless a test
+    // says otherwise.
+    mapViewProvider.overrideWithValue(maps),
+    mapsAvailableProvider.overrideWith((ref) async => mapsAvailable),
     apiClientProvider.overrideWith(
       (ref) => ApiClient(
         dio: Dio()..httpClientAdapter = http,

@@ -1,37 +1,83 @@
-import 'package:app/core/config/app_identity.dart';
-import 'package:app/core/motion/motion.dart';
+import 'package:app/core/location/location_service.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/widgets/app_buttons.dart';
+import 'package:app/core/widgets/state_views.dart';
 import 'package:app/l10n/l10n.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 /// A point on the map, in degrees.
 typedef MapPoint = ({double latitude, double longitude});
 
-/// The OpenStreetMap tile layer, following the OSM tile usage policy
-/// (operations.osmfoundation.org/policies/tiles): the standard tile URL,
-/// an identifying User-Agent (the app ID), at most zoom 19, tiles cached on
-/// the device (flutter_map's built-in cache honours the server's cache
-/// headers), only what the owner looks at is loaded (no prefetching), and
-/// the attribution always shown on the map ([OsmAttribution]).
-///
-/// Overridden in tests, which must not reach the tile servers.
-final mapTileLayerProvider = Provider<Widget>(
-  (ref) => TileLayer(
-    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    // Identifies the app to OpenStreetMap in the User-Agent.
-    userAgentPackageName: appApplicationId,
-    maxZoom: 19,
-  ),
-);
+/// Whether the Google Maps SDK has a key on this build. The key is a client
+/// key injected at build time from untracked files
+/// (docs/sop/google-maps-setup.md); without it the map is never opened, as
+/// the SDK would stop the app.
+final mapsAvailableProvider = FutureProvider<bool>((ref) async {
+  if (kIsWeb ||
+      (defaultTargetPlatform != TargetPlatform.android &&
+          defaultTargetPlatform != TargetPlatform.iOS)) {
+    return false;
+  }
+  try {
+    return await const MethodChannel(
+          'app/maps',
+        ).invokeMethod<bool>('isConfigured') ??
+        false;
+  } on Object {
+    return false;
+  }
+});
 
-/// Opens a full-screen map with a pin at [start]. The owner drags the pin
-/// (or taps the map) to the exact spot and confirms. Returns the confirmed
-/// point, or null when they back out.
+/// Draws the map. Behind an interface so tests draw a stand-in, as the real
+/// map needs the platform.
+abstract interface class MapView {
+  /// A map centred on [center]. [onMoved] gets the new centre whenever the
+  /// owner moves the map.
+  Widget build({
+    required MapPoint center,
+    required double zoom,
+    required ValueChanged<MapPoint> onMoved,
+  });
+}
+
+final mapViewProvider = Provider<MapView>((ref) => const GoogleMapView());
+
+class GoogleMapView implements MapView {
+  const GoogleMapView();
+
+  @override
+  Widget build({
+    required MapPoint center,
+    required double zoom,
+    required ValueChanged<MapPoint> onMoved,
+  }) => GoogleMap(
+    initialCameraPosition: CameraPosition(
+      target: LatLng(center.latitude, center.longitude),
+      zoom: zoom,
+    ),
+    rotateGesturesEnabled: false,
+    tiltGesturesEnabled: false,
+    myLocationButtonEnabled: false,
+    mapToolbarEnabled: false,
+    onCameraMove: (camera) => onMoved((
+      latitude: camera.target.latitude,
+      longitude: camera.target.longitude,
+    )),
+  );
+}
+
+/// Opens the "pin your facility's entrance" map at [start]. The pin stays in
+/// the middle; the owner moves the map under it, or uses the phone's
+/// location, and confirms. Returns the confirmed point, or null.
+///
+/// [startIsKnown] is true when [start] is the facility itself (a saved
+/// pin); otherwise it is only the area, and the owner must move the map or
+/// use their location before confirming.
 Future<MapPoint?> pickLocationOnMap(
   BuildContext context, {
   required MapPoint start,
@@ -51,9 +97,6 @@ class LocationPickerScreen extends ConsumerStatefulWidget {
   });
 
   final MapPoint start;
-
-  /// False when [start] is only a default area, not the facility: the map
-  /// opens further out and says so.
   final bool startIsKnown;
 
   @override
@@ -62,33 +105,42 @@ class LocationPickerScreen extends ConsumerStatefulWidget {
 }
 
 class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
-  static const pinKey = ValueKey('location-pin');
-  static const double _pinSize = AppSize.mapPin;
-
-  late LatLng _point = LatLng(widget.start.latitude, widget.start.longitude);
-  bool _dragging = false;
-
-  /// Counts taps that place the pin, so each placement drops in once.
-  int _drops = 0;
-
-  /// Whether the owner has placed the pin. A pin still on the default
-  /// area (not the facility) cannot be confirmed: that would save the
-  /// area's coordinates for an unrelated facility.
+  late MapPoint _point = widget.start;
   late bool _placed = widget.startIsKnown;
 
-  /// Moves the pin with the finger. Raw pointer events, so the map's own
-  /// pan gesture cannot take the drag; the map holds still meanwhile.
-  void _dragPin(BuildContext markerContext, PointerMoveEvent event) {
-    final camera = MapCamera.of(markerContext);
-    final moved = camera.latLngToScreenOffset(_point) + event.delta;
-    setState(() {
-      _point = camera.screenOffsetToLatLng(moved);
-      _placed = true;
-    });
-  }
+  /// Changes when the map must be moved to a new point (the phone's
+  /// location), so it opens there.
+  int _jumps = 0;
+  bool _locating = false;
+  String? _error;
 
-  void _setDragging(bool dragging) {
-    if (_dragging != dragging) setState(() => _dragging = dragging);
+  Future<void> _usePhone() async {
+    final l10n = context.l10n;
+    setState(() {
+      _locating = true;
+      _error = null;
+    });
+    try {
+      final position = await ref.read(locationServiceProvider).current();
+      if (!mounted) return;
+      setState(() {
+        _locating = false;
+        _point = (latitude: position.latitude, longitude: position.longitude);
+        _placed = true;
+        _jumps++;
+      });
+    } on LocationException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _locating = false;
+        _error = switch (error.failure) {
+          LocationFailure.denied => l10n.facilityLocationDenied,
+          LocationFailure.deniedForever => l10n.facilityLocationDeniedForever,
+          LocationFailure.serviceOff => l10n.facilityLocationServiceOff,
+          LocationFailure.unavailable => l10n.facilityLocationPhoneFailed,
+        };
+      });
+    }
   }
 
   @override
@@ -96,72 +148,58 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
     final l10n = context.l10n;
     final text = context.text;
     final colors = context.colors;
+    final available = ref.watch(mapsAvailableProvider);
     final at =
         '${_point.latitude.toStringAsFixed(6)}, ${_point.longitude.toStringAsFixed(6)}';
+
+    final Widget map = switch (available) {
+      AsyncData(value: true) => Stack(
+        fit: StackFit.expand,
+        children: [
+          KeyedSubtree(
+            key: ValueKey(_jumps),
+            child: ref
+                .watch(mapViewProvider)
+                .build(
+                  center: _point,
+                  zoom: widget.startIsKnown || _jumps > 0 ? 18 : 15,
+                  onMoved: (point) => setState(() {
+                    _point = point;
+                    _placed = true;
+                  }),
+                ),
+          ),
+          // The pin stays in the middle; its tip marks the spot.
+          IgnorePointer(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: AppSize.mapPin),
+                child: Semantics(
+                  label: l10n.mapPickerPin,
+                  child: Icon(
+                    Icons.location_pin,
+                    size: AppSize.mapPin,
+                    color: colors.danger.solid,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      AsyncData() => EmptyState(
+        icon: Icons.map_outlined,
+        title: l10n.mapUnavailableTitle,
+        body: l10n.mapUnavailableBody,
+      ),
+      _ => const Center(child: CircularProgressIndicator()),
+    };
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.mapPickerTitle)),
       body: Column(
         children: [
-          Expanded(
-            child: FlutterMap(
-              options: MapOptions(
-                initialCenter: _point,
-                initialZoom: widget.startIsKnown ? 17 : 12,
-                minZoom: 3,
-                maxZoom: 19,
-                // North stays up; dragging the map is paused while the pin
-                // itself is being dragged.
-                interactionOptions: InteractionOptions(
-                  flags: _dragging
-                      ? InteractiveFlag.none
-                      : InteractiveFlag.all & ~InteractiveFlag.rotate,
-                ),
-                onTap: (_, point) => setState(() {
-                  _point = point;
-                  _placed = true;
-                  _drops++;
-                }),
-              ),
-              children: [
-                ref.watch(mapTileLayerProvider),
-                MarkerLayer(
-                  markers: [
-                    Marker(
-                      point: _point,
-                      width: _pinSize,
-                      height: _pinSize,
-                      // The pin's tip, not its middle, marks the spot.
-                      alignment: Alignment.topCenter,
-                      child: Builder(
-                        builder: (markerContext) => Semantics(
-                          label: l10n.mapPickerPin,
-                          child: Listener(
-                            key: pinKey,
-                            behavior: HitTestBehavior.opaque,
-                            onPointerDown: (_) => _setDragging(true),
-                            onPointerMove: (event) =>
-                                _dragPin(markerContext, event),
-                            onPointerUp: (_) => _setDragging(false),
-                            onPointerCancel: (_) => _setDragging(false),
-                            child: _PinDrop(
-                              key: ValueKey(_drops),
-                              child: Icon(
-                                Icons.location_pin,
-                                size: _pinSize,
-                                color: colors.danger.solid,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const OsmAttribution(),
-              ],
-            ),
-          ),
+          Expanded(child: map),
           SafeArea(
             top: false,
             child: Padding(
@@ -170,21 +208,32 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    widget.startIsKnown
-                        ? l10n.mapPickerHint
-                        : l10n.mapPickerHintNoStart,
+                    _placed ? l10n.mapPickerHint : l10n.mapPickerHintNoStart,
                     style: text.bodySmall.copyWith(color: colors.textSecondary),
                   ),
-                  const Gap.xs(),
-                  Text(l10n.mapPickerAt(at), style: text.body),
+                  if (_placed) ...[
+                    const Gap.xs(),
+                    Text(l10n.mapPickerAt(at), style: text.body),
+                  ],
+                  if (_error != null) ...[
+                    const Gap.xs(),
+                    Text(
+                      _error!,
+                      style: text.bodySmall.copyWith(
+                        color: colors.danger.solid,
+                      ),
+                    ),
+                  ],
                   const Gap.md(),
+                  SecondaryButton(
+                    label: l10n.facilityLocationUsePhone,
+                    onPressed: _locating ? null : _usePhone,
+                  ),
+                  const Gap.sm(),
                   PrimaryButton(
                     label: l10n.mapPickerConfirm,
-                    onPressed: _placed
-                        ? () => Navigator.of(context).pop((
-                            latitude: _point.latitude,
-                            longitude: _point.longitude,
-                          ))
+                    onPressed: _placed && !_locating
+                        ? () => Navigator.of(context).pop(_point)
                         : null,
                   ),
                 ],
@@ -192,41 +241,6 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// "© OpenStreetMap contributors", always visible on the map, as the
-/// OpenStreetMap licence (ODbL) and tile policy require.
-class OsmAttribution extends StatelessWidget {
-  const OsmAttribution({super.key});
-
-  @override
-  Widget build(BuildContext context) => const SimpleAttributionWidget(
-    source: Text('OpenStreetMap contributors'),
-    alignment: Alignment.bottomLeft,
-  );
-}
-
-/// The pin falls the last few pixels into place when it is put down, so the
-/// eye follows where it went. Still with reduced motion.
-class _PinDrop extends StatelessWidget {
-  const _PinDrop({required this.child, super.key});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (reduceMotion(context)) return child;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: AppMotion.base,
-      curve: Curves.easeOutBack,
-      child: child,
-      builder: (context, value, child) => Transform.translate(
-        offset: Offset(0, (1 - value) * -AppSpace.md),
-        child: child,
       ),
     );
   }
