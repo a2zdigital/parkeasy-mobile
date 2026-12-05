@@ -19,6 +19,7 @@ void main() {
     h.http.stubs['/owner/bookings'] = pageJson(const []);
     h.http.stubs[list] = pageJson(const []);
     h.http.stubs['/owner/parking-lot-options'] = optionsJson();
+    h.http.stubs['/places/search'] = {'data': <Object>[]};
     h.http.respond(200, {
       'data': userJson(roles: ['customer', 'owner']),
     });
@@ -26,10 +27,7 @@ void main() {
       ProviderScope(overrides: h.overrides, child: const App()),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Profile'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Owner area'));
-    await tester.pumpAndSettle();
+    expect(find.text('Requests'), findsOneWidget);
     await tester.tap(find.text('Facilities'));
     await tester.pumpAndSettle();
     return h;
@@ -45,6 +43,37 @@ void main() {
     );
     await tester.ensureVisible(field);
     await tester.enterText(field, value);
+  }
+
+  /// Street, then the PIN code, which fills the state and the city.
+  Future<void> fillAddress(WidgetTester tester) async {
+    await fill(tester, 'Street address', '12 MG Road');
+    await fill(tester, 'PIN code', '560001');
+    await tester.pumpAndSettle();
+  }
+
+  /// Opens the map at the PIN code's area, moves it once, and confirms.
+  Future<void> pinOnMap(WidgetTester tester, Harness h) async {
+    h.http.stubs['/places/search'] = {
+      'data': [
+        {
+          'id': 'mg-road',
+          'name': '12 MG Road',
+          'address': '12 MG Road, Bengaluru, Karnataka 560001, India',
+          'latitude': 12.9756,
+          'longitude': 77.605,
+        },
+      ],
+    };
+    final pin = find.text("Pin your facility's entrance");
+    await tester.ensureVisible(pin);
+    await tester.pumpAndSettle();
+    await tester.tap(pin);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(FakeMapView.surface));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Confirm location'));
+    await tester.pumpAndSettle();
   }
 
   testWidgets('creates a facility, sets it up and submits it for review', (
@@ -64,14 +93,13 @@ void main() {
     expect(writes(h), isEmpty);
 
     await fill(tester, 'Facility name', 'MG Road Metro Parking');
-    await fill(tester, 'Street address', '12 MG Road');
-    await fill(tester, 'City', 'Bengaluru');
-    await fill(tester, 'State', 'Karnataka');
-    await fill(tester, 'PIN code', '560001');
-    await fill(tester, 'Latitude', '12.9756');
-    await fill(tester, 'Longitude', '77.605');
-    await tester.ensureVisible(find.text('After I approve'));
-    await tester.tap(find.text('After I approve'));
+    await fillAddress(tester);
+    await pinOnMap(tester, h);
+    await tester.ensureVisible(
+      find.text(
+        "New bookings are approved automatically. The customer's selected payment method determines whether payment is due online or at the facility.",
+      ),
+    );
     await tester.ensureVisible(find.text('CCTV'));
     await tester.tap(find.text('CCTV'));
     await tester.pumpAndSettle();
@@ -89,9 +117,9 @@ void main() {
       'city': 'Bengaluru',
       'state': 'Karnataka',
       'postal_code': '560001',
-      'latitude': 12.9756,
-      'longitude': 77.605,
-      'booking_mode': 'owner_approval',
+      'latitude': 12.9766,
+      'longitude': 77.606,
+      'booking_mode': 'instant',
       'accepts_online_payment': true,
       'accepts_onsite_payment': true,
       'amenities': ['cctv'],
@@ -194,12 +222,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await fill(tester, 'Facility name', 'AB');
-    await fill(tester, 'Street address', '12 MG Road');
-    await fill(tester, 'City', 'Bengaluru');
-    await fill(tester, 'State', 'Karnataka');
-    await fill(tester, 'PIN code', '560001');
-    await fill(tester, 'Latitude', '12.9756');
-    await fill(tester, 'Longitude', '77.605');
+    await fillAddress(tester);
+    await pinOnMap(tester, h);
     h.http.respond(422, {
       'error': {
         'code': 'VALIDATION_FAILED',
@@ -219,6 +243,171 @@ void main() {
     expect(find.text('New facility'), findsOneWidget);
   });
 
+  Future<void> openFacility(WidgetTester tester, Harness h) async {
+    await tester.drag(find.byType(ListView).last, const Offset(0, 300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('MG Road Metro Parking'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> confirmIn(WidgetTester tester, String label) async {
+    await tester.tap(
+      find.descendant(of: find.byType(Dialog), matching: find.text(label)),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a draft can be deleted after confirming', (tester) async {
+    final h = await atFacilities(tester);
+    h.http.stubs[list] = pageJson([facilityJson()['data']]);
+    h.http.stubs[path] = facilityJson();
+    await openFacility(tester, h);
+    expect(find.text('Pause bookings'), findsNothing);
+
+    await tester.dragUntilVisible(
+      find.text('Delete draft'),
+      find.byType(ListView).last,
+      const Offset(0, -200),
+    );
+    await tester.ensureVisible(find.text('Delete draft'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete draft'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete this draft?'), findsOneWidget);
+
+    h.http.respond(204, <String, Object?>{});
+    h.http.stubs[list] = pageJson(const []);
+    await confirmIn(tester, 'Delete draft');
+
+    final deleted = writes(h).single;
+    expect(deleted.method, 'DELETE');
+    expect(deleted.path, path);
+    expect(find.text('No facilities yet'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a live facility can be paused and resumed', (tester) async {
+    final h = await atFacilities(tester);
+    final live = facilityJson(
+      status: 'approved',
+      withPool: true,
+      withHours: true,
+    );
+    h.http.stubs[list] = pageJson([live['data']]);
+    h.http.stubs[path] = live;
+    await openFacility(tester, h);
+    expect(find.text('Delete draft'), findsNothing);
+
+    await tester.dragUntilVisible(
+      find.text('Pause bookings'),
+      find.byType(ListView).last,
+      const Offset(0, -200),
+    );
+    await tester.ensureVisible(find.text('Pause bookings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pause bookings'));
+    await tester.pumpAndSettle();
+    h.http.respond(
+      200,
+      facilityJson(
+        status: 'approved',
+        withPool: true,
+        withHours: true,
+        paused: true,
+      ),
+    );
+    await confirmIn(tester, 'Pause bookings');
+
+    expect(writes(h).last.path, '$path/pause');
+    expect(find.textContaining('Paused.'), findsOneWidget);
+
+    h.http.respond(200, live);
+    await tester.dragUntilVisible(
+      find.text('Resume bookings'),
+      find.byType(ListView).last,
+      const Offset(0, -200),
+    );
+    await tester.ensureVisible(find.text('Resume bookings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Resume bookings'));
+    await tester.pumpAndSettle();
+
+    expect(writes(h).last.path, '$path/resume');
+    expect(find.textContaining('Live.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('clearing a rate stops offering it', (tester) async {
+    final h = await atFacilities(tester);
+    final facility = facilityJson(withPool: true);
+    h.http.stubs[list] = pageJson([facility['data']]);
+    h.http.stubs[path] = facility;
+    await openFacility(tester, h);
+
+    await tester.tap(find.text('40 spaces'));
+    await tester.pumpAndSettle();
+    await fill(tester, 'Rate per day (₹)', '');
+    h.http.respond(200, <String, Object?>{'data': <String, Object?>{}});
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    final ended = writes(h).single;
+    expect(ended.method, 'DELETE');
+    expect(ended.path, '/owner/pools/01M4JQSZT0000000000000POOL/rates/daily');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a car pool sets the largest car it takes', (tester) async {
+    final h = await atFacilities(tester);
+    final facility = facilityJson(withPool: true);
+    h.http.stubs[list] = pageJson([facility['data']]);
+    h.http.stubs[path] = facility;
+    await openFacility(tester, h);
+
+    await tester.tap(find.text('40 spaces'));
+    await tester.pumpAndSettle();
+    expect(find.text('Largest vehicle'), findsOneWidget);
+    final large = find.text('Large (9 seats or more)');
+    await tester.ensureVisible(large);
+    await tester.pumpAndSettle();
+    await tester.tap(large);
+    await tester.pumpAndSettle();
+    h.http.respond(200, <String, Object?>{'data': <String, Object?>{}});
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    final changed = writes(h).single;
+    expect(changed.method, 'PATCH');
+    expect(changed.path, '/owner/pools/01M4JQSZT0000000000000POOL');
+    expect(changed.data, {'largest_vehicle_size': 'large'});
+  });
+
+  testWidgets('a refused delete is explained and the facility stays', (
+    tester,
+  ) async {
+    final h = await atFacilities(tester);
+    h.http.stubs[list] = pageJson([facilityJson()['data']]);
+    h.http.stubs[path] = facilityJson();
+    await openFacility(tester, h);
+
+    await tester.dragUntilVisible(
+      find.text('Delete draft'),
+      find.byType(ListView).last,
+      const Offset(0, -200),
+    );
+    await tester.ensureVisible(find.text('Delete draft'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete draft'));
+    await tester.pumpAndSettle();
+    h.http.respond(409, {
+      'error': {'code': 'INVALID_REVIEW_STATE', 'message': 'Not a draft.'},
+    });
+    await confirmIn(tester, 'Delete draft');
+
+    expect(find.textContaining('in review'), findsWidgets);
+    expect(find.text('MG Road Metro Parking'), findsWidgets);
+  });
+
   testWidgets('finding a booking by its reference at the gate', (tester) async {
     final h = Harness(token: validToken());
     h.http.stubs['/owner/bookings'] = pageJson([bookingJson()]);
@@ -228,10 +417,6 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(overrides: h.overrides, child: const App()),
     );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Profile'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Owner area'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'bk-k2m5xcn4');

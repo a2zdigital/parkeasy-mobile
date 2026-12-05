@@ -28,6 +28,7 @@ enum ApiErrorCode {
   otpAttemptsExceeded('OTP_ATTEMPTS_EXCEEDED'),
   otpDeliveryFailed('OTP_DELIVERY_FAILED'),
   accountSuspended('ACCOUNT_SUSPENDED'),
+  accountClosureNotAllowed('ACCOUNT_CLOSURE_NOT_ALLOWED'),
 
   // Parking
   ownerNotVerified('OWNER_NOT_VERIFIED'),
@@ -38,6 +39,7 @@ enum ApiErrorCode {
   parkingLotUnderReview('PARKING_LOT_UNDER_REVIEW'),
   inventoryPoolExists('INVENTORY_POOL_EXISTS'),
   parkingLotLocationLocked('PARKING_LOT_LOCATION_LOCKED'),
+  invalidRateCombination('INVALID_RATE_COMBINATION'),
 
   // Availability and quote
   parkingLotNotBookable('PARKING_LOT_NOT_BOOKABLE'),
@@ -55,16 +57,59 @@ enum ApiErrorCode {
   cancellationNotAllowed('CANCELLATION_NOT_ALLOWED'),
   checkInNotAllowed('CHECK_IN_NOT_ALLOWED'),
   checkOutNotAllowed('CHECK_OUT_NOT_ALLOWED'),
+  checkInCodeNotFound('CHECK_IN_CODE_NOT_FOUND'),
+  checkOutCodeNotFound('CHECK_OUT_CODE_NOT_FOUND'),
+  gatePassExpired('GATE_PASS_EXPIRED'),
+  alreadyCheckedOut('ALREADY_CHECKED_OUT'),
+  checkInCodeAtCheckOut('CHECK_IN_CODE_AT_CHECK_OUT'),
+  extraTimePaymentRequired('EXTRA_TIME_PAYMENT_REQUIRED'),
+  bookingPaymentRequired('BOOKING_PAYMENT_REQUIRED'),
+  bookingPaymentAmountMismatch('BOOKING_PAYMENT_AMOUNT_MISMATCH'),
+  extraTimeAmountChanged('EXTRA_TIME_AMOUNT_CHANGED'),
+  extraTimeAlreadyCollected('EXTRA_TIME_ALREADY_COLLECTED'),
+
+  // Numbered bays
+  parkingSpaceInUse('PARKING_SPACE_IN_USE'),
+  parkingSpaceUnavailable('PARKING_SPACE_UNAVAILABLE'),
+
+  // Gate attendants
+  attendantNotAllowed('ATTENDANT_NOT_ALLOWED'),
 
   // Payment
   paymentPending('PAYMENT_PENDING'),
   paymentNotRequired('PAYMENT_NOT_REQUIRED'),
   paymentAlreadyCompleted('PAYMENT_ALREADY_COMPLETED'),
+  paymentSignatureInvalid('PAYMENT_SIGNATURE_INVALID'),
   paymentModeNotSupported('PAYMENT_MODE_NOT_SUPPORTED'),
   paymentProviderUnavailable('PAYMENT_PROVIDER_UNAVAILABLE'),
   refundNotAllowed('REFUND_NOT_ALLOWED'),
   onsiteCollectionNotAllowed('ONSITE_COLLECTION_NOT_ALLOWED'),
   onsiteCollectionExists('ONSITE_COLLECTION_EXISTS'),
+
+  // Places
+  pincodeNotFound('PINCODE_NOT_FOUND'),
+  pincodeLookupUnavailable('PINCODE_LOOKUP_UNAVAILABLE'),
+
+  // Finance
+  bankAccountCheckLimitReached('BANK_ACCOUNT_CHECK_LIMIT_REACHED'),
+
+  // Vehicle
+  vehicleNumberInvalid('VEHICLE_NUMBER_INVALID'),
+  vehicleNotFoundAtRto('VEHICLE_NOT_FOUND_AT_RTO'),
+  vehicleRcInactive('VEHICLE_RC_INACTIVE'),
+  vehicleRcExpired('VEHICLE_RC_EXPIRED'),
+  vehicleTypeNotAllowed('VEHICLE_TYPE_NOT_ALLOWED'),
+  vehicleSizeRequired('VEHICLE_SIZE_REQUIRED'),
+  vehicleAlreadyAdded('VEHICLE_ALREADY_ADDED'),
+  vehicleLimitReached('VEHICLE_LIMIT_REACHED'),
+  vehicleLookupLimitReached('VEHICLE_LOOKUP_LIMIT_REACHED'),
+  rcCheckUnavailable('RC_CHECK_UNAVAILABLE'),
+  vehicleNotFound('VEHICLE_NOT_FOUND'),
+  vehicleTypeMismatch('VEHICLE_TYPE_MISMATCH'),
+  vehicleTooLargeForSpace('VEHICLE_TOO_LARGE_FOR_SPACE'),
+  vehicleNotVerified('VEHICLE_NOT_VERIFIED'),
+  vehicleBookingNotFound('VEHICLE_BOOKING_NOT_FOUND'),
+  vehicleHasSeveralBookings('VEHICLE_HAS_SEVERAL_BOOKINGS'),
 
   // Raised by the app, not the API
   network(null),

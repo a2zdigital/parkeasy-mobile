@@ -55,10 +55,12 @@ erDiagram
 |---|---|---|---|
 | `auth` | `OtpChallenge`, `Session`, `User` | — | `UserRole`, `UserStatus` |
 | `parking_lot` | `ParkingLot`, `ParkingLotSummary`, `PoolSummary`, `InventoryPool`, `PoolRate`, `OperatingHour`, `CodeName` | — | `BookingMode`, `RateType`, `AllocationMode` |
-| `booking` | `Availability`, `Quote`, `PriceLine`, `Booking`, `BookingLotRef` | `BookingWindowRequest`, `CreateBookingRequest` | `BookingStatus`, `PaymentMode` |
+| `booking` | `Availability`, `Quote`, `PriceLine`, `Booking`, `BookingVehicle`, `BookingLotRef` | `BookingWindowRequest`, `CreateBookingRequest` | `BookingStatus`, `PaymentMode` |
 | `payment` | `BookingPayment`, `PaymentOrder` | — | `PaymentOrderStatus` |
 | `notifications` | `AppNotification` | — | — (the type is kept as text) |
-| `owner` | `ParkingOwner`, `OwnerParkingLot`, `ParkingLotOptions`, `OnsiteCollectionState`, `OnsiteCollection`, `OwnerEarnings`, `OnlineEarnings`, `OnsiteEarnings`, `EarningEntry` | `OwnerApplicationInput`, `ParkingLotInput`, `OperatingHourInput` | `VerificationStatus`, `ApprovalStatus`, `EarningKind` |
+| `support` | `SupportTicket`, `SupportMessage`, `AppInfo`, `SupportContact`, `AppLinks`, `LegalDocument` | — | `SupportTicketStatus`, `LegalKind` |
+| `owner` | `ParkingOwner`, `OwnerParkingLot`, `ParkingLotOptions`, `OnsiteCollectionState`, `OnsiteCollection`, `OwnerEarnings`, `OnlineEarnings`, `OnsiteEarnings`, `EarningEntry`, `DigilockerStart`, `DigilockerCheck`, `OwnerBankAccount` | `OwnerApplicationInput`, `ParkingLotInput`, `OperatingHourInput` | `VerificationStatus`, `ApprovalStatus`, `EarningKind`, `DigilockerStartStatus`, `DigilockerStatus`, `BankAccountStatus` |
+| `vehicles` | `Vehicle` | — | `VehicleSize` (also a pool's `largestVehicleSize`) |
 
 `search` has no models of its own: it shows `ParkingLotSummary`.
 
@@ -70,6 +72,8 @@ erDiagram
 - **`PaymentOrder.checkout`** is a free-form map because its contents belong to the payment provider. Only the payment feature reads it.
 - **`AppNotification.payload`** is a map; an empty PHP array (`[]`) is read as an empty map. An unknown `type` is still shown with its title and body.
 - **Coordinates** accept a number or a numeric string.
+- **`AppInfo`** does not read the product name the server sends: the app's name comes only from `appDisplayName`. A blank email, phone or link is treated as missing. When `/app/info` fails the app uses `AppInfo.empty` and asks again on the next screen that needs it.
+- **`LegalDocument.body`** is plain text, split into paragraphs at blank lines; it is never rendered as HTML or markdown.
 
 ### Not modelled yet
 

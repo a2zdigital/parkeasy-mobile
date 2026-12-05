@@ -1,0 +1,13 @@
+# Copy to android/key.properties (git-ignored) and fill in the upload key's
+# details. Never commit key.properties or the keystore, and never put the
+# passwords anywhere else in the repository. See docs/process/release.md.
+#
+# Absolute path to the upload keystore, kept outside the repository
+# (a relative path is read from the android/ folder).
+storeFile=/absolute/path/outside/the/repository/upload-keystore.jks
+# The alias given to keytool with -alias.
+keyAlias=upload
+# The keystore's password.
+storePassword=
+# The key's password.
+keyPassword=

@@ -17,6 +17,13 @@
 | Decimal arithmetic | `decimal` | Money is never a `double` |
 | Localisation | `flutter_localizations` + `intl` (ARB files) | Built into Flutter |
 | Payments | `razorpay_flutter`, used only behind `CheckoutLauncher` in `lib/core/payment` | The API's payment provider |
+| Files | `file_picker`, behind `FilePickerService` in `lib/core/files` | Owner documents and facility photos |
+| Device location | `geolocator`, behind `LocationService` in `lib/core/location` | "Use my location" in Explore; foreground only |
+| Maps | `google_maps_flutter` (Google Maps SDK for Android and iOS), behind `MapView` and `pickLocationOnMap` in `lib/core/maps` | Owners pin their facility's entrance (a fixed centre pin the map moves under). Replaced `flutter_map`, `latlong2` and OpenStreetMap tiles on 5 December 2026 (approved by the technical lead). The SDK's client key is injected at build time from untracked files and restricted to the app ([google-maps-setup.md](../sop/google-maps-setup.md)); without it the app builds and the map step says the map is unavailable. |
+| QR codes | `qr_flutter` (show), `mobile_scanner` (scan, behind `QrScanner` in `lib/core/scanning`) | Gate check-in |
+| Push | `firebase_core`, `firebase_messaging`, behind `PushMessaging` in `lib/core/push` | The API sends through FCM; off when the Firebase files are absent ([firebase-setup.md](../sop/firebase-setup.md)) |
+| External links | `url_launcher`, behind `ExternalLinkOpener` in `lib/core/platform`; https pages only, opened in the phone's browser (`LaunchMode.externalApplication`), never a web view inside the app | Aadhaar verification with DigiLocker. Approved by the technical lead on 3 December 2026, after the identity provider switched off its Aadhaar OTP service. Android declares an https `VIEW` intent in `<queries>`; iOS needs no `LSApplicationQueriesSchemes` entry, because the app opens https links without asking `canLaunchUrl` |
+| Number-plate reading | `image_picker` (one photo with the phone's camera) and `google_mlkit_text_recognition` 0.16.0 (text read on the device, nothing sent anywhere), behind `CameraPlateReader` in `lib/core/scanning` | Gate check-in and check-out by vehicle number. Approved by the technical lead on 4 December 2026, after comparing ML Kit with plate-specific SDKs, cloud plate readers and gate cameras. ML Kit needs iOS 15.5, so the iOS minimum is 15.5. The photo is deleted once read; typing the number always works |
 | Tests | `flutter_test`, `mocktail` | No code generation for mocks |
 
 Packages are added when the first feature needs them, not in advance. Each addition follows [dependencies.md](../conventions/dependencies.md).

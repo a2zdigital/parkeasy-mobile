@@ -1,6 +1,7 @@
 import 'package:app/features/parking_lot/data/models/allocation_mode.dart';
 import 'package:app/features/parking_lot/data/models/code_name.dart';
 import 'package:app/features/parking_lot/data/models/pool_rate.dart';
+import 'package:app/features/vehicles/data/models/vehicle_size.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'inventory_pool.freezed.dart';
@@ -16,6 +17,11 @@ abstract class InventoryPool with _$InventoryPool {
     @Default(AllocationMode.pooled)
     AllocationMode allocationMode,
     required int capacity,
+
+    /// The largest car the pool takes (`suv` when the owner has not set
+    /// it); null for a pool that is not for cars.
+    @JsonKey(unknownEnumValue: VehicleSize.unknown)
+    VehicleSize? largestVehicleSize,
     @Default(true) bool isActive,
     @Default(<PoolRate>[]) List<PoolRate> rates,
   }) = _InventoryPool;

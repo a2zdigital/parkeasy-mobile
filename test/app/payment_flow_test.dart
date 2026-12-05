@@ -131,4 +131,80 @@ void main() {
     );
     expect(find.widgetWithText(PrimaryButton, 'Try again'), findsNothing);
   });
+
+  testWidgets(
+    'a payment that arrived after the hold ran out says the space was released and refunded',
+    (tester) async {
+      final h = await atBooking(tester);
+
+      h.http.respond(201, {'data': orderJson(provider: 'fake')});
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Pay ₹80.00'));
+      await tester.pumpAndSettle();
+
+      final expired = bookingJson(status: 'expired', paymentMode: 'online');
+      h.http
+        ..respond(200, {'data': <String, Object?>{}})
+        ..respond(
+          200,
+          paymentJson(
+            orderStatus: 'succeeded',
+            bookingStatus: 'expired',
+            provider: 'fake',
+          ),
+        );
+      h.http.stubs['/bookings/$bookingId'] = {'data': expired};
+      h.http.stubs['/bookings'] = bookingsJson([expired]);
+      await tester.tap(find.text('Simulate a successful payment'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Payment received'), findsNothing);
+      expect(find.text('Booking time ran out'), findsOneWidget);
+      expect(
+        find.text(
+          'Your payment arrived after the booking time ran out, so the space '
+          'was released. We are refunding your payment in full.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(PrimaryButton, 'Try again'), findsNothing);
+
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Back to bookings'));
+      await tester.pumpAndSettle();
+
+      // On the bookings list, not back on the booking.
+      expect(find.text('Booking time ran out'), findsNothing);
+      expect(find.text('Upcoming'), findsOneWidget);
+      expect(find.text('Past'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('the payment service not answering offers "Try again"', (
+    tester,
+  ) async {
+    final h = await atBooking(tester);
+
+    h.http.respond(503, {
+      'error': {
+        'code': 'PAYMENT_PROVIDER_UNAVAILABLE',
+        'message': 'Provider down.',
+      },
+    });
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Pay ₹80.00'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text("The payment service isn't responding. Try again in a moment."),
+      findsOneWidget,
+    );
+
+    h.http.respond(201, {'data': orderJson(provider: 'fake')});
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Try again'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Test server: payments are simulated and no money moves.'),
+      findsOneWidget,
+    );
+  });
 }

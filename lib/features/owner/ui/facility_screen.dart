@@ -1,22 +1,30 @@
 import 'package:app/app/routes.dart';
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
+import 'package:app/core/files/picked_file.dart';
 import 'package:app/core/money/money_format.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/time/facility_time.dart';
+import 'package:app/core/widgets/api_error_text.dart';
 import 'package:app/core/widgets/app_banner.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_card.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
+import 'package:app/core/widgets/confirm_dialog.dart';
 import 'package:app/core/widgets/state_views.dart';
 import 'package:app/features/owner/data/models/approval_status.dart';
+import 'package:app/features/owner/data/models/owner_document.dart';
 import 'package:app/features/owner/data/models/owner_parking_lot.dart';
+import 'package:app/features/owner/state/owner_documents_notifier.dart';
 import 'package:app/features/owner/state/owner_facility_notifier.dart';
+import 'package:app/features/owner/ui/attendants_section.dart';
 import 'package:app/features/owner/ui/facility_form_screen.dart';
 import 'package:app/features/owner/ui/owner_common.dart';
+import 'package:app/features/owner/ui/owner_documents_section.dart';
 import 'package:app/features/parking_lot/data/models/rate_type.dart';
+import 'package:app/features/parking_lot/ui/photo_strip.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,6 +43,10 @@ class FacilityScreen extends ConsumerWidget {
   ) {
     final reason = facility.rejectionReason;
     return switch (facility.approvalStatus) {
+      ApprovalStatus.approved when facility.isPaused => (
+        StatusTone.warning,
+        l10n.facilityPausedNote,
+      ),
       ApprovalStatus.approved => (StatusTone.success, l10n.facilityLiveNote),
       ApprovalStatus.pending => (StatusTone.warning, l10n.facilityPendingNote),
       ApprovalStatus.rejected => (
@@ -121,7 +133,12 @@ class FacilityScreen extends ConsumerWidget {
               const Gap.md(),
               AppBanner(
                 tone: state.justSubmitted ? StatusTone.success : tone,
-                message: state.justSubmitted ? l10n.facilitySubmitted : note,
+                // Approval can be immediate: then say it is live.
+                message:
+                    state.justSubmitted &&
+                        facility.approvalStatus == ApprovalStatus.pending
+                    ? l10n.facilitySubmitted
+                    : note,
               ),
               if (failure != null) ...[
                 const Gap.sm(),
@@ -135,6 +152,10 @@ class FacilityScreen extends ConsumerWidget {
                   onRefresh: () async => ref.invalidate(provider),
                   child: ListView(
                     children: [
+                      if (!state.canEdit && lot.photos.isNotEmpty) ...[
+                        const Gap.md(),
+                        PhotoStrip(photos: lot.photos),
+                      ],
                       _Section(
                         title: l10n.facilityDetails,
                         action: state.canEdit ? l10n.facilityEdit : null,
@@ -197,10 +218,13 @@ class FacilityScreen extends ConsumerWidget {
                                           style: text.h3,
                                         ),
                                       ),
-                                      Text(
-                                        l10n.lotSpaces(pool.capacity),
-                                        style: text.bodySmall.copyWith(
-                                          color: colors.textSecondary,
+                                      Expanded(
+                                        child: Text(
+                                          l10n.lotSpaces(pool.capacity),
+                                          textAlign: TextAlign.end,
+                                          style: text.bodySmall.copyWith(
+                                            color: colors.textSecondary,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -255,10 +279,16 @@ class FacilityScreen extends ConsumerWidget {
                                           style: text.bodySmall,
                                         ),
                                       ),
-                                      Text(
-                                        describeDay(i),
-                                        style: text.bodySmall.copyWith(
-                                          color: colors.textSecondary,
+                                      // Wraps with large text instead
+                                      // of running off the card.
+                                      Expanded(
+                                        flex: 2,
+                                        child: Text(
+                                          describeDay(i),
+                                          textAlign: TextAlign.end,
+                                          style: text.bodySmall.copyWith(
+                                            color: colors.textSecondary,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -268,6 +298,50 @@ class FacilityScreen extends ConsumerWidget {
                             ],
                           ),
                         ),
+                      if (state.canEdit) _PhotoManager(id: id, state: state),
+                      // Sent before the facility is submitted: it is one
+                      // of the things checked for approval.
+                      if (facility.approvalStatus != ApprovalStatus.approved)
+                        _PropertyDocuments(id: id, canAdd: state.canSubmit),
+                      // Until the facility is live: what is done, what is
+                      // missing, and a tap straight to the next step.
+                      if (facility.approvalStatus !=
+                          ApprovalStatus.approved) ...[
+                        const Gap.xl(),
+                        _GoLiveChecklist(
+                          facility: facility,
+                          canEdit: state.canEdit,
+                        ),
+                      ],
+                      if (state.canPause) AttendantsSection(facilityId: id),
+                      if (state.canPause) ...[
+                        const Gap.xl(),
+                        if (facility.isPaused)
+                          SecondaryButton(
+                            label: l10n.facilityResume,
+                            isLoading: state.isBusy,
+                            onPressed: () => ref
+                                .read(provider.notifier)
+                                .setPaused(paused: false),
+                          )
+                        else
+                          SecondaryButton(
+                            label: l10n.facilityPause,
+                            isLoading: state.isBusy,
+                            onPressed: () => _confirmPause(context, ref, id),
+                          ),
+                      ],
+                      if (state.canDelete) ...[
+                        const Gap.xl(),
+                        Center(
+                          child: TextAction(
+                            label: l10n.facilityDelete,
+                            onPressed: state.isBusy
+                                ? null
+                                : () => _confirmDelete(context, ref, id),
+                          ),
+                        ),
+                      ],
                       const Gap.xl(),
                     ],
                   ),
@@ -277,6 +351,294 @@ class FacilityScreen extends ConsumerWidget {
           ),
         );
       },
+    );
+  }
+}
+
+Future<void> _confirmDelete(
+  BuildContext context,
+  WidgetRef ref,
+  String id,
+) async {
+  final l10n = context.l10n;
+  final confirmed = await showConfirmDialog(
+    context,
+    title: l10n.facilityDeleteTitle,
+    body: l10n.facilityDeleteBody,
+    confirmLabel: l10n.facilityDelete,
+    cancelLabel: l10n.actionCancel,
+    isDestructive: true,
+  );
+  if (!confirmed) return;
+  final deleted = await ref.read(ownerFacilityProvider(id).notifier).delete();
+  if (deleted && context.mounted) context.pop();
+}
+
+Future<void> _confirmPause(
+  BuildContext context,
+  WidgetRef ref,
+  String id,
+) async {
+  final l10n = context.l10n;
+  final confirmed = await showConfirmDialog(
+    context,
+    title: l10n.facilityPauseTitle,
+    body: l10n.facilityPauseBody,
+    confirmLabel: l10n.facilityPause,
+    cancelLabel: l10n.actionCancel,
+  );
+  if (confirmed) {
+    await ref.read(ownerFacilityProvider(id).notifier).setPaused(paused: true);
+  }
+}
+
+/// The documents that show the owner may list this facility, such as a
+/// sale deed or a rent agreement.
+class _PropertyDocuments extends ConsumerWidget {
+  const _PropertyDocuments({required this.id, required this.canAdd});
+
+  final String id;
+  final bool canAdd;
+
+  static List<OwnerDocument> of(
+    List<OwnerDocument> documents,
+    String facilityId,
+  ) => [
+    for (final document in documents)
+      if (document.type == OwnerDocumentType.property &&
+          document.parkingLotId == facilityId)
+        document,
+  ];
+
+  Future<void> _add(WidgetRef ref) async {
+    final notifier = ref.read(ownerDocumentsProvider.notifier);
+    final PickedFile? file;
+    try {
+      file = await ref
+          .read(filePickerServiceProvider)
+          .pick(extensions: const ['pdf', 'jpg', 'jpeg', 'png']);
+    } on PickException catch (error) {
+      notifier.pickFailed(error.problem);
+      return;
+    }
+    if (file == null) return;
+    await notifier.upload(OwnerDocumentType.property, file, parkingLotId: id);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final text = context.text;
+    final colors = context.colors;
+    final documents = ref.watch(ownerDocumentsProvider);
+    final state = documents.valueOrNull;
+    final busy = state?.isBusy ?? true;
+    final mine = of(state?.documents ?? const <OwnerDocument>[], id);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Section(
+          title: l10n.propertyDocumentTitle,
+          action: canAdd && !busy ? l10n.propertyDocumentAdd : null,
+          onAction: () => _add(ref),
+        ),
+        Text(
+          l10n.propertyDocumentHint,
+          style: text.bodySmall.copyWith(color: colors.textSecondary),
+        ),
+        const Gap.sm(),
+        if (documents case AsyncError(:final error)) ...[
+          ErrorState(
+            failure: error is ApiException
+                ? error
+                : const ApiException(code: ApiErrorCode.unknown),
+            onRetry: () => ref.invalidate(ownerDocumentsProvider),
+          ),
+        ] else if (state == null)
+          const SkeletonCard()
+        else ...[
+          if (state.problem case final problem?) ...[
+            AppBanner(
+              tone: StatusTone.danger,
+              message: pickProblemText(l10n, problem),
+            ),
+            const Gap.sm(),
+          ],
+          if (state.failure case final failure?) ...[
+            AppBanner(tone: StatusTone.danger, message: l10n.describe(failure)),
+            const Gap.sm(),
+          ],
+          if (state.isBusy)
+            const SkeletonCard()
+          else if (mine.isEmpty)
+            Text(
+              l10n.propertyDocumentEmpty,
+              style: text.body.copyWith(color: colors.textSecondary),
+            ),
+          for (final document in mine) ...[
+            const Gap.sm(),
+            AppCard(
+              child: Row(
+                children: [
+                  ExcludeSemantics(
+                    child: Icon(
+                      Icons.description_outlined,
+                      color: colors.primary,
+                    ),
+                  ),
+                  const Gap.md(),
+                  Expanded(
+                    child: Text(
+                      document.fileName ?? document.documentNumber ?? '',
+                      style: text.body,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ],
+    );
+  }
+}
+
+/// The facility's photos while it can be edited: add, put in order, remove.
+class _PhotoManager extends ConsumerWidget {
+  const _PhotoManager({required this.id, required this.state});
+
+  final String id;
+  final OwnerFacilityState state;
+
+  static const _extensions = ['jpg', 'jpeg', 'png', 'webp'];
+
+  Future<void> _add(WidgetRef ref) async {
+    final notifier = ref.read(ownerFacilityProvider(id).notifier);
+    final PickedFile? file;
+    try {
+      file = await ref
+          .read(filePickerServiceProvider)
+          .pick(extensions: _extensions, images: true);
+    } on PickException catch (error) {
+      notifier.photoPickFailed(error.problem);
+      return;
+    }
+    if (file == null) return;
+    await notifier.addPhoto(file);
+  }
+
+  Future<void> _remove(
+    BuildContext context,
+    WidgetRef ref,
+    String photoId,
+  ) async {
+    final l10n = context.l10n;
+    final confirmed = await showConfirmDialog(
+      context,
+      title: l10n.photoRemoveTitle,
+      body: l10n.photoRemoveBody,
+      confirmLabel: l10n.photoRemove,
+      cancelLabel: l10n.actionCancel,
+      isDestructive: true,
+    );
+    if (confirmed) {
+      await ref.read(ownerFacilityProvider(id).notifier).removePhoto(photoId);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final text = context.text;
+    final colors = context.colors;
+    final photos = state.facility.lot.photos;
+    final notifier = ref.read(ownerFacilityProvider(id).notifier);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Section(
+          title: l10n.photosTitle,
+          action: state.isBusy ? null : l10n.photoAdd,
+          onAction: () => _add(ref),
+        ),
+        Text(
+          l10n.photosHint,
+          style: text.bodySmall.copyWith(color: colors.textSecondary),
+        ),
+        const Gap.sm(),
+        if (state.photoProblem case final problem?) ...[
+          AppBanner(
+            tone: StatusTone.danger,
+            message: pickProblemText(l10n, problem, photo: true),
+          ),
+          const Gap.sm(),
+        ],
+        if (photos.isEmpty)
+          Text(
+            l10n.photosEmpty,
+            style: text.body.copyWith(color: colors.textSecondary),
+          ),
+        for (final (index, photo) in photos.indexed) ...[
+          if (index > 0) const Gap.sm(),
+          AppCard(
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.small),
+                  child: SizedBox(
+                    width: AppSize.photoThumbWidth,
+                    height: AppSize.photoThumbHeight,
+                    child: Image.network(
+                      photo.url,
+                      fit: BoxFit.cover,
+                      semanticLabel: l10n.lotPhoto(index + 1, photos.length),
+                      errorBuilder: (context, _, _) => ColoredBox(
+                        color: colors.surfaceSubtle,
+                        child: Icon(
+                          Icons.image_not_supported_outlined,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const Gap.md(),
+                Expanded(
+                  child: Text(
+                    l10n.lotPhoto(index + 1, photos.length),
+                    style: text.body,
+                  ),
+                ),
+                IconButton(
+                  tooltip: l10n.photoMoveEarlier,
+                  icon: const Icon(Icons.arrow_upward),
+                  onPressed: state.isBusy || index == 0
+                      ? null
+                      : () => notifier.movePhoto(photo.id, -1),
+                ),
+                IconButton(
+                  tooltip: l10n.photoMoveLater,
+                  icon: const Icon(Icons.arrow_downward),
+                  onPressed: state.isBusy || index == photos.length - 1
+                      ? null
+                      : () => notifier.movePhoto(photo.id, 1),
+                ),
+                IconButton(
+                  tooltip: l10n.photoRemove,
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: state.isBusy
+                      ? null
+                      : () => _remove(context, ref, photo.id),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -296,8 +658,137 @@ class _Section extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(child: SectionHeader(title)),
-        if (action != null) TextAction(label: action, onPressed: onAction),
+        if (action != null)
+          // Up to half the row, kept at its end.
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              heightFactor: 1,
+              child: TextAction(label: action, onPressed: onAction),
+            ),
+          ),
       ],
+    );
+  }
+}
+
+/// "Get your parking live": each thing a facility needs before customers
+/// can book it, with the next missing one highlighted and one tap away.
+class _GoLiveChecklist extends ConsumerWidget {
+  const _GoLiveChecklist({required this.facility, required this.canEdit});
+
+  final OwnerParkingLot facility;
+  final bool canEdit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final colors = context.colors;
+    final lot = facility.lot;
+    final id = lot.id;
+    final submitted = facility.approvalStatus == ApprovalStatus.pending;
+
+    final items = <(String, bool, String?)>[
+      (l10n.goLiveDetails, true, null),
+      (l10n.goLiveSpaces, lot.pools.isNotEmpty, Routes.ownerFacilityPool(id)),
+      (
+        l10n.goLivePrices,
+        lot.pools.isNotEmpty &&
+            lot.pools.every((pool) => pool.rates.isNotEmpty),
+        lot.pools.isEmpty
+            ? Routes.ownerFacilityPool(id)
+            : Routes.ownerFacilityPool(id, poolId: lot.pools.first.id),
+      ),
+      (
+        l10n.goLiveHours,
+        lot.operatingHours.isNotEmpty,
+        Routes.ownerFacilityHours(id),
+      ),
+      (l10n.goLivePhotos, lot.photos.isNotEmpty, null),
+      (
+        l10n.goLiveProperty,
+        _PropertyDocuments.of(
+          ref.watch(ownerDocumentsProvider).valueOrNull?.documents ??
+              const <OwnerDocument>[],
+          id,
+        ).isNotEmpty,
+        null,
+      ),
+      (l10n.goLiveSubmit, submitted, null),
+    ];
+    final done = items.where((item) => item.$2).length;
+    final nextIndex = items.indexWhere((item) => !item.$2);
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.goLiveTitle, style: context.text.h3),
+          const Gap.xs(),
+          Text(
+            submitted
+                ? l10n.goLiveWaiting
+                : l10n.goLiveProgress(done, items.length),
+            style: context.text.bodySmall.copyWith(color: colors.textSecondary),
+          ),
+          const Gap.sm(),
+          // A plain bar (not a progress indicator: nothing is loading).
+          ExcludeSemantics(
+            child: ClipRRect(
+              borderRadius: AppRadius.smallAll,
+              child: Container(
+                height: AppSize.progressBarHeight,
+                color: colors.surfaceSubtle,
+                alignment: AlignmentDirectional.centerStart,
+                child: FractionallySizedBox(
+                  widthFactor: done / items.length,
+                  child: Container(color: colors.success.solid),
+                ),
+              ),
+            ),
+          ),
+          const Gap.md(),
+          for (final (index, (label, isDone, route)) in items.indexed)
+            InkWell(
+              onTap: !isDone && route != null && canEdit
+                  ? () => context.push(route)
+                  : null,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+                child: Row(
+                  children: [
+                    Icon(
+                      isDone
+                          ? Icons.check_circle
+                          : index == nextIndex
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      size: AppSize.iconSmall,
+                      color: isDone
+                          ? colors.success.solid
+                          : index == nextIndex
+                          ? colors.primary
+                          : colors.textSecondary,
+                    ),
+                    const Gap.md(),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: context.text.body.copyWith(
+                          fontWeight: index == nextIndex
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                    if (!isDone && route != null && canEdit)
+                      Icon(Icons.chevron_right, color: colors.textSecondary),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
