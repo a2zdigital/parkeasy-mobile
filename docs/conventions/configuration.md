@@ -11,7 +11,7 @@ Copy `env/local.example.json` to `env/local.json` and set the API address for yo
 | Environment | File | API |
 |---|---|---|
 | Local | `env/local.json` | The developer's own API: `http://10.0.2.2:8000` from the Android emulator, `http://localhost:8000` from the iOS simulator, the machine's LAN address from a real phone |
-| Staging | `env/staging.json`, copied from `env/staging.example.json` | The staging server over https; the example has a placeholder address. Payments use Razorpay's test keys, so `ENABLE_PAYMENT_SIMULATION` is `false` |
+| Staging | `env/staging.json`, copied from `env/staging.example.json` | The staging server over https; the example has a placeholder address. Payments use Cashfree's sandbox on the server, so `ENABLE_PAYMENT_SIMULATION` is `false` |
 | Production | `env/production.json` | **Planned** |
 
 ```bash
@@ -34,7 +34,7 @@ A release build (`--release`, which is what testers and the stores get) refuses 
 |---|---|
 | `ENVIRONMENT` | `local` |
 | `API_BASE_URL` | Anything that is not `https` |
-| `ENABLE_PAYMENT_SIMULATION` | `true`, in any environment. Simulation is for local development only; staging uses Razorpay's test keys |
+| `ENABLE_PAYMENT_SIMULATION` | `true`, in any environment. Simulation is for local development only; staging uses Cashfree's sandbox on the server |
 
 Debug builds keep the general rules: https outside local, and no simulation in production. The rules are in `AppConfig.validated` and its tests.
 

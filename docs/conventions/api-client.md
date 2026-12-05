@@ -95,7 +95,7 @@ The checkout window is given a `timeout` of the time left until the order's `exp
 
 `PAYMENT_PROVIDER_UNAVAILABLE` (503) is temporary, like a lost connection: the screen offers "Try again", which sends the same idempotency key.
 
-The provider's SDK is used only in `lib/core/payment/razorpay_checkout_launcher.dart`, behind the `CheckoutLauncher` interface; tests replace it. On a server running the simulated provider (and with `ENABLE_PAYMENT_SIMULATION` on) the screen offers "simulate success" and "simulate failure" instead of opening a window.
+Cashfree's SDK is used only in `lib/core/payment/cashfree_checkout_launcher.dart` (the plugin itself behind `CashfreeSdk`), behind the `CheckoutLauncher` interface; tests replace it. An order whose `checkout.provider` is not `cashfree` (or `fake`) shows "can't pay here". After the window closes the app calls `POST /bookings/{booking}/payment/verify` with only `provider_order_id`, then polls the payment status. The window's success callback is never proof of payment. On a server running the simulated provider (and with `ENABLE_PAYMENT_SIMULATION` on) the screen offers "simulate success" and "simulate failure" instead of opening a window.
 
 ## A new API call
 

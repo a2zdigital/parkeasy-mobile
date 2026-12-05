@@ -2,7 +2,7 @@
 
 Every screen in the first version, and the API call behind it. A screen is in scope only if the API supports it today.
 
-> **Status:** Confirmed scope. **Implemented:** C1 to C4 (welcome with login or registration, role selection, phone, code, customer details, and owner application), C5 (Explore, list only, starts around the configured city centre with an initially empty place-search field), C6 (facility), C7 (choose time, with price and availability), C8 (review and book), C10 and C12 (the booking screen is also the result screen; cancel), C11 (Upcoming and Past booking lists), C14 (profile: view, edit name and email, and sign out), and the four-tab shell. C13 (Activity). Owner: O1 (apply and status), O3 and O4 (bookings and every booking action), O5 (facilities), O6 (facility editor: details, spaces and rates, opening hours, submit), O7 (earnings). O2 (dashboard) is replaced by the bookings list opening on requests. C9 (paying online) is built; the Razorpay window has not been tried on a device. Progress: [mvp-status.md](../overview/mvp-status.md).
+> **Status:** Confirmed scope. **Implemented:** C1 to C4 (welcome with login or registration, role selection, phone, code, customer details, and owner application), C5 (Explore, list only, starts around the configured city centre with an initially empty place-search field), C6 (facility), C7 (choose time, with price and availability), C8 (review and book), C10 and C12 (the booking screen is also the result screen; cancel), C11 (Upcoming and Past booking lists), C14 (profile: view, edit name and email, and sign out), and the four-tab shell. C13 (Activity). Owner: O1 (apply and status), O3 and O4 (bookings and every booking action), O5 (facilities), O6 (facility editor: details, spaces and rates, opening hours, submit), O7 (earnings). O2 (dashboard) is replaced by the bookings list opening on requests. C9 (paying online) is built for Cashfree; its window has not been tried on a device. Progress: [mvp-status.md](../overview/mvp-status.md).
 
 ## Customer
 
@@ -60,7 +60,7 @@ The owner sees a booking's reference, never the customer's name or phone.
 | Facility photos | No image upload or URLs in the API | Cards and details designed without images, with a slot reserved |
 | Saved spots, favourites tab | No API | Tab removed; four tabs |
 | "Scan and park", QR entry, the centre scan button | No QR or gate integration; check-in is done by the owner | The booking reference, large, for the attendant |
-| Saved vehicles, payment methods | No API; cards are held by Razorpay, not by us | Vehicle type is chosen per booking |
+| Saved vehicles, payment methods | No API; cards are held by the payment provider (Cashfree), not by us | Vehicle type is chosen per booking |
 | Apple, Google sign-in | The API signs in by phone and code only | Phone and code |
 | Fixed time-slot grid, "2 hours save 8%" | The API prices any start and end, by started hour or day, and has no multi-hour discount | Start and end pickers; the quote shows the real price |
 | Owner charts: occupancy, revenue by hour | The API offers an earnings summary and entries, not time series | `MetricTile`s and the entries list |

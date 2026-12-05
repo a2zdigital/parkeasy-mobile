@@ -44,7 +44,11 @@ dependencies:
   intl: ^0.20.2
   flutter_localizations:
     sdk: flutter
-  razorpay_flutter: ^1.4.7
+  # Cashfree's official checkout, only behind CashfreeCheckoutLauncher in
+  # lib/core/payment; the only payment provider. 2.7.0+55 is
+  # the newest release; it needs Android API 19 and iOS 13. Approved by the
+  # technical lead on 5 December 2026.
+  flutter_cashfree_pg_sdk: ^2.7.0+55
   file_picker: ^11.0.3
   # Device features, each used only behind a class in lib/core
   # (location, scanning, push). Exact versions are in pubspec.lock.

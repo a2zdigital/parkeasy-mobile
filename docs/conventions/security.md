@@ -20,9 +20,9 @@ Tokens · OTP codes · phone numbers and emails · payment details · full reque
 
 | Kind | Examples | Where it lives | In git | In the app |
 |---|---|---|---|---|
-| **Secret** | Razorpay key secret and webhook secret · SMS provider credentials · Firebase service-account file or server key · any Google key that is not locked to the app (Places, Geocoding, Directions web services) · database and API credentials | The server's environment only | Never | **Never** |
+| **Secret** | Cashfree client secret and webhook secret · SMS provider credentials · Firebase service-account file or server key · any Google key that is not locked to the app (Places, Geocoding, Directions web services) · database and API credentials | The server's environment only | Never | **Never** |
 | **Signing material** | Android keystore and its passwords · iOS certificates, `.p8`, `.p12`, provisioning profiles · store upload credentials | CI secret store and the technical lead's password manager | Never | Never |
-| **Restricted client key** | Google Maps SDK key · `google-services.json` and `GoogleService-Info.plist` · Razorpay key ID (sent by our API with each order) | CI secret store; each developer's untracked local files | Never | Yes, unavoidably, and therefore restricted (below) |
+| **Restricted client key** | Google Maps SDK key · `google-services.json` and `GoogleService-Info.plist` | CI secret store; each developer's untracked local files | Never | Yes, unavoidably, and therefore restricted (below) |
 | **Public configuration** | API base URL · environment name · feature switches | `env/*.json` (only the example is tracked) | Example only | Yes |
 
 ### Rules
@@ -38,13 +38,13 @@ Tokens · OTP codes · phone numbers and emails · payment details · full reque
 
 ### What exists today
 
-No key is in the project. The Razorpay SDK is installed, and it needs none from us: the public key ID arrives from our API with each order and is passed straight to the checkout window (`lib/core/payment`); the key secret and the webhook secret exist only on the API server. The Firebase SDK is installed for push; its configuration files are not in the repository, and without them push stays off. The Google Maps SDK is installed for the facility pin; its client key is not in the repository: `android/secrets.properties` (`MAPS_API_KEY`, into the manifest through `manifestPlaceholders`) and `ios/Flutter/Secrets.xcconfig` (into `Info.plist` as `GMSApiKey`, read in `AppDelegate`), both git-ignored, with tracked `.example` files. Without them the map step says the map is unavailable. Setup and restrictions: [google-maps-setup.md](../sop/google-maps-setup.md).
+No key is in the project. The Cashfree SDK is installed, and it needs no key from us: our API sends a short-lived, single-order payment session ID with each order, passed straight to the checkout window (`lib/core/payment`); the client secret and the webhook secret exist only on the API server. The Firebase SDK is installed for push; its configuration files are not in the repository, and without them push stays off. The Google Maps SDK is installed for the facility pin; its client key is not in the repository: `android/secrets.properties` (`MAPS_API_KEY`, into the manifest through `manifestPlaceholders`) and `ios/Flutter/Secrets.xcconfig` (into `Info.plist` as `GMSApiKey`, read in `AppDelegate`), both git-ignored, with tracked `.example` files. Without them the map step says the map is unavailable. Setup and restrictions: [google-maps-setup.md](../sop/google-maps-setup.md).
 
 | When this is added | The key goes |
 |---|---|
 | Google Places API (New) place search | A server-side key on our API; the app calls `GET /places/search`, never the provider directly. See the API repository's ADR-0015 for billing and restrictions |
 | Firebase (push, crash reports) | `google-services.json` and `GoogleService-Info.plist` written by CI from its secrets; App Check enabled |
-| Razorpay checkout (**in place**) | Key ID arrives from our API per order; nothing stored in the app. Switching from test to live keys is a server change only; the app is not rebuilt |
+| Cashfree checkout (**in place**) | Payment session ID and environment arrive from our API per order; nothing stored in the app. Switching from sandbox to production is a server change only; the app is not rebuilt |
 | Release signing (**in place** for Android) | Google Play App Signing holds the app signing key (MD-09). The upload keystore and its passwords are kept by the technical lead; `android/key.properties` (untracked, from `android/key.properties.example`) points Gradle at them. A release build without it fails; it never falls back to the debug key. See [release.md](../process/release.md) |
 
 ## Trust

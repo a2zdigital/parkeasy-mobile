@@ -35,8 +35,8 @@ class PaymentRepository {
         ApiClient.object(await _api.get('/bookings/$bookingId/payment')),
       );
 
-  /// Reports the receipt the payment window returned. The API checks its
-  /// signature, then asks the provider; it confirms the booking only when
+  /// Reports the receipt the payment window returned: only the order ID.
+  /// The API asks the provider; it confirms the booking only when
   /// the provider reports the money captured. Returns the payment position
   /// after that check (the payment may still be pending).
   Future<BookingPayment> verify(
@@ -46,11 +46,7 @@ class PaymentRepository {
     ApiClient.object(
       await _api.post(
         '/bookings/$bookingId/payment/verify',
-        body: {
-          'razorpay_order_id': receipt.orderId,
-          'razorpay_payment_id': receipt.paymentId,
-          'razorpay_signature': receipt.signature,
-        },
+        body: {'provider_order_id': receipt.orderId},
       ),
     ),
   );

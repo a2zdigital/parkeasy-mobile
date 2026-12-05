@@ -80,7 +80,7 @@ erDiagram
 | Missing | Why |
 |---|---|
 | Admin settings | The app has no admin area |
-| Typed checkout details for Razorpay | Added with the payment feature, behind the payment wrapper |
+| Typed checkout details for Cashfree | Added with the payment feature, behind the payment wrapper |
 
 ## Importing models
 

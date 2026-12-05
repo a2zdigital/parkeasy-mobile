@@ -70,12 +70,12 @@ Use `env/staging.json` for testers and `env/production.json` for the store. Ther
 
 ## Code shrinking (R8)
 
-Release builds are shrunk and obfuscated by R8 with `proguard-android-optimize.txt` and `android/app/proguard-rules.pro`. That file has Razorpay's documented keep rules (its checkout calls back into the app through JavaScript interfaces and `onPayment…` methods) and tells R8 to ignore the Play Core classes the Flutter embedding refers to for deferred components, which the app does not use. Firebase and the other plugins ship their own rules.
+Release builds are shrunk and obfuscated by R8 with `proguard-android-optimize.txt` and `android/app/proguard-rules.pro`. That file keeps the JavaScript-interface methods the payment web checkout calls back into and tells R8 to ignore the Play Core classes the Flutter embedding refers to for deferred components, which the app does not use. Firebase and the other plugins ship their own rules.
 
 ## Before the first release build
 
 - Create the upload key and `key.properties` (above). This needs the technical lead.
-- Build a release bundle and try its checkout with Razorpay test keys on Android; R8 problems show only in a release build. Staging payments use the test keys, with the real checkout window (decided 3 December 2026).
+- Build a release bundle and try its Cashfree checkout against the sandbox on Android; R8 problems show only in a release build. Staging payments use the sandbox, with the real checkout window (decided 3 December 2026).
 - Confirm the checkout window on iOS with test keys.
 
 ## Never

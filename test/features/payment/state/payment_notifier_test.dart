@@ -2,7 +2,6 @@ import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/config/app_config.dart';
 import 'package:app/core/payment/checkout_launcher.dart';
 import 'package:app/core/providers.dart';
-import 'package:app/features/auth/state/session_controller.dart';
 import 'package:app/features/booking/state/create_booking_notifier.dart';
 import 'package:app/features/payment/data/models/checkout_details.dart';
 import 'package:app/features/payment/data/models/payment_order.dart';
@@ -67,68 +66,6 @@ void main() {
   });
 
   group('with the real provider', () {
-    test(
-      'opens checkout with what the API sent, never a key of its own',
-      () async {
-        harness.http
-          ..respond(200, {'data': userJson()})
-          ..respond(201, {'data': orderJson()})
-          ..respond(
-            200,
-            paymentJson(orderStatus: 'succeeded', bookingStatus: 'confirmed'),
-          );
-        container.listen(sessionControllerProvider, (_, _) {});
-        await container.read(sessionControllerProvider.notifier).restore();
-        await open();
-
-        expect(to(orders).single.headers['Idempotency-Key'], 'key-1');
-        final request = checkout.opened.single;
-        expect(request.keyId, 'rzp_test_public');
-        expect(request.orderId, 'order_abc');
-        expect(request.amountMinor, 8000);
-        expect(request.currency, 'INR');
-        expect(request.name, 'Parking Co');
-        expect(request.description, 'Booking BK-K2M5XCN4');
-        expect(request.contact, '+919000000001');
-        // The order's deadline is 04:28 and it is 04:00: 28 minutes.
-        expect(request.timeout, const Duration(minutes: 28));
-      },
-    );
-
-    test(
-      'gives the window at least a minute when the hold is almost over',
-      () async {
-        harness.now = DateTime.utc(2026, 11, 2, 4, 27, 40);
-        harness.http
-          ..respond(201, {'data': orderJson()})
-          ..respond(
-            200,
-            paymentJson(orderStatus: 'succeeded', bookingStatus: 'confirmed'),
-          );
-        await open();
-
-        expect(
-          checkout.opened.single.timeout,
-          PaymentNotifier.minimumCheckoutTime,
-        );
-      },
-    );
-
-    test(
-      'leaves the window\'s own time limit when there is no deadline',
-      () async {
-        harness.http
-          ..respond(201, {'data': orderJson()..['expires_at'] = null})
-          ..respond(
-            200,
-            paymentJson(orderStatus: 'succeeded', bookingStatus: 'confirmed'),
-          );
-        await open();
-
-        expect(checkout.opened.single.timeout, isNull);
-      },
-    );
-
     test(
       'money that arrived after the hold ran out is not success: the space is released and refunded',
       () async {
@@ -284,7 +221,7 @@ void main() {
     test(
       'an order this build cannot read is "can\'t pay here", and nothing opens',
       () async {
-        final order = orderJson()..['checkout'] = {'provider': 'razorpay'};
+        final order = orderJson()..['checkout'] = {'provider': 'cashfree'};
         harness.http.respond(201, {'data': order});
         await open();
 
@@ -458,25 +395,148 @@ void main() {
     );
   });
 
+  group('with Cashfree', () {
+    const verify = '/bookings/$bookingId/payment/verify';
+
+    test('opens Cashfree with the session the API sent', () async {
+      harness.http
+        ..respond(201, {'data': orderJson(provider: 'cashfree')})
+        ..respond(
+          200,
+          paymentJson(orderStatus: 'succeeded', bookingStatus: 'confirmed'),
+        );
+      await open();
+
+      final request = checkout.opened.single;
+      expect(request.orderId, 'order_abc');
+      expect(request.paymentSessionId, 'session_test_abc');
+      expect(request.environment, CashfreeEnvironment.sandbox);
+    });
+
+    test(
+      'sends only the order id to verify, and success is the API answer',
+      () async {
+        checkout.receipt = const CheckoutReceipt(orderId: 'order_abc');
+        harness.http
+          ..respond(201, {'data': orderJson(provider: 'cashfree')})
+          ..respond(200, paymentJson())
+          ..respond(
+            200,
+            paymentJson(orderStatus: 'succeeded', bookingStatus: 'confirmed'),
+          );
+        await open();
+
+        expect(to(verify).single.data, {'provider_order_id': 'order_abc'});
+        expect(to(status), hasLength(1), reason: 'Still pending, so polled');
+        expect(state().stage, PaymentStage.succeeded);
+      },
+    );
+
+    test('the window\'s success alone is not success', () async {
+      checkout.receipt = const CheckoutReceipt(orderId: 'order_abc');
+      harness.http
+        ..respond(201, {'data': orderJson(provider: 'cashfree')})
+        ..respond(200, paymentJson(orderStatus: 'failed'));
+      await open();
+
+      expect(state().stage, PaymentStage.failed);
+    });
+
+    test('an old Razorpay order is "can\'t pay here", not a crash', () async {
+      final order = orderJson(provider: 'razorpay')
+        ..['checkout'] = {
+          'provider': 'razorpay',
+          'key_id': 'rzp_test_public',
+          'order_id': 'order_abc',
+          'amount_minor': 8000,
+          'currency': 'INR',
+        };
+      harness.http.respond(201, {'data': order});
+      await open();
+
+      expect(state().stage, PaymentStage.unavailable);
+      expect(checkout.opened, isEmpty);
+    });
+
+    test('an unknown provider is "can\'t pay here", nothing opens', () async {
+      harness.http.respond(201, {'data': orderJson(provider: 'stripe')});
+      await open();
+
+      expect(state().stage, PaymentStage.unavailable);
+      expect(checkout.opened, isEmpty);
+    });
+  });
+
   group('CheckoutDetails', () {
     PaymentOrder order(Map<String, dynamic>? checkout) =>
         PaymentOrder.fromJson(orderJson()..['checkout'] = checkout);
 
-    test('reads the provider order', () {
-      final details = CheckoutDetails.of(PaymentOrder.fromJson(orderJson()))!;
+    test('reads a simulated order', () {
+      final details = CheckoutDetails.of(
+        PaymentOrder.fromJson(orderJson(provider: 'fake')),
+      )!;
 
-      expect(details.isSimulated, isFalse);
-      expect(details.keyId, 'rzp_test_public');
+      expect(details.isSimulated, isTrue);
       expect(details.amountMinor, 8000);
+    });
+
+    test('reads a Cashfree order', () {
+      final details = CheckoutDetails.of(
+        PaymentOrder.fromJson(orderJson(provider: 'cashfree')),
+      )!;
+
+      expect(details.provider, 'cashfree');
+      expect(details.orderId, 'order_abc');
+      expect(details.paymentSessionId, 'session_test_abc');
+      expect(details.isSimulated, isFalse);
+      expect(details.environment, CashfreeEnvironment.sandbox);
+    });
+
+    test('is null for a Cashfree order without a session or environment', () {
+      final base = {
+        'provider': 'cashfree',
+        'order_id': 'o',
+        'payment_session_id': 's',
+        'environment': 'production',
+      };
+      expect(
+        CheckoutDetails.of(order(base))?.environment,
+        CashfreeEnvironment.production,
+      );
+      expect(
+        CheckoutDetails.of(order({...base}..remove('payment_session_id'))),
+        isNull,
+      );
+      expect(
+        CheckoutDetails.of(order({...base, 'environment': 'live'})),
+        isNull,
+      );
+      expect(
+        CheckoutDetails.of(order({...base, 'provider': 'stripe'})),
+        isNull,
+      );
     });
 
     test('is null for an order that can no longer be paid or is malformed', () {
       expect(CheckoutDetails.of(order(null)), isNull);
-      expect(CheckoutDetails.of(order({'provider': 'razorpay'})), isNull);
+      expect(CheckoutDetails.of(order({'provider': 'cashfree'})), isNull);
       expect(
         CheckoutDetails.of(
           order({
             'provider': 'razorpay',
+            'key_id': 'rzp_test_public',
+            'order_id': 'o',
+            'amount_minor': 8000,
+            'currency': 'INR',
+          }),
+        ),
+        isNull,
+        reason: 'Razorpay is no longer supported',
+      );
+      expect(
+        CheckoutDetails.of(
+          order({
+            'provider': 'fake',
             'order_id': 'o',
             'amount_minor': '8000',
             'currency': 'INR',
@@ -488,7 +548,7 @@ void main() {
       expect(
         CheckoutDetails.of(
           order({
-            'provider': 'razorpay',
+            'provider': 'fake',
             'order_id': 'o',
             'amount_minor': 0,
             'currency': 'INR',
@@ -500,11 +560,7 @@ void main() {
   });
   group('verifying the receipt from checkout', () {
     const verify = '/bookings/$bookingId/payment/verify';
-    const receipt = CheckoutReceipt(
-      orderId: 'order_abc',
-      paymentId: 'pay_123',
-      signature: 'sig_456',
-    );
+    const receipt = CheckoutReceipt(orderId: 'order_abc');
 
     setUp(() => checkout.receipt = receipt);
 
@@ -522,11 +578,7 @@ void main() {
         expect(state().stage, PaymentStage.succeeded);
         final sent = to(verify).single;
         expect(sent.method, 'POST');
-        expect(sent.data, {
-          'razorpay_order_id': 'order_abc',
-          'razorpay_payment_id': 'pay_123',
-          'razorpay_signature': 'sig_456',
-        });
+        expect(sent.data, {'provider_order_id': 'order_abc'});
         expect(to(status), isEmpty, reason: 'No polling once verified');
       },
     );

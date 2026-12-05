@@ -1,10 +1,7 @@
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
-import 'package:app/core/config/app_identity.dart';
 import 'package:app/core/payment/checkout_launcher.dart';
 import 'package:app/core/providers.dart';
-import 'package:app/features/auth/state/session_controller.dart';
-import 'package:app/features/auth/state/session_state.dart';
 import 'package:app/features/booking/data/models/booking_status.dart';
 import 'package:app/features/booking/state/booking_details_notifier.dart';
 import 'package:app/features/booking/state/bookings_notifier.dart';
@@ -83,10 +80,6 @@ class PaymentNotifier extends AutoDisposeFamilyNotifier<PaymentState, String> {
   /// About a minute of checking after the window reports success.
   static const int confirmAttempts = 30;
 
-  /// The shortest time the payment window is given, even when the hold is
-  /// about to end: less than this cannot realistically be paid in.
-  static const Duration minimumCheckoutTime = Duration(seconds: 60);
-
   String? _key;
   String? _verifiedPayment;
   bool _disposed = false;
@@ -151,28 +144,21 @@ class PaymentNotifier extends AutoDisposeFamilyNotifier<PaymentState, String> {
       return;
     }
 
-    final keyId = details.keyId;
-    if (keyId == null) {
+    final request = _request(details);
+    if (request == null) {
       _set(PaymentState(stage: PaymentStage.unavailable, order: order));
       return;
     }
 
     _set(PaymentState(stage: PaymentStage.inCheckout, order: order));
-    final session = ref.read(sessionControllerProvider);
-    final result = await ref
-        .read(checkoutLauncherProvider)
-        .open(
-          CheckoutRequest(
-            keyId: keyId,
-            orderId: details.orderId,
-            amountMinor: details.amountMinor,
-            currency: details.currency,
-            name: details.name ?? appDisplayName,
-            description: details.description ?? '',
-            contact: session is SignedIn ? session.user.phone : null,
-            timeout: _checkoutTime(order),
-          ),
-        );
+    final CheckoutResult result;
+    try {
+      result = await ref.read(checkoutLauncherProvider).open(request);
+    } on Object {
+      if (_disposed) return;
+      await _confirm(order, 1, PaymentStage.failed);
+      return;
+    }
     if (_disposed) return;
 
     switch (result.outcome) {
@@ -215,8 +201,8 @@ class PaymentNotifier extends AutoDisposeFamilyNotifier<PaymentState, String> {
   Future<bool> _verify(PaymentOrder order, CheckoutReceipt receipt) async {
     // One verification per payment: a second tap or a rebuilt screen
     // must not report the same receipt again.
-    if (_verifiedPayment == receipt.paymentId) return false;
-    _verifiedPayment = receipt.paymentId;
+    if (_verifiedPayment == receipt.reference) return false;
+    _verifiedPayment = receipt.reference;
 
     _set(PaymentState(stage: PaymentStage.confirming, order: order));
     try {
@@ -309,14 +295,19 @@ class PaymentNotifier extends AutoDisposeFamilyNotifier<PaymentState, String> {
     return false;
   }
 
-  /// How long the payment window may stay open: until the hold on the
-  /// space ends, so nobody pays for a space that has been released. Null
-  /// when the API gives no deadline.
-  Duration? _checkoutTime(PaymentOrder order) {
-    final deadline = order.expiresAt;
-    if (deadline == null) return null;
-    final left = deadline.difference(ref.read(clockProvider)().toUtc());
-    return left < minimumCheckoutTime ? minimumCheckoutTime : left;
+  /// What Cashfree needs to open its window. Null when the order is not a
+  /// Cashfree order this build can pay (for example an old order from a
+  /// provider the app no longer supports).
+  CheckoutRequest? _request(CheckoutDetails details) {
+    if (details.provider != CheckoutDetails.cashfreeProvider) return null;
+    final session = details.paymentSessionId;
+    final environment = details.environment;
+    if (session == null || environment == null) return null;
+    return CheckoutRequest(
+      orderId: details.orderId,
+      paymentSessionId: session,
+      environment: environment,
+    );
   }
 
   void _finish(PaymentStage stage, PaymentOrder? order) {

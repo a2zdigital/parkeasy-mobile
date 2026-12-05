@@ -16,7 +16,7 @@
 | Token storage | `flutter_secure_storage` | Keychain and Keystore |
 | Decimal arithmetic | `decimal` | Money is never a `double` |
 | Localisation | `flutter_localizations` + `intl` (ARB files) | Built into Flutter |
-| Payments | `razorpay_flutter`, used only behind `CheckoutLauncher` in `lib/core/payment` | The API's payment provider |
+| Payments | `flutter_cashfree_pg_sdk`, used only behind `CheckoutLauncher` in `lib/core/payment` | The API's payment provider, Cashfree. Superseded `razorpay_flutter`: Razorpay was removed on 5 December 2026 (technical lead's decision, product still in development) |
 | Files | `file_picker`, behind `FilePickerService` in `lib/core/files` | Owner documents and facility photos |
 | Device location | `geolocator`, behind `LocationService` in `lib/core/location` | "Use my location" in Explore; foreground only |
 | Maps | `google_maps_flutter` (Google Maps SDK for Android and iOS), behind `MapView` and `pickLocationOnMap` in `lib/core/maps` | Owners pin their facility's entrance (a fixed centre pin the map moves under). Replaced `flutter_map`, `latlong2` and OpenStreetMap tiles on 5 December 2026 (approved by the technical lead). The SDK's client key is injected at build time from untracked files and restricted to the app ([google-maps-setup.md](../sop/google-maps-setup.md)); without it the app builds and the map step says the map is unavailable. |

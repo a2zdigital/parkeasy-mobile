@@ -387,7 +387,7 @@ Map<String, dynamic> bookingsJson(
 
 Map<String, dynamic> orderJson({
   String status = 'created',
-  String provider = 'razorpay',
+  String provider = 'cashfree',
   bool payable = true,
 }) => {
   'id': '01M4JQSZSNAVTVCMS8A7AJ0ORD',
@@ -400,12 +400,14 @@ Map<String, dynamic> orderJson({
       ? null
       : {
           'provider': provider,
-          if (provider == 'razorpay') 'key_id': 'rzp_test_public',
           'order_id': 'order_abc',
-          'amount_minor': 8000,
-          'currency': 'INR',
-          if (provider == 'razorpay') 'name': 'Parking Co',
-          if (provider == 'razorpay') 'description': 'Booking BK-K2M5XCN4',
+          if (provider == 'cashfree') ...{
+            'payment_session_id': 'session_test_abc',
+            'environment': 'sandbox',
+          } else ...{
+            'amount_minor': 8000,
+            'currency': 'INR',
+          },
         },
   'expires_at': '2026-11-02T04:28:00Z',
   'paid_at': status == 'succeeded' ? '2026-11-02T04:19:00Z' : null,
@@ -414,7 +416,7 @@ Map<String, dynamic> orderJson({
 Map<String, dynamic> paymentJson({
   String orderStatus = 'pending',
   String bookingStatus = 'awaiting_payment',
-  String provider = 'razorpay',
+  String provider = 'cashfree',
 }) => {
   'data': {
     'payment_mode': 'online',

@@ -6,18 +6,17 @@
 /// the app waits for that confirmation.
 enum CheckoutOutcome { completed, dismissed, failed }
 
-/// What the provider's window returned after a payment: the three values
-/// our API checks against the order's signature. Not proof of payment.
+/// What Cashfree's window returned after a payment attempt: only the
+/// order ID. Our API asks Cashfree what became of the order. Not proof of
+/// payment.
 class CheckoutReceipt {
-  const CheckoutReceipt({
-    required this.orderId,
-    required this.paymentId,
-    required this.signature,
-  });
+  const CheckoutReceipt({required this.orderId});
 
+  /// The provider's order the payment belongs to.
   final String orderId;
-  final String paymentId;
-  final String signature;
+
+  /// Identifies this payment attempt, so the same receipt is reported once.
+  String get reference => orderId;
 }
 
 /// How the window closed, and the receipt when it reports a payment.
@@ -26,48 +25,32 @@ class CheckoutResult {
 
   final CheckoutOutcome outcome;
 
-  /// Present only when the window completed a payment and returned all
-  /// three values (an external wallet returns none).
+  /// Present only when the window completed a payment and returned what
+  /// the API needs to check it.
   final CheckoutReceipt? receipt;
 }
 
-/// Everything the payment window needs. All of it comes from our API with
-/// the order; nothing here is stored in the app.
+/// Which of Cashfree's environments the order was created in.
+enum CashfreeEnvironment { sandbox, production }
+
+/// Everything Cashfree's web checkout needs. All of it comes from our API
+/// with the order; nothing here is stored in the app. The payment session
+/// ID is a short-lived, single-order value created by our API; it is not a
+/// key.
 class CheckoutRequest {
   const CheckoutRequest({
-    required this.keyId,
     required this.orderId,
-    required this.amountMinor,
-    required this.currency,
-    required this.name,
-    required this.description,
-    this.contact,
-    this.timeout,
+    required this.paymentSessionId,
+    required this.environment,
   });
 
-  /// The provider's **public** key ID. The key secret never leaves the
-  /// server.
-  final String keyId;
+  /// The provider's order ID.
   final String orderId;
-
-  /// Amount in the smallest unit (paise).
-  final int amountMinor;
-  final String currency;
-
-  /// The merchant name shown in the window.
-  final String name;
-  final String description;
-
-  /// The payer's phone number, to save them typing it.
-  final String? contact;
-
-  /// How long the window may stay open before it closes itself: the time
-  /// left on the booking's hold, so nobody pays after the space is
-  /// released. Null leaves the provider's default.
-  final Duration? timeout;
+  final String paymentSessionId;
+  final CashfreeEnvironment environment;
 }
 
-/// Opens a payment provider's checkout. The provider's SDK is used only
+/// Opens the payment provider's checkout. The provider's SDK is used only
 /// behind this interface, so no feature imports it and tests never touch it.
 abstract interface class CheckoutLauncher {
   Future<CheckoutResult> open(CheckoutRequest request);

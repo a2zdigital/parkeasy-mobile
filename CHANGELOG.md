@@ -5,7 +5,11 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 
 ## [Unreleased]
 
+### Removed
+- **payment:** Razorpay checkout and the `razorpay_flutter` package. Cashfree is the only payment provider; an older Razorpay order shows "can't pay here". The checkout window no longer closes itself when the hold ends (Cashfree's window has no time limit setting); the API still refuses a payment for a released space.
+
 ### Added
+- **payment:** Paying online opens Cashfree's checkout. As before, the booking is confirmed only when the API confirms the payment. Needs the API's Cashfree `checkout` and `provider_order_id` on `/payment/verify`. Android now lists the UPI apps it may open; iOS declares their URL schemes.
 - **owner:** A facility's address: the PIN code fills the state (chosen from a list of India's states and union territories) and lists its places for the city, with "Other" to type one; an unknown PIN code, or a lookup that is down, lets the owner choose the state and type the city. Needs the API's `GET /places/states` and `GET /places/pincodes/{pincode}`.
 - **owner:** The facility's location is one required step, "Pin your facility's entrance": a Google map opens on the PIN code's area with a pin in the middle; move the map under it, or use your current location, and confirm. Without a Google Maps key on the build the step says the map is unavailable and the phone's location can still be used.
 - **owner:** GST is simpler and plainly optional: one GSTIN field and "Check GSTIN" (no legal name; the API matches the business name with the GST records), with the result shown right there: verified with the legal name from the records, rejected with the reason (correct it and check again), or not checked yet ("We'll check it again; you can carry on"). The same form is in the application's optional section, open to applicants, and in Profile > GST. The optional section is titled "Optional — you can skip these" and never holds back the steps or approval.

@@ -23,7 +23,7 @@ Last updated: 2026-12-03.
 | Gate by vehicle number | The attendant's gate and the owner's check-in screen take a vehicle number instead of a code, for check-in and check-out; when a number matches several bookings, the person chooses one from a list (reference, facility, times) and the number is sent again with it |
 | Car pool size | A car pool's largest vehicle (compact, sedan, SUV, large) in the facility editor |
 | Facility editor | Create a facility (details; address with the PIN code filling the state from a list and the city from its places, or typed when the PIN code is unknown; a required pin on a Google map, moved under a fixed centre pin or set from the phone's location, "Map unavailable" without a Maps key; booking mode, payments, amenities); add spaces and rates per vehicle type; set opening hours; submit for review; see why it was not approved and submit again. A facility in review is locked |
-| Pay online | A "Pay ₹…" button on a booking waiting for payment; Razorpay checkout opened with the order our API creates; the booking is confirmed only when our API confirms the payment; clear outcomes for paid, failed, window closed, still confirming, and paid after the hold ran out (space released, refund on its way); the checkout window closes itself when the hold ends. On a test server the payment is simulated |
+| Pay online | A "Pay ₹…" button on a booking waiting for payment; Cashfree checkout opened with the order our API creates; the booking is confirmed only when our API confirms the payment; clear outcomes for paid, failed, window closed, still confirming, and paid after the hold ran out (space released, refund on its way). On a test server the payment is simulated |
 | Profile | Name, phone, email, sign out, delete account (`DELETE /me`; needs the API endpoint, built in parallel) |
 | Under everything | Loading, empty and error states; no-network handling; a refused token signs out; text scales to 200% |
 
@@ -58,7 +58,8 @@ What QR and OTP check-in need, in order:
 | A device run of the current build | Confirming the native settings (network permission, local HTTP in debug) | Technical lead |
 | Staging API server | Anyone testing without running the API on their own machine | Technical lead |
 | SMS provider on the API | Signing in with a real code; today only the fixed development code works, and only against a local API | Technical lead |
-| Razorpay test keys on the API (`PARKEASY_PAYMENT_DRIVER=razorpay`) | Real checkout. **The Razorpay window itself has never been opened**: the SDK is integrated and its logic is tested with a stand-in, but only a device run with test keys proves the native side | Technical lead |
+| Cashfree sandbox on the API (`PARKEASY_PAYMENT_DRIVER=cashfree`) | Real checkout. **The Cashfree window itself has never been opened**: the SDK is integrated and its logic is tested with a stand-in, but only a device run with test keys proves the native side | Technical lead |
+| Cashfree sandbox on the API | Real Cashfree checkout. **The Cashfree window has never been opened**: the SDK is integrated and its outcome mapping is tested with a stand-in; which error code Cashfree's web checkout sends when the payer closes the window is unconfirmed (a closed window is treated as failed or not completed, and both check the API) | Technical lead |
 | DigiLocker on the API, and a device run of it | Verifying an Aadhaar: the API's DigiLocker endpoints are built in parallel, and only a device run proves the hand-over to the browser and back | Technical lead |
 | Logo and app icon artwork | Replacing the placeholders; launcher icon | Design |
 | Google Places API (New) key and billing | Google-backed place search outside local/testing | Technical lead |

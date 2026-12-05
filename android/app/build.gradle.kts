@@ -93,7 +93,7 @@ android {
         release {
             signingConfig = signingConfigs.findByName("release")
             // R8: shrink and obfuscate. proguard-rules.pro keeps what the
-            // Razorpay SDK and the Flutter embedding need at run time.
+            // payment checkout and the Flutter embedding need at run time.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
