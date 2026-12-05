@@ -35,6 +35,8 @@ class Harness {
     http.stubs['/notifications/unread-count'] = unreadJson(0);
     // The owner application screen lists its documents; none by default.
     http.stubs['/owner/application/documents'] = {'data': <Object?>[]};
+    // The application checklist reads the bank account; none by default.
+    http.stubs['/owner/bank-account'] = {'data': null};
     // Booking review lists the customer's vehicles; none by default.
     http.stubs['/vehicles'] = {'data': <Object?>[]};
   }

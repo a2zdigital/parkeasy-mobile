@@ -65,6 +65,13 @@ abstract final class Routes {
   /// the application page, as well as to owners.
   static const String ownerBankAccount = '/owner/bank-account';
 
+  /// GST registrations, optional, from the application page.
+  static const String ownerGst = '/owner/gst';
+
+  /// Pages of the owner sign-up that an applicant may open.
+  static bool _isApplicantPage(String location) =>
+      location == owner || location == ownerBankAccount || location == ownerGst;
+
   static const String ownerFacilityNew = '$ownerFacilities/new';
 
   /// One of the owner's facilities, with everything that sets it up.
@@ -157,17 +164,13 @@ abstract final class Routes {
         }
 
         if (registrationRole == RegistrationRole.owner) {
-          return location == owner || location == ownerBankAccount
-              ? null
-              : owner;
+          return _isApplicantPage(location) ? null : owner;
         }
 
         // The application page itself is open to anyone signed in (anyone
         // may apply, and an applicant comes back to see it); the owner
         // modules behind it need the owner role.
-        if (_isOwnerRoute(location) &&
-            location != owner &&
-            location != ownerBankAccount) {
+        if (_isOwnerRoute(location) && !_isApplicantPage(location)) {
           return explore;
         }
         final isOutside =

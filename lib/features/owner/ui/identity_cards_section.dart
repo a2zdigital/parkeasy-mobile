@@ -12,6 +12,7 @@ import 'package:app/core/widgets/app_text_field.dart';
 import 'package:app/core/widgets/confirm_dialog.dart';
 import 'package:app/core/widgets/secure_area.dart';
 import 'package:app/features/auth/state/session_controller.dart';
+import 'package:app/features/auth/state/session_state.dart';
 import 'package:app/features/owner/data/models/owner_document.dart';
 import 'package:app/features/owner/state/owner_documents_notifier.dart';
 import 'package:app/features/owner/ui/aadhaar_digilocker_sheet.dart';
@@ -32,10 +33,15 @@ class IdentityCardsSection extends ConsumerWidget {
   const IdentityCardsSection({
     required this.canRemove,
     this.onComplete,
+    this.kinds = IdentityCardKind.values,
     super.key,
   });
 
   final bool canRemove;
+
+  /// The cards shown; the guided application shows only the optional
+  /// Aadhaar here, as the PAN is its own step.
+  final List<IdentityCardKind> kinds;
 
   /// Called right after the owner saves a card once the PAN is in, so the
   /// screen can move on (to the home page).
@@ -47,18 +53,21 @@ class IdentityCardsSection extends ConsumerWidget {
         IdentityCardKind.pan => l10n.identityPan,
       };
 
-  /// The uploaded card of this kind, if any.
+  /// The latest uploaded card of this kind, if any (a corrected card is
+  /// sent again, so the newest one counts).
   static OwnerDocument? cardOf(
     List<OwnerDocument> documents,
     IdentityCardKind kind,
   ) {
+    OwnerDocument? latest;
     for (final document in documents) {
       if (document.type == OwnerDocumentType.identity &&
-          IdentityNumbers.isStoredAs(kind, document.documentNumber)) {
-        return document;
+          IdentityNumbers.isStoredAs(kind, document.documentNumber) &&
+          (latest == null || !document.createdAt.isBefore(latest.createdAt))) {
+        latest = document;
       }
     }
-    return null;
+    return latest;
   }
 
   /// Whether the required card, the PAN, has been added.
@@ -121,7 +130,8 @@ class IdentityCardsSection extends ConsumerWidget {
         final next = await showAadhaarDigilockerSheet(context);
         if (next == null || !context.mounted) return;
       }
-      if (cardOf(documents(), IdentityCardKind.pan) == null) {
+      if (kinds.contains(IdentityCardKind.pan) &&
+          cardOf(documents(), IdentityCardKind.pan) == null) {
         await showModalBottomSheet<bool>(
           context: context,
           isScrollControlled: true,
@@ -150,14 +160,16 @@ class IdentityCardsSection extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(l10n.identityCardsTitle, style: text.h3),
-          const Gap.xs(),
-          Text(
-            l10n.identityCardsHint,
-            style: text.bodySmall.copyWith(color: colors.textSecondary),
-          ),
-          const Gap.md(),
-          for (final (index, kind) in IdentityCardKind.values.indexed) ...[
+          if (kinds.contains(IdentityCardKind.pan)) ...[
+            Text(l10n.identityCardsTitle, style: text.h3),
+            const Gap.xs(),
+            Text(
+              l10n.identityCardsHint,
+              style: text.bodySmall.copyWith(color: colors.textSecondary),
+            ),
+            const Gap.md(),
+          ],
+          for (final (index, kind) in kinds.indexed) ...[
             if (index > 0) const Gap.sm(),
             Builder(
               builder: (context) {
@@ -293,6 +305,27 @@ class _IdentityCardSheet extends ConsumerStatefulWidget {
 
 class _IdentityCardSheetState extends ConsumerState<_IdentityCardSheet> {
   final _number = TextEditingController();
+  final _name = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _name.text = switch (ref.read(sessionControllerProvider)) {
+      SignedIn(:final user) => user.name ?? '',
+      _ => '',
+    };
+  }
+
+  bool get _asksName =>
+      widget.kind == IdentityCardKind.pan &&
+      (ref
+              .read(ownerDocumentsProvider)
+              .valueOrNull
+              ?.identity
+              .panAsksNameOnPan ??
+          false);
+
+  bool get _nameOk => _name.text.trim().length >= 2;
   PickedFile? _file;
   DateTime? _dateOfBirth;
   bool _checked = false;
@@ -327,6 +360,7 @@ class _IdentityCardSheetState extends ConsumerState<_IdentityCardSheet> {
   @override
   void dispose() {
     _number.dispose();
+    _name.dispose();
     super.dispose();
   }
 
@@ -358,6 +392,7 @@ class _IdentityCardSheetState extends ConsumerState<_IdentityCardSheet> {
     });
     final file = _file;
     if (!_numberOk || _fileMissing) return;
+    if (_asksName && !_nameOk) return;
     if (_needsDateOfBirth && _dateOfBirth == null) return;
 
     setState(() => _saving = true);
@@ -373,6 +408,7 @@ class _IdentityCardSheetState extends ConsumerState<_IdentityCardSheet> {
           dateOfBirth: _needsDateOfBirth && _dateOfBirth != null
               ? _ymd(_dateOfBirth!)
               : null,
+          nameOnPan: _asksName ? _name.text.trim() : null,
         );
     if (!mounted) return;
     setState(() => _saving = false);
@@ -417,6 +453,9 @@ class _IdentityCardSheetState extends ConsumerState<_IdentityCardSheet> {
                     ? (aadhaar
                           ? l10n.identityVerifyAadhaar
                           : l10n.identityVerifyPan)
+                    // The API's own words about the number, as it sent them.
+                    : _checked
+                    ? failure?.fieldErrors['document_number']?.firstOrNull
                     : null,
                 keyboardType: aadhaar
                     ? TextInputType.number
@@ -434,6 +473,22 @@ class _IdentityCardSheetState extends ConsumerState<_IdentityCardSheet> {
                 Text(
                   l10n.identityAadhaarPrivacy,
                   style: text.bodySmall.copyWith(color: colors.textSecondary),
+                ),
+              ],
+              if (_asksName) ...[
+                const Gap.md(),
+                AppTextField(
+                  label: l10n.ownerPanNameLabel,
+                  controller: _name,
+                  helperText: l10n.ownerPanNameHelp,
+                  errorText: _checked && !_nameOk
+                      ? l10n.ownerPanNameMissing
+                      : _checked
+                      ? failure?.fieldErrors['name_on_pan']?.firstOrNull
+                      : null,
+                  textCapitalization: TextCapitalization.characters,
+                  inputFormatters: [LengthLimitingTextInputFormatter(100)],
+                  onChanged: (_) => setState(() {}),
                 ),
               ],
               if (_needsDateOfBirth) ...[
@@ -488,7 +543,9 @@ class _IdentityCardSheetState extends ConsumerState<_IdentityCardSheet> {
                   style: text.bodySmall.copyWith(color: colors.danger.solid),
                 ),
               ],
-              if (failure != null && _checked) ...[
+              if (failure != null &&
+                  _checked &&
+                  failure.fieldErrors['document_number'] == null) ...[
                 const Gap.sm(),
                 AppBanner(
                   tone: StatusTone.danger,

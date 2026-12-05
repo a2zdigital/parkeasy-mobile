@@ -36,6 +36,7 @@ AppConfig fromFile(String path, {required bool releaseMode}) {
     searchLongitude: values['DEFAULT_SEARCH_LNG'] as String,
     searchLabel: values['DEFAULT_SEARCH_LABEL'] as String,
     searchRadiusKm: values['DEFAULT_SEARCH_RADIUS_KM'] as String,
+    allowScreenshots: values['ALLOW_SCREENSHOTS'] as bool? ?? false,
     releaseMode: releaseMode,
   );
 }
@@ -221,5 +222,26 @@ void main() {
 
       expect(keys('env/staging.example.json'), keys('env/local.example.json'));
     });
+  });
+
+  test('screenshots are protected unless an internal build allows them', () {
+    expect(config().allowScreenshots, isFalse);
+    expect(
+      fromFile('env/local.example.json', releaseMode: false).allowScreenshots,
+      isTrue,
+    );
+    expect(
+      () => AppConfig.validated(
+        apiBaseUrl: 'https://api.example.com',
+        environment: 'production',
+        searchLatitude: '12.9716',
+        searchLongitude: '77.5946',
+        searchLabel: 'Bengaluru',
+        searchRadiusKm: '25',
+        allowScreenshots: true,
+        releaseMode: true,
+      ),
+      throwsStateError,
+    );
   });
 }

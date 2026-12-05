@@ -13,6 +13,7 @@ class AppConfig {
     required this.appVersion,
     required this.searchOrigin,
     required this.searchRadiusKm,
+    required this.allowScreenshots,
   });
 
   /// Reads the values passed with `--dart-define-from-file=env/<name>.json`.
@@ -34,6 +35,7 @@ class AppConfig {
     searchLongitude: const String.fromEnvironment('DEFAULT_SEARCH_LNG'),
     searchLabel: const String.fromEnvironment('DEFAULT_SEARCH_LABEL'),
     searchRadiusKm: const String.fromEnvironment('DEFAULT_SEARCH_RADIUS_KM'),
+    allowScreenshots: const bool.fromEnvironment('ALLOW_SCREENSHOTS'),
   );
 
   /// [releaseMode] is whether this is a release build; tests set it.
@@ -48,6 +50,7 @@ class AppConfig {
     required String searchLabel,
     required String searchRadiusKm,
     bool enablePaymentSimulation = false,
+    bool allowScreenshots = false,
     String appVersion = '0.0.0',
     bool releaseMode = kReleaseMode,
   }) {
@@ -109,6 +112,12 @@ class AppConfig {
         'must describe a real place.',
       );
     }
+    if (allowScreenshots && parsed.single == AppEnvironment.production) {
+      throw StateError(
+        'ALLOW_SCREENSHOTS is for internal testing only; production keeps '
+        'identity and bank screens out of screenshots.',
+      );
+    }
     if (radius == null || radius <= 0 || radius > 50) {
       throw StateError('DEFAULT_SEARCH_RADIUS_KM must be between 0 and 50.');
     }
@@ -124,6 +133,7 @@ class AppConfig {
         label: searchLabel,
       ),
       searchRadiusKm: radius,
+      allowScreenshots: allowScreenshots,
     );
   }
 
@@ -146,6 +156,10 @@ class AppConfig {
 
   /// How far from the origin Explore looks. The API allows at most 50.
   final double searchRadiusKm;
+
+  /// Internal testing only (`ALLOW_SCREENSHOTS`): identity and bank screens
+  /// may be captured. Off by default and refused in production.
+  final bool allowScreenshots;
 
   /// The base of every versioned API call.
   String get apiV1 => '$apiBaseUrl/api/v1';

@@ -80,7 +80,10 @@ abstract final class IdentityNumbers {
       IdentityCardKind.aadhaar =>
         RegExp(r'^XXXX XXXX \d{4}$').hasMatch(stored.trim()) ||
             isValidAadhaar(stored),
-      IdentityCardKind.pan => isValidPan(stored),
+      // The API sends a PAN masked: XXXXXX234F.
+      IdentityCardKind.pan =>
+        RegExp(r'^X{6}\d{3}[A-Z]$').hasMatch(stored.trim().toUpperCase()) ||
+            isValidPan(stored),
     };
   }
 

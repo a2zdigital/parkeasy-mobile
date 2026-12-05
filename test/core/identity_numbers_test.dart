@@ -61,4 +61,19 @@ void main() {
       expect(value.text, 'ABCPE1234F');
     });
   });
+
+  test('a PAN the API sends masked is still recognised as the PAN', () {
+    expect(
+      IdentityNumbers.isStoredAs(IdentityCardKind.pan, 'XXXXXX234F'),
+      isTrue,
+    );
+    expect(
+      IdentityNumbers.isStoredAs(IdentityCardKind.aadhaar, 'XXXXXX234F'),
+      isFalse,
+    );
+    expect(
+      IdentityNumbers.isStoredAs(IdentityCardKind.pan, 'XXXX XXXX 2346'),
+      isFalse,
+    );
+  });
 }

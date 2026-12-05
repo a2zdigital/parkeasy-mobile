@@ -69,6 +69,9 @@ abstract class OwnerDocument with _$OwnerDocument {
     /// Aadhaar and PAN only: what the identity service said about the card
     /// (verified, not_verified or unavailable); null before it answered.
     @JsonKey(readValue: _identityStatus) String? identityStatus,
+
+    /// The identity service's own words about the card, when it gave any.
+    @JsonKey(readValue: _identityMessage) String? identityMessage,
   }) = _OwnerDocument;
 
   factory OwnerDocument.fromJson(Map<String, dynamic> json) =>
@@ -78,6 +81,11 @@ abstract class OwnerDocument with _$OwnerDocument {
 Object? _identityStatus(Map<dynamic, dynamic> json, String key) {
   final identity = json['identity_verification'];
   return identity is Map ? identity['status'] : null;
+}
+
+Object? _identityMessage(Map<dynamic, dynamic> json, String key) {
+  final identity = json['identity_verification'];
+  return identity is Map ? identity['message'] : null;
 }
 
 Object? _parkingLotId(Map<dynamic, dynamic> json, String key) {

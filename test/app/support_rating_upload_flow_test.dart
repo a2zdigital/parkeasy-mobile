@@ -28,6 +28,20 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Opens the folded "Optional" part of the application checklist, where
+  /// the Aadhaar card is.
+  Future<void> openOptional(WidgetTester tester) async {
+    final toggle = find.text('Optional: Aadhaar and GST');
+    await tester.dragUntilVisible(
+      toggle,
+      find.byType(Scrollable).first,
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+  }
+
   List<RequestOptions> writes(Harness h) =>
       h.http.requests.where((r) => r.method != 'GET').toList();
 
@@ -340,7 +354,8 @@ void main() {
         h.http.stubs['/owner/application'] = ownerJson(status: 'pending');
         h.http.stubs['/owner/application/documents'] = {'data': <Object?>[]};
         await start(tester, h);
-        expect(find.text('Not added yet'), findsNWidgets(2));
+        await openOptional(tester);
+        expect(find.text('Not added yet'), findsOneWidget);
         // Identity cards on screen: no screenshots.
         expect(h.secureScreen.isSecure, isTrue);
 
@@ -348,7 +363,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Add Aadhaar card').first);
         await tester.pumpAndSettle();
-        expect(h.secureScreen.holders, 2, reason: 'the sheet asks too');
+        // The PAN step, the Aadhaar card and the sheet each ask.
+        expect(h.secureScreen.holders, 3, reason: 'the sheet asks too');
 
         // A wrong check digit: nothing is sent, the owner is asked to verify it.
         await tester.enterText(find.byType(TextField).last, '234123412345');
@@ -393,7 +409,7 @@ void main() {
         expect(h.files.cleared, 1);
         expect(
           h.secureScreen.holders,
-          2,
+          3,
           reason: 'the card sheet closed and the DigiLocker sheet opened',
         );
         expect(Map.fromEntries((upload.data as FormData).fields), {
@@ -402,14 +418,9 @@ void main() {
           'identity_kind': 'aadhaar',
         });
         expect(find.text('Number: XXXX XXXX 2346'), findsOneWidget);
-        expect(
-          find.text('Not added yet'),
-          findsOneWidget,
-          reason: 'PAN card still to add',
-        );
 
         // Next the Aadhaar can be verified with DigiLocker; the owner can
-        // do it later.
+        // do it later. The PAN is not asked for here: it is its own step.
         expect(
           find.text('Verify your Aadhaar with DigiLocker'),
           findsOneWidget,
@@ -419,43 +430,8 @@ void main() {
         await tester.tap(find.text('Verify later'));
         await tester.pumpAndSettle();
         expect(writes(h), hasLength(1), reason: 'nothing sent to DigiLocker');
-
-        // The second card, straight after: a valid PAN is saved and the
-        // owner goes to the home page.
-        final pan = {
-          ...card,
-          'id': 'd10',
-          'file_name': 'pan.jpg',
-          'document_number': 'ABCPE1234F',
-        };
-        expect(find.text('PAN'), findsOneWidget);
-        await tester.enterText(find.byType(TextField).last, 'abcpe1234f');
-        h.files.next = pickedFile('pan.jpg');
-        await tester.tap(find.text('Choose a photo or PDF of the card'));
-        await tester.pumpAndSettle();
-        h.http.respond(201, {'data': pan});
-        h.http.stubs['/owner/application/documents'] = {
-          'data': [card, pan],
-        };
-        await tester.tap(find.text('Save card'));
-        await tester.pumpAndSettle();
-
-        expect(Map.fromEntries((writes(h).last.data as FormData).fields), {
-          'type': 'identity',
-          'document_number': 'ABCPE1234F',
-          'identity_kind': 'pan',
-        });
-        expect(
-          find.textContaining('Your identity cards are saved'),
-          findsOneWidget,
-        );
-        expect(
-          find.text('Add PAN card'),
-          findsNothing,
-          reason: 'Left the application screen for home',
-        );
-        expect(h.files.cleared, 2);
-        expect(h.secureScreen.isSecure, isFalse);
+        expect(find.text('Save card'), findsNothing);
+        expect(h.files.cleared, 1);
       },
     );
 
@@ -479,6 +455,7 @@ void main() {
           'data': [aadhaar()],
         };
         await start(tester, h);
+        await openOptional(tester);
 
         await tester.ensureVisible(find.text('Verify with DigiLocker'));
         await tester.pumpAndSettle();
@@ -540,6 +517,7 @@ void main() {
         h.http.stubs['/owner/application'] = ownerJson(status: 'pending');
         h.http.stubs['/owner/application/documents'] = {'data': <Object?>[]};
         await start(tester, h);
+        await openOptional(tester);
 
         await tester.ensureVisible(find.text('Add Aadhaar card').first);
         await tester.pumpAndSettle();
@@ -619,11 +597,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Aadhaar ending 2346 verified.'), findsOneWidget);
 
-        // 3. Then on to the PAN details.
+        // 3. Back to the checklist: the PAN is its own step, not a sheet.
         await tester.tap(find.text('Done'));
         await tester.pumpAndSettle();
-        expect(find.text('Add PAN card'), findsWidgets);
-        expect(find.text('PAN'), findsOneWidget);
+        expect(find.text('Save card'), findsNothing);
       },
     );
 
@@ -635,6 +612,7 @@ void main() {
       h.http.stubs['/owner/application'] = ownerJson(status: 'pending');
       h.http.stubs['/owner/application/documents'] = {'data': <Object?>[]};
       await start(tester, h);
+      await openOptional(tester);
       h.files.problem = PickProblem.unreadable;
 
       await tester.ensureVisible(find.text('Add Aadhaar card').first);

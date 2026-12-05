@@ -39,13 +39,13 @@ The customer and owner experiences use separate navigation shells. Customers kee
 
 | # | Screen | Main content | API |
 |---|---|---|---|
-| O1 | Become an owner | Application form; then its status | `POST`, `GET /owner/application` |
+| O1 | Become an owner | Application form; then a checklist: 1. PAN (number, the name as printed on the PAN and the date of birth when `meta.identity` asks for them, and "Check PAN"; optional photo; the identity check's result: verified, not verified with the reason and a way to send it again, or not checked yet and retried automatically), 2. Bank account (opens O8); Aadhaar and GST folded under "Optional". One bottom button: finish the steps, correct the failed step, "Waiting for approval…" (checked every 5 seconds), then "Add your first facility" | `POST`, `GET /owner/application`, `/owner/application/documents`, `GET /owner/bank-account` |
 | O2 | Dashboard | Requests waiting, today's bookings, payable balance and commission owed (`MetricTile`s) | `GET /owner/bookings`, `GET /owner/earnings` |
 | O3 | Bookings | Filter by status and facility; find by reference | `GET /owner/bookings` |
 | O4 | Booking (owner) | Approve or reject; check in; record payment at facility; check out | The owner booking endpoints |
 | O5 | Facilities | List with review status | `GET /owner/parking-lots` |
 | O6 | Facility editor | Details, location, spaces per vehicle type (a car pool's largest vehicle), rates, opening hours, submit for review | The owner facility endpoints |
-| O8 | Bank account (application page and owner Profile) | The account on file with what the bank said (verified, not found, not checked yet); holder's name, account number twice and IFSC to give or change it | `GET`, `PUT /owner/bank-account` |
+| O8 | Bank account (application page and owner Profile) | A verified account, or one not checked yet, opens on its result (masked number, IFSC, name at the bank) with "Continue" and "Change account"; with none, or one the bank does not have, the form: holder's name, account number twice and IFSC | `GET`, `PUT /owner/bank-account` |
 | O9 | Gate check-in and check-out (owner and attendant) | By code or QR pass, or by vehicle number; a list to choose from when a number matches several bookings | `POST /owner/check-in`, `/owner/check-out(/verify)`, `/gate/…` |
 | O7 | Earnings | Summary and entries | `GET /owner/earnings`, `/entries` |
 

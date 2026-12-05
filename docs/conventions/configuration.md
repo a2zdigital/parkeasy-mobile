@@ -53,6 +53,7 @@ Debug builds keep the general rules: https outside local, and no simulation in p
 |---|---|
 | `API_BASE_URL` | Base URL without `/api/v1` |
 | `ENVIRONMENT` | `local`, `staging` or `production`; for display and reporting only |
+| `ALLOW_SCREENSHOTS` | Internal testing only: identity and bank screens are not protected from screenshots (no `FLAG_SECURE`). Default `false`; `true` in the local and staging examples. Production refuses it; production builds always keep the protection |
 | `ENABLE_PAYMENT_SIMULATION` | Shows the simulated-payment controls; true only for local development against an API using its fake payment provider. Release builds refuse it |
 | `DEFAULT_SEARCH_LAT`, `DEFAULT_SEARCH_LNG` | The point Explore searches around until the phone's location is used: the centre of the pilot city |
 | `DEFAULT_SEARCH_LABEL` | The name of that place, shown as "Near …" |

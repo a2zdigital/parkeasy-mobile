@@ -272,6 +272,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.ownerBankAccount,
         builder: (context, state) => const BankAccountScreen(),
       ),
+      GoRoute(
+        path: Routes.ownerGst,
+        builder: (context, state) => const OwnerGstScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             OwnerShell(navigationShell: navigationShell),

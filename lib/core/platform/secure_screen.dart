@@ -1,3 +1,4 @@
+import 'package:app/core/providers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,8 +18,22 @@ abstract interface class SecureScreen {
 }
 
 final secureScreenProvider = Provider<SecureScreen>(
-  (ref) => PlatformSecureScreen(),
+  (ref) => ref.watch(appConfigProvider).allowScreenshots
+      ? const UnprotectedScreen()
+      : PlatformSecureScreen(),
 );
+
+/// For internal test builds with `ALLOW_SCREENSHOTS`: protects nothing, so
+/// testers can capture every screen. Never used in production.
+class UnprotectedScreen implements SecureScreen {
+  const UnprotectedScreen();
+
+  @override
+  Future<void> acquire() async {}
+
+  @override
+  Future<void> release() async {}
+}
 
 /// Android: `FLAG_SECURE` on the window, set by `MainActivity`. Other
 /// platforms have no equivalent, so it does nothing there.

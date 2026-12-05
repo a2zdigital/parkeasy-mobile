@@ -104,6 +104,25 @@ void main() {
       find.text('Your bank confirmed this account, in the name ASHA RAO.'),
       findsOneWidget,
     );
+    // Verified: the form is gone, until the owner asks to change it.
+    expect(find.text('Save and check'), findsNothing);
+    expect(find.widgetWithText(PrimaryButton, 'Continue'), findsOneWidget);
+    await tester.tap(find.text('Change account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Save and check'), findsOneWidget);
+  });
+
+  testWidgets('a verified account on file opens on its result', (tester) async {
+    await atBankAccount(tester, account: accountJson('verified'));
+    expect(find.text('Verified'), findsOneWidget);
+    expect(find.text('Save and check'), findsNothing);
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Continue'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Bank account'),
+      findsOneWidget,
+      reason: 'back on Profile',
+    );
   });
 
   testWidgets('what the bank could not confirm is said plainly', (
@@ -111,6 +130,8 @@ void main() {
   ) async {
     await atBankAccount(tester, account: accountJson('not_found'));
     expect(find.text('Not found'), findsOneWidget);
+    // Not found: the form stays, to correct it.
+    expect(find.text('Save and check'), findsOneWidget);
     expect(
       find.textContaining('Your bank has no account with this number'),
       findsOneWidget,
@@ -125,7 +146,10 @@ void main() {
       account: accountJson('unavailable', nameAtBank: null),
     );
     expect(find.text('Not checked yet'), findsOneWidget);
-    expect(find.textContaining('Our team will check it'), findsOneWidget);
+    expect(find.textContaining("We'll check again automatically"), findsOne);
+    // Done for now: no form, and the way on.
+    expect(find.text('Save and check'), findsNothing);
+    expect(find.widgetWithText(PrimaryButton, 'Continue'), findsOneWidget);
   });
 
   testWidgets('too many accounts checked today is explained', (tester) async {
@@ -141,60 +165,51 @@ void main() {
     );
   });
 
-  testWidgets('an applicant adds a PAN by its number alone', (tester) async {
+  /// A tall screen, so the whole checklist is built.
+  void tall(WidgetTester tester) {
+    tester.view.physicalSize = const Size(1170, 4000);
+    addTearDown(tester.view.resetPhysicalSize);
+  }
+
+  Future<Harness> atChecklist(WidgetTester tester) async {
+    tall(tester);
     final h = Harness(token: validToken());
     h.tokens.registrationIntent = 'owner';
     h.http.stubs['/owner/application'] = ownerJson(status: 'pending');
-    h.http.stubs['/owner/bank-account'] = {'data': null};
     await start(tester, h);
+    expect(find.text('Finish setting up'), findsOneWidget);
+    return h;
+  }
 
-    // Only the PAN is required.
-    expect(find.text('Optional'), findsOneWidget);
+  Map<String, dynamic> panJson({String? status, String? message}) => {
+    'id': 'd10',
+    'type': 'identity',
+    'file_name': null,
+    'mime_type': null,
+    'size_bytes': null,
+    'url': null,
+    'scan_status': null,
+    'created_at': '2026-11-02T04:00:00Z',
+    // The API masks a PAN.
+    'document_number': 'XXXXXX234F',
+    'is_expired': false,
+    'identity_verification': {'status': status, 'message': message},
+  };
 
-    // The bank account is reachable from the application.
-    await tester.dragUntilVisible(
-      find.text('Bank account'),
-      find.byType(Scrollable).first,
-      const Offset(0, -200),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Bank account'));
-    await tester.pumpAndSettle();
-    expect(find.text('Save and check'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
+  testWidgets('a PAN that could not be checked shows it will be retried', (
+    tester,
+  ) async {
+    final h = await atChecklist(tester);
+    // Without the flags in the list's meta, only the number is asked.
+    expect(find.text('Name as printed on your PAN'), findsNothing);
+    expect(find.text('Date of birth'), findsNothing);
 
-    await tester.dragUntilVisible(
-      find.text('Add PAN card'),
-      find.byType(Scrollable).first,
-      const Offset(0, 200),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Add PAN card').first);
-    await tester.pumpAndSettle();
-    expect(
-      find.textContaining('A photo of the PAN card is optional'),
-      findsOne,
-    );
-
-    final pan = {
-      'id': 'd10',
-      'type': 'identity',
-      'file_name': null,
-      'mime_type': null,
-      'size_bytes': null,
-      'url': null,
-      'scan_status': null,
-      'created_at': '2026-11-02T04:00:00Z',
-      'document_number': 'ABCPE1234F',
-      'is_expired': false,
-    };
-    await tester.enterText(find.byType(TextField).last, 'abcpe1234f');
-    h.http.respond(201, {'data': pan});
+    await tester.enterText(find.byType(TextField).first, 'abcpe1234f');
+    h.http.respond(201, {'data': panJson(status: 'unavailable')});
     h.http.stubs['/owner/application/documents'] = {
-      'data': [pan],
+      'data': [panJson(status: 'unavailable')],
     };
-    await tester.tap(find.text('Save card'));
+    await tester.tap(find.text('Check PAN'));
     await tester.pumpAndSettle();
 
     final sent = writes(h).single;
@@ -205,6 +220,182 @@ void main() {
       'identity_kind': 'pan',
       'document_number': 'ABCPE1234F',
     });
-    expect(find.textContaining('Your identity cards are saved'), findsOne);
+    // The masked PAN is shown as sent, never as missing.
+    expect(find.text('Number: XXXXXX234F'), findsOneWidget);
+    expect(
+      find.text(
+        "We could not check it right now; we'll try again automatically.",
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('staff'), findsNothing);
+    // The bank account is still to do.
+    expect(find.text('Finish the steps above'), findsOneWidget);
+  });
+
+  testWidgets('a refused PAN says why and can be sent again', (tester) async {
+    final h = await atChecklist(tester);
+
+    // The API's own words about the number go under the field.
+    await tester.enterText(find.byType(TextField).first, 'ABCPE1234F');
+    h.http.respond(422, {
+      'error': {
+        'code': 'VALIDATION_FAILED',
+        'message': 'Invalid.',
+        'details': {
+          'document_number': ['Please verify your PAN.'],
+        },
+      },
+    });
+    await tester.tap(find.text('Check PAN'));
+    await tester.pumpAndSettle();
+    expect(find.text('Please verify your PAN.'), findsOneWidget);
+
+    final refused = panJson(
+      status: 'not_verified',
+      message: 'The name on this PAN does not match.',
+    );
+    h.http.respond(201, {'data': refused});
+    h.http.stubs['/owner/application/documents'] = {
+      'data': [refused],
+    };
+    await tester.tap(find.text('Check PAN'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('The name on this PAN does not match.'), findsOneWidget);
+    expect(find.text('Needs a fix'), findsOneWidget);
+    // The bottom button points to the step to fix, and the form is there.
+    expect(find.widgetWithText(PrimaryButton, 'Correct your PAN'), findsOne);
+    expect(find.text('Check PAN'), findsOneWidget);
+  });
+
+  testWidgets('a verified PAN and bank account wait for approval', (
+    tester,
+  ) async {
+    tall(tester);
+    final h = Harness(token: validToken());
+    h.tokens.registrationIntent = 'owner';
+    h.http.stubs['/owner/application'] = ownerJson(status: 'pending');
+    h.http.stubs['/owner/application/documents'] = {
+      'data': [panJson(status: 'verified')],
+    };
+    h.http.stubs['/owner/bank-account'] = {'data': accountJson('verified')};
+    await start(tester, h);
+
+    expect(find.text('Your PAN is verified.'), findsOneWidget);
+    expect(find.text('done'), findsNWidgets(2));
+    expect(find.text('Waiting for approval…'), findsOneWidget);
+  });
+
+  testWidgets('the bank account opens from the checklist', (tester) async {
+    await atChecklist(tester);
+    await tester.tap(find.text('Add bank account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Save and check'), findsOneWidget);
+  });
+
+  testWidgets("the API's words about an Aadhaar number are shown as sent", (
+    tester,
+  ) async {
+    final h = await atChecklist(tester);
+    await tester.tap(find.text('Optional: Aadhaar and GST'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add Aadhaar card'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).last, '234123412346');
+    h.files.next = pickedFile('aadhaar.jpg');
+    await tester.tap(find.text('Choose a photo or PDF of the card'));
+    await tester.pumpAndSettle();
+    h.http.respond(422, {
+      'error': {
+        'code': 'VALIDATION_FAILED',
+        'message': 'Invalid.',
+        'details': {
+          'document_number': ['This Aadhaar number fails the Aadhaar check.'],
+        },
+      },
+    });
+    await tester.tap(find.text('Save card'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('This Aadhaar number fails the Aadhaar check.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the PAN is checked with the name on it and the date of birth', (
+    tester,
+  ) async {
+    tall(tester);
+    final h = Harness(token: validToken());
+    h.tokens.registrationIntent = 'owner';
+    h.http.stubs['/owner/application'] = ownerJson(status: 'pending');
+    h.http.stubs['/owner/application/documents'] = {
+      'data': <Object?>[],
+      'meta': {
+        'identity': {
+          'pan_needs_date_of_birth': true,
+          'pan_asks_name_on_pan': true,
+        },
+      },
+    };
+    await start(tester, h);
+
+    // The name is the account's to start with.
+    final name = find.widgetWithText(TextField, 'Asha');
+    expect(name, findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'ABCPE1234F');
+
+    // Nothing is sent without a date of birth.
+    await tester.tap(find.text('Check PAN'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Choose the date of birth printed on your PAN.'),
+      findsOne,
+    );
+    expect(writes(h), isEmpty);
+
+    await tester.enterText(name, 'ASHA RAO');
+    await tester.tap(find.text('Choose date'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('15'));
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    // A field the API refuses is explained under that field.
+    h.http.respond(422, {
+      'error': {
+        'code': 'VALIDATION_FAILED',
+        'message': 'Invalid.',
+        'details': {
+          'name_on_pan': ['Enter the name exactly as on the PAN.'],
+        },
+      },
+    });
+    await tester.tap(find.text('Check PAN'));
+    await tester.pumpAndSettle();
+    final sent = writes(h).single;
+    final body = sent.data as Map;
+    expect(body['document_number'], 'ABCPE1234F');
+    expect(body['name_on_pan'], 'ASHA RAO');
+    expect(body['date_of_birth'], matches(RegExp(r'^\d{4}-\d{2}-15$')));
+    expect(find.text('Enter the name exactly as on the PAN.'), findsOneWidget);
+
+    final refused = panJson(
+      status: 'not_verified',
+      message: 'The name on this PAN does not match your account.',
+    );
+    h.http.respond(201, {'data': refused});
+    h.http.stubs['/owner/application/documents'] = {
+      'data': [refused],
+    };
+    await tester.tap(find.text('Check PAN'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('The name on this PAN does not match your account.'),
+      findsOneWidget,
+    );
   });
 }

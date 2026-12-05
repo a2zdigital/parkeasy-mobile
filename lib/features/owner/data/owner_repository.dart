@@ -77,6 +77,8 @@ class OwnerRepository {
       identity: IdentityRequirements(
         panNeedsDateOfBirth:
             identity is Map && identity['pan_needs_date_of_birth'] == true,
+        panAsksNameOnPan:
+            identity is Map && identity['pan_asks_name_on_pan'] == true,
       ),
     );
   }
@@ -110,6 +112,7 @@ class OwnerRepository {
     String? documentNumber,
     String? identityKind,
     String? dateOfBirth,
+    String? nameOnPan,
   }) async => OwnerDocument.fromJson(
     ApiClient.object(
       await _api.upload(
@@ -123,6 +126,7 @@ class OwnerRepository {
           'document_number': ?documentNumber,
           'identity_kind': ?identityKind,
           'date_of_birth': ?dateOfBirth,
+          'name_on_pan': ?nameOnPan,
         },
       ),
     ),
@@ -133,6 +137,7 @@ class OwnerRepository {
   Future<OwnerDocument> addPanNumber(
     String documentNumber, {
     String? dateOfBirth,
+    String? nameOnPan,
   }) async => OwnerDocument.fromJson(
     ApiClient.object(
       await _api.post(
@@ -142,6 +147,7 @@ class OwnerRepository {
           'identity_kind': 'pan',
           'document_number': documentNumber,
           'date_of_birth': ?dateOfBirth,
+          'name_on_pan': ?nameOnPan,
         },
       ),
     ),
@@ -504,8 +510,14 @@ class OwnerRepository {
 
 /// What the identity service needs from the owner's cards.
 class IdentityRequirements {
-  const IdentityRequirements({this.panNeedsDateOfBirth = false});
+  const IdentityRequirements({
+    this.panNeedsDateOfBirth = false,
+    this.panAsksNameOnPan = false,
+  });
 
   /// The PAN check matches the date of birth printed on the PAN.
   final bool panNeedsDateOfBirth;
+
+  /// The PAN check matches the name as printed on the PAN (never stored).
+  final bool panAsksNameOnPan;
 }

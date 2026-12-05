@@ -87,6 +87,7 @@ class OwnerDocumentsNotifier
     String? documentNumber,
     String? identityKind,
     String? dateOfBirth,
+    String? nameOnPan,
   }) async {
     final current = state.valueOrNull;
     if (current == null || current.isBusy) return false;
@@ -101,6 +102,7 @@ class OwnerDocumentsNotifier
         documentNumber: documentNumber,
         identityKind: identityKind,
         dateOfBirth: dateOfBirth,
+        nameOnPan: nameOnPan,
       );
     } finally {
       await picker.clearTemporaryFiles();
@@ -116,6 +118,7 @@ class OwnerDocumentsNotifier
     String? documentNumber,
     String? identityKind,
     String? dateOfBirth,
+    String? nameOnPan,
   }) async {
     if (file == null) {
       if (type != OwnerDocumentType.identity ||
@@ -126,7 +129,11 @@ class OwnerDocumentsNotifier
       return _run(current, () async {
         await ref
             .read(ownerRepositoryProvider)
-            .addPanNumber(documentNumber, dateOfBirth: dateOfBirth);
+            .addPanNumber(
+              documentNumber,
+              dateOfBirth: dateOfBirth,
+              nameOnPan: nameOnPan,
+            );
       });
     }
     if (file.sizeBytes > maxUploadBytes) {
@@ -151,6 +158,7 @@ class OwnerDocumentsNotifier
             documentNumber: documentNumber,
             identityKind: identityKind,
             dateOfBirth: dateOfBirth,
+            nameOnPan: nameOnPan,
           );
     });
   }

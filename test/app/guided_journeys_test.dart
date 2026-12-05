@@ -1,4 +1,5 @@
 import 'package:app/app/app.dart';
+import 'package:app/core/widgets/app_buttons.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -75,9 +76,19 @@ void main() {
     h.http.stubs['/owner/application'] = ownerJson(status: 'pending');
     await start(tester, h);
 
-    expect(find.text('What happens next'), findsOneWidget);
-    expect(find.text('Add your PAN card'), findsOneWidget);
-    expect(find.text('Application approved'), findsOneWidget);
+    // A checklist: the PAN, then the bank account; nothing else required.
+    expect(find.text('Finish setting up'), findsOneWidget);
+    expect(find.text('1. PAN'), findsOneWidget);
+    expect(find.text('2. Bank account'), findsOneWidget);
+    expect(find.text('Check PAN'), findsOneWidget);
+    expect(find.text('Add bank account'), findsOneWidget);
+    // Aadhaar and GST are folded away as optional.
+    expect(find.text('Optional: Aadhaar and GST'), findsOneWidget);
+    expect(find.text('Aadhaar card'), findsNothing);
+    final waiting = tester.widget<PrimaryButton>(
+      find.widgetWithText(PrimaryButton, 'Finish the steps above'),
+    );
+    expect(waiting.onPressed, isNull);
   });
 
   testWidgets('once approved automatically, the owner area opens by itself', (
@@ -97,11 +108,24 @@ void main() {
     h.tokens.registrationIntent = 'owner';
     h.http.stubs['/owner/application'] = ownerJson(status: 'pending');
     h.http.stubs['/owner/application/documents'] = {
-      'data': [card('d1', 'XXXX XXXX 2346'), card('d2', 'ABCPE1234F')],
+      'data': [card('d1', 'XXXX XXXX 2346'), card('d2', 'XXXXXX234F')],
+    };
+    h.http.stubs['/owner/bank-account'] = {
+      'data': {
+        'id': 'b1',
+        'account_holder_name': 'Asha Rao',
+        'account_number_masked': 'XXXXXX6789',
+        'ifsc': 'HDFC0001234',
+        'status': 'verified',
+        'name_at_bank': 'ASHA RAO',
+        'checked_at': '2026-11-02T04:00:00Z',
+      },
     };
     h.http.stubs['/owner/bookings'] = pageJson(const []);
     await start(tester, h);
     expect(find.text('Application under review'), findsOneWidget);
+    // Both steps done: the masked PAN is recognised, and the app waits.
+    expect(find.text('Waiting for approval…'), findsOneWidget);
 
     // Still waiting: stays on the application.
     await tester.pump(const Duration(seconds: 10));

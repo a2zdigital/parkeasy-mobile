@@ -1,5 +1,8 @@
+import 'package:app/core/config/app_config.dart';
 import 'package:app/core/platform/secure_screen.dart';
+import 'package:app/core/providers.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -64,5 +67,28 @@ void main() {
     );
 
     await expectLater(screen.acquire(), completes);
+  });
+
+  test('ALLOW_SCREENSHOTS turns the protection off everywhere', () {
+    AppConfig make({required bool allow}) => AppConfig.validated(
+      apiBaseUrl: 'http://10.0.2.2:8000',
+      environment: 'local',
+      searchLatitude: '12.9716',
+      searchLongitude: '77.5946',
+      searchLabel: 'Bengaluru',
+      searchRadiusKm: '25',
+      allowScreenshots: allow,
+      releaseMode: false,
+    );
+    for (final (allow, type) in [
+      (true, UnprotectedScreen),
+      (false, PlatformSecureScreen),
+    ]) {
+      final container = ProviderContainer(
+        overrides: [appConfigProvider.overrideWithValue(make(allow: allow))],
+      );
+      addTearDown(container.dispose);
+      expect(container.read(secureScreenProvider).runtimeType, type);
+    }
   });
 }

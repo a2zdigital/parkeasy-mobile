@@ -6,6 +6,10 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- **owner:** The PAN step asks for the name as printed on the PAN (filled in with the account's name) and the date of birth, when the API asks for them, and sends them with "Check PAN". A field the API refuses is explained under that field. Needs the API's `name_on_pan` and `meta.identity.pan_asks_name_on_pan`.
+- **owner:** After the business details are sent, the application is a guided checklist with one action at a time: 1. PAN (type the number and "Check PAN"; a photo is optional) with the check's result shown right there (verified; not verified with the reason, to correct and send again; or not checked yet, retried automatically), and 2. Bank account. Aadhaar and GST are folded under "Optional". The bottom button says what is next: finish the steps, correct the step that failed, "Waiting for approval…" (checked every 5 seconds), then "Add your first facility".
+- **owner:** The bank account screen shows the result after a save (masked number, IFSC, the name at the bank) with "Continue" back to the checklist and "Change account"; an account the bank does not have keeps the form open.
+- **app:** `ALLOW_SCREENSHOTS` in the environment file lets internal test builds take screenshots of identity and bank screens. Off by default and refused in production.
 - **vehicles:** My vehicles, in Profile: add a vehicle by its registration number, which is checked with the RTO; when the RC does not say the car's size, choose it. Rename a vehicle, make one the default, or remove it. Each refusal (number not recognised, not found at the RTO, registration inactive or expired, a vehicle type no facility takes, already added, too many vehicles, too many checks today, RTO check unavailable) has its own message. Needs the API's `/vehicles` endpoints.
 - **booking:** Review and book shows your vehicles with the default chosen, and the booking is made for the one chosen; with no vehicle it asks you to add one, from right there. The booking shows the vehicle's number, make, model and colour, to the customer and to the owner.
 - **gate:** The attendant's gate and the owner's check-in screen can find a booking by the vehicle's number instead of the code, to check in or out. When a number matches several bookings, a list (reference, facility, times) asks which one.
@@ -75,6 +79,7 @@ What changed for the people who use or test the app. Format: [Keep a Changelog](
 - **tooling:** `tool/check.dart` no longer fails the app-name check on Windows line endings.
 
 ### Changed
+- **owner:** A PAN that was sent now always shows as sent. The app did not recognise the masked PAN the API sends back (`XXXXXX234F`), so the card stayed "Not added yet" with no message. The API's own words about a number (for example an Aadhaar that fails its check) now show under the field.
 - **owner:** Only the PAN card is required now, and it can be given by its number alone (a photo is optional). The Aadhaar card is marked optional.
 - **brand:** The launch screen shows the full logo, the mark above the wordmark, on navy (Android 11 and below, and iOS). Android 12 and above, which allows only an icon in the centre, show the wordmark at the bottom. The welcome screen then plays the logo in: the mark grows in, the wordmark is uncovered, the tagline and buttons rise, in 1.2 seconds, once; with reduced motion it all shows at once. The welcome screen no longer sets the name in a font: it uses the drawn wordmark.
 - **owner:** Owners are asked to upload a masked Aadhaar (downloaded from the UIDAI website or app, showing only the last 4 digits) instead of the full card.

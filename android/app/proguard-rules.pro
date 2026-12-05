@@ -21,3 +21,11 @@
 -dontwarn com.google.android.play.core.splitcompat.**
 -dontwarn com.google.android.play.core.splitinstall.**
 -dontwarn com.google.android.play.core.tasks.**
+
+# ML Kit text recognition (number plates) refers to the optional Chinese,
+# Devanagari, Japanese and Korean models. Only the Latin model is used and
+# shipped, so these classes are absent on purpose.
+-dontwarn com.google.mlkit.vision.text.chinese.**
+-dontwarn com.google.mlkit.vision.text.devanagari.**
+-dontwarn com.google.mlkit.vision.text.japanese.**
+-dontwarn com.google.mlkit.vision.text.korean.**

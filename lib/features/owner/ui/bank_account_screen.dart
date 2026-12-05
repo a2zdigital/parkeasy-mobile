@@ -1,3 +1,4 @@
+import 'package:app/app/routes.dart';
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -18,6 +19,7 @@ import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 /// The bank account the owner is paid to: what is on file and what the
 /// bank said about it, and a form to give or change it. The number is typed
@@ -35,6 +37,9 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
   final _numberAgain = TextEditingController();
   final _ifsc = TextEditingController();
   bool _checked = false;
+
+  /// The owner asked to change an account that is on file.
+  bool _changing = false;
 
   static final _ifscFormat = RegExp(r'^[A-Z]{4}0[A-Z0-9]{6}$');
   static final _numberFormat = RegExp(r'^[A-Z0-9]{6,20}$');
@@ -87,7 +92,10 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
     if (saved && mounted) {
       _number.clear();
       _numberAgain.clear();
-      setState(() => _checked = false);
+      setState(() {
+        _checked = false;
+        _changing = false;
+      });
     }
   }
 
@@ -109,6 +117,19 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
     final saving = state?.isSaving ?? false;
     final failure = state?.failure;
     final account = state?.account;
+    // A verified account, or one the bank could not be asked about yet, is
+    // done: show the result. One the bank does not have needs the form.
+    final showResult =
+        account != null &&
+        account.status != BankAccountStatus.notFound &&
+        !_changing;
+    void finish() {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go(Routes.owner);
+      }
+    }
 
     final Widget body;
     if (bank case AsyncError(:final error) when state == null) {
@@ -121,6 +142,22 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
       );
     } else if (state == null) {
       body = const Column(children: [Gap.lg(), SkeletonCard()]);
+    } else if (showResult) {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Gap.lg(),
+          _AccountCard(account: account),
+          const Gap.sm(),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextAction(
+              label: l10n.bankChangeAccount,
+              onPressed: () => setState(() => _changing = true),
+            ),
+          ),
+        ],
+      );
     } else {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -213,6 +250,8 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
         body: body,
         bottom: state == null
             ? null
+            : showResult
+            ? PrimaryButton(label: l10n.bankContinue, onPressed: finish)
             : PrimaryButton(
                 label: l10n.bankSave,
                 isLoading: saving,
