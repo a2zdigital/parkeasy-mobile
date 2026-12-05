@@ -809,7 +809,7 @@
   "goLiveSpaces": "Spaces for each vehicle type",
   "goLivePrices": "Prices for every vehicle type",
   "goLiveHours": "Opening hours",
-  "goLivePhotos": "At least one photo",
+  "goLivePhotos": "At least 3 photos",
   "goLiveProperty": "Property document",
   "propertyDocumentTitle": "Property document",
   "propertyDocumentAdd": "Add document",
@@ -1681,5 +1681,51 @@
   "facilityLocationPin": "Pin your facility's entrance",
   "facilityLocationRepin": "Change the pin",
   "mapUnavailableTitle": "Map unavailable",
-  "mapUnavailableBody": "The map can't be shown on this build. Stand at the entrance and use your current location instead."
+  "mapUnavailableBody": "The map can't be shown on this build. Stand at the entrance and use your current location instead.",
+  "facilityControlTitle": "Who controls this place?",
+  "facilityControlOwn": "I own it",
+  "facilityControlRent": "I rent it",
+  "facilityControlAuthorised": "A society, company or association authorises me",
+  "facilityControlOwnHint": "Upload a document that shows you own it, such as the sale deed or a property tax receipt.",
+  "facilityControlRentHint": "Upload your landlord's NOC or your rent agreement as the property document.",
+  "facilityControlAuthorisedHint": "Upload the society's or company's authorisation letter as the property document.",
+  "facilityControlRequired": "Choose who controls this place.",
+  "facilityControlLocked": "This can't be changed after the facility is approved.",
+  "facilityApprovalRules": "A place you own with up to 10 spaces goes live as soon as the checks pass. A rented or authorised place, or one with 11 to 50 spaces, goes live with a 30-day probation. Over 50 spaces, or a check that does not pass, and our team reviews it first.",
+  "photosMinimum": "Add at least 3 photos. {count, plural, =0{None added yet.} =1{1 added.} other{{count} added.}}",
+  "@photosMinimum": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "facilityProbationChip": "On probation",
+  "facilityProbationNote": "Live, on probation until {date}. Until then, what you earn from each booking is paid 7 days after the booking ends.",
+  "@facilityProbationNote": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "facilityProbationShort": "On probation until {date}",
+  "@facilityProbationShort": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "facilityHeldChip": "Paused by our team",
+  "facilityHeldNote": "Paused by our team: {reason}. Customers can't book it while our team reviews it. Support will contact you.",
+  "@facilityHeldNote": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "facilityHeldNoReason": "Paused by our team. Customers can't book it while our team reviews it. Support will contact you.",
+  "facilityPendingStaffNote": "In review. Facilities with more than 50 spaces, or where a check did not pass, are reviewed by our team before they go live. We'll let you know."
 }

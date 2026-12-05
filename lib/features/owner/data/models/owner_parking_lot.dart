@@ -1,5 +1,7 @@
 import 'package:app/core/api/json_converters.dart';
 import 'package:app/features/owner/data/models/approval_status.dart';
+import 'package:app/features/owner/data/models/approval_tier.dart';
+import 'package:app/features/owner/data/models/control_type.dart';
 import 'package:app/features/parking_lot/data/models/parking_lot.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
@@ -18,6 +20,21 @@ abstract class OwnerParkingLot with _$OwnerParkingLot {
 
     /// Paused by the owner: hidden from search, no new bookings.
     @Default(false) bool isPaused,
+
+    /// Null on facilities created before it was asked, or a value this
+    /// app does not know.
+    @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)
+    ControlType? controlType,
+    @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)
+    ApprovalTier? approvalTier,
+
+    /// While set and in the future, earnings are held for 7 days after
+    /// each booking ends.
+    @UtcDateTimeConverter() DateTime? probationUntil,
+
+    /// Paused by staff, not the owner: set with [pauseReason].
+    @UtcDateTimeConverter() DateTime? pausedAt,
+    String? pauseReason,
     @UtcDateTimeConverter() DateTime? submittedAt,
     @UtcDateTimeConverter() DateTime? reviewedAt,
     @UtcDateTimeConverter() required DateTime createdAt,

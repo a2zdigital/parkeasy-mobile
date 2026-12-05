@@ -1,5 +1,5 @@
 import 'package:app/app/routes.dart';
-import 'package:app/core/theme/app_colors.dart';
+import 'package:app/core/providers.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/widgets/app_buttons.dart';
@@ -10,9 +10,9 @@ import 'package:app/core/widgets/screen_intro.dart';
 import 'package:app/core/widgets/state_views.dart';
 import 'package:app/core/widgets/status_chip.dart';
 import 'package:app/core/widgets/title_with_status.dart';
-import 'package:app/features/owner/data/models/approval_status.dart';
 import 'package:app/features/owner/data/models/owner_parking_lot.dart';
 import 'package:app/features/owner/state/owner_lists.dart';
+import 'package:app/features/owner/ui/facility_standing.dart';
 import 'package:app/features/owner/ui/owner_common.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -23,26 +23,13 @@ import 'package:go_router/go_router.dart';
 class OwnerFacilitiesScreen extends ConsumerWidget {
   const OwnerFacilitiesScreen({super.key});
 
-  static (String, StatusTone) _status(
-    AppLocalizations l10n,
-    OwnerParkingLot facility,
-  ) => switch (facility.approvalStatus) {
-    ApprovalStatus.approved when !facility.isActive => (
-      l10n.facilityInactive,
-      StatusTone.neutral,
-    ),
-    ApprovalStatus.approved => (l10n.facilityApproved, StatusTone.success),
-    ApprovalStatus.pending => (l10n.facilityPending, StatusTone.warning),
-    ApprovalStatus.rejected => (l10n.facilityRejected, StatusTone.danger),
-    ApprovalStatus.draft ||
-    ApprovalStatus.unknown => (l10n.facilityDraft, StatusTone.neutral),
-  };
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final state = ref.watch(ownerFacilitiesProvider);
     final notifier = ref.read(ownerFacilitiesProvider.notifier);
+    final now = ref.watch(clockProvider)();
+    final locale = Localizations.localeOf(context).toLanguageTag();
 
     return AppScaffold(
       title: l10n.ownerTabFacilities,
@@ -69,8 +56,13 @@ class OwnerFacilitiesScreen extends ConsumerWidget {
           ),
         ),
         itemBuilder: (context, facility) {
-          final (label, tone) = _status(l10n, facility);
-          final reason = facility.rejectionReason;
+          final (label, tone) = facilityStatusChip(l10n, facility);
+          final line = facilityStatusLine(
+            l10n,
+            facility,
+            now: now,
+            locale: locale,
+          );
           final spaces = facility.lot.pools.fold<int>(
             0,
             (sum, pool) => sum + pool.capacity,
@@ -103,11 +95,9 @@ class OwnerFacilitiesScreen extends ConsumerWidget {
                           color: context.colors.textSecondary,
                         ),
                       ),
-                      if (facility.approvalStatus == ApprovalStatus.rejected &&
-                          reason != null &&
-                          reason.isNotEmpty) ...[
+                      if (line != null) ...[
                         const Gap.sm(),
-                        Text(reason, style: context.text.bodySmall),
+                        Text(line, style: context.text.bodySmall),
                       ],
                     ],
                   ),

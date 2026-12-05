@@ -3,6 +3,7 @@ import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
 import 'package:app/core/files/picked_file.dart';
 import 'package:app/core/money/money_format.dart';
+import 'package:app/core/providers.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
@@ -21,6 +22,7 @@ import 'package:app/features/owner/state/owner_documents_notifier.dart';
 import 'package:app/features/owner/state/owner_facility_notifier.dart';
 import 'package:app/features/owner/ui/attendants_section.dart';
 import 'package:app/features/owner/ui/facility_form_screen.dart';
+import 'package:app/features/owner/ui/facility_standing.dart';
 import 'package:app/features/owner/ui/owner_common.dart';
 import 'package:app/features/owner/ui/owner_documents_section.dart';
 import 'package:app/features/parking_lot/data/models/rate_type.dart';
@@ -36,29 +38,6 @@ class FacilityScreen extends ConsumerWidget {
   const FacilityScreen({required this.id, super.key});
 
   final String id;
-
-  static (StatusTone, String) _note(
-    AppLocalizations l10n,
-    OwnerParkingLot facility,
-  ) {
-    final reason = facility.rejectionReason;
-    return switch (facility.approvalStatus) {
-      ApprovalStatus.approved when facility.isPaused => (
-        StatusTone.warning,
-        l10n.facilityPausedNote,
-      ),
-      ApprovalStatus.approved => (StatusTone.success, l10n.facilityLiveNote),
-      ApprovalStatus.pending => (StatusTone.warning, l10n.facilityPendingNote),
-      ApprovalStatus.rejected => (
-        StatusTone.danger,
-        reason == null || reason.isEmpty
-            ? l10n.facilityRejectedNoReason
-            : l10n.facilityRejectedNote(reason),
-      ),
-      ApprovalStatus.draft ||
-      ApprovalStatus.unknown => (StatusTone.info, l10n.facilityDraftNote),
-    };
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -95,7 +74,12 @@ class FacilityScreen extends ConsumerWidget {
         final colors = context.colors;
         final locale = Localizations.localeOf(context).toLanguageTag();
         final failure = state.failure;
-        final (tone, note) = _note(l10n, facility);
+        final (tone, note) = facilityStatusNote(
+          l10n,
+          facility,
+          now: ref.watch(clockProvider)(),
+          locale: locale,
+        );
         final hours = [...lot.operatingHours]
           ..sort((a, b) => a.dayOfWeek.compareTo(b.dayOfWeek));
 
@@ -506,6 +490,10 @@ class _PropertyDocuments extends ConsumerWidget {
   }
 }
 
+/// The photos asked for before a facility can go live. A guide only: the
+/// API decides whether there are enough.
+const _minimumPhotos = 3;
+
 /// The facility's photos while it can be edited: add, put in order, remove.
 class _PhotoManager extends ConsumerWidget {
   const _PhotoManager({required this.id, required this.state});
@@ -565,6 +553,15 @@ class _PhotoManager extends ConsumerWidget {
           action: state.isBusy ? null : l10n.photoAdd,
           onAction: () => _add(ref),
         ),
+        Text(
+          l10n.photosMinimum(photos.length),
+          style: text.bodySmall.copyWith(
+            color: photos.length < _minimumPhotos
+                ? colors.warning.solid
+                : colors.textSecondary,
+          ),
+        ),
+        const Gap.xs(),
         Text(
           l10n.photosHint,
           style: text.bodySmall.copyWith(color: colors.textSecondary),
@@ -704,7 +701,7 @@ class _GoLiveChecklist extends ConsumerWidget {
         lot.operatingHours.isNotEmpty,
         Routes.ownerFacilityHours(id),
       ),
-      (l10n.goLivePhotos, lot.photos.isNotEmpty, null),
+      (l10n.goLivePhotos, lot.photos.length >= _minimumPhotos, null),
       (
         l10n.goLiveProperty,
         _PropertyDocuments.of(

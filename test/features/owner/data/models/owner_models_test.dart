@@ -1,5 +1,7 @@
 import 'package:app/features/booking/data/models/payment_mode.dart';
 import 'package:app/features/owner/data/models/approval_status.dart';
+import 'package:app/features/owner/data/models/approval_tier.dart';
+import 'package:app/features/owner/data/models/control_type.dart';
 import 'package:app/features/owner/data/models/earning_entry.dart';
 import 'package:app/features/owner/data/models/earning_kind.dart';
 import 'package:app/features/owner/data/models/onsite_collection_state.dart';
@@ -76,6 +78,34 @@ void main() {
     });
 
     expect(owned.lot.name, 'MG Road Metro Parking');
+    // Facilities from before the approval rules have none of their fields.
+    expect(owned.controlType, isNull);
+    expect(owned.approvalTier, isNull);
+    expect(owned.probationUntil, isNull);
+    expect(owned.pausedAt, isNull);
+
+    final ruled = OwnerParkingLot.fromJson({
+      ...owned.toJson(),
+      ...lotJson(),
+      'control_type': 'rent',
+      'approval_tier': 'medium',
+      'probation_until': '2026-12-01T00:00:00Z',
+      'paused_at': '2026-11-01T00:00:00Z',
+      'pause_reason': 'Reported',
+    });
+    expect(ruled.controlType, ControlType.rent);
+    expect(ruled.approvalTier, ApprovalTier.medium);
+    expect(ruled.probationUntil, DateTime.utc(2026, 12));
+    expect(ruled.pauseReason, 'Reported');
+    expect(
+      OwnerParkingLot.fromJson({
+        ...ruled.toJson(),
+        ...lotJson(),
+        'control_type': 'lease',
+        'approval_tier': 'extreme',
+      }).controlType,
+      isNull,
+    );
     expect(owned.lot.pools, hasLength(1));
     expect(owned.approvalStatus, ApprovalStatus.rejected);
     expect(owned.rejectionReason, 'Address could not be verified.');
@@ -191,6 +221,10 @@ void main() {
         acceptsOnsitePayment: false,
       ).toJson();
 
+      expect(
+        const ParkingLotInput(controlType: ControlType.authorised).toJson(),
+        {'control_type': 'authorised'},
+      );
       expect(json, {
         'name': 'New name',
         'booking_mode': 'owner_approval',

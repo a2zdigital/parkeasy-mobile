@@ -95,6 +95,9 @@ void main() {
     await fill(tester, 'Facility name', 'MG Road Metro Parking');
     await fillAddress(tester);
     await pinOnMap(tester, h);
+    await tester.ensureVisible(find.text('I own it'));
+    await tester.tap(find.text('I own it'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(
       find.text(
         "New bookings are approved automatically. The customer's selected payment method determines whether payment is due online or at the facility.",
@@ -123,6 +126,7 @@ void main() {
       'accepts_online_payment': true,
       'accepts_onsite_payment': true,
       'amenities': ['cctv'],
+      'control_type': 'own',
     });
 
     // The new draft's set-up screen, which says what is still missing.
@@ -224,6 +228,9 @@ void main() {
     await fill(tester, 'Facility name', 'AB');
     await fillAddress(tester);
     await pinOnMap(tester, h);
+    await tester.ensureVisible(find.text('I own it'));
+    await tester.tap(find.text('I own it'));
+    await tester.pumpAndSettle();
     h.http.respond(422, {
       'error': {
         'code': 'VALIDATION_FAILED',

@@ -15,6 +15,8 @@ import 'package:app/core/widgets/app_filter_chip.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/app_text_field.dart';
 import 'package:app/core/widgets/state_views.dart';
+import 'package:app/features/owner/data/models/approval_status.dart';
+import 'package:app/features/owner/data/models/control_type.dart';
 import 'package:app/features/owner/data/models/owner_parking_lot.dart';
 import 'package:app/features/owner/data/models/parking_lot_input.dart';
 import 'package:app/features/owner/data/models/parking_lot_options.dart';
@@ -114,6 +116,9 @@ class _FormState extends ConsumerState<_Form> {
   late bool _onsite;
   late Set<String> _amenities;
 
+  /// Who controls the place; asked when creating, fixed once approved.
+  ControlType? _control;
+
   /// The state, chosen from the API's list (or filled from the pincode).
   String? _state;
 
@@ -136,6 +141,10 @@ class _FormState extends ConsumerState<_Form> {
 
   bool get _isNew => widget.facility == null;
 
+  /// The API accepts a change of control type until approval.
+  bool get _controlEditable =>
+      widget.facility?.approvalStatus != ApprovalStatus.approved;
+
   @override
   void initState() {
     super.initState();
@@ -152,6 +161,7 @@ class _FormState extends ConsumerState<_Form> {
     _onsite = lot?.acceptsOnsitePayment ?? true;
     _amenities = {...?lot?.amenities.map((amenity) => amenity.code)};
     _state = lot?.state;
+    _control = widget.facility?.controlType;
     _latitude = lot?.latitude;
     _longitude = lot?.longitude;
     final pincode = lot?.postalCode;
@@ -304,6 +314,9 @@ class _FormState extends ConsumerState<_Form> {
       if (_latitude == null || _longitude == null)
         'location': l10n.facilityLocationRequired,
     };
+    if (_isNew && _control == null) {
+      errors['control_type'] = l10n.facilityControlRequired;
+    }
     if (!_online && !_onsite) {
       errors['payments'] = l10n.facilityPaymentRequired;
     }
@@ -328,6 +341,7 @@ class _FormState extends ConsumerState<_Form> {
       acceptsOnlinePayment: _online,
       acceptsOnsitePayment: _onsite,
       amenities: _amenities.toList(),
+      controlType: _controlEditable ? _control : null,
     );
 
     setState(() {
@@ -564,6 +578,72 @@ class _FormState extends ConsumerState<_Form> {
     );
   }
 
+  Widget _controlSection(AppLocalizations l10n) {
+    final text = context.text;
+    final colors = context.colors;
+    final control = _control;
+    final error = _errors['control_type'];
+    final editable = _controlEditable;
+    final hint = switch (control) {
+      ControlType.own => l10n.facilityControlOwnHint,
+      ControlType.rent => l10n.facilityControlRentHint,
+      ControlType.authorised => l10n.facilityControlAuthorisedHint,
+      null => null,
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: AppSpace.sm,
+          runSpacing: AppSpace.sm,
+          children: [
+            for (final (type, label) in [
+              (ControlType.own, l10n.facilityControlOwn),
+              (ControlType.rent, l10n.facilityControlRent),
+              (ControlType.authorised, l10n.facilityControlAuthorised),
+            ])
+              AppFilterChip(
+                label: label,
+                isSelected: control == type,
+                onPressed: _saving || !editable
+                    ? null
+                    : () => setState(() {
+                        _control = type;
+                        _errors = {..._errors}..remove('control_type');
+                      }),
+              ),
+          ],
+        ),
+        if (hint != null) ...[
+          const Gap.sm(),
+          Text(
+            hint,
+            style: text.bodySmall.copyWith(color: colors.textSecondary),
+          ),
+        ],
+        if (!editable && control != null) ...[
+          const Gap.xs(),
+          Text(
+            l10n.facilityControlLocked,
+            style: text.bodySmall.copyWith(color: colors.textSecondary),
+          ),
+        ],
+        if (error != null) ...[
+          const Gap.xs(),
+          Text(
+            error,
+            style: text.bodySmall.copyWith(color: colors.danger.solid),
+          ),
+        ],
+        if (editable) ...[
+          const Gap.md(),
+          AppBanner(tone: StatusTone.info, message: l10n.facilityApprovalRules),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -596,6 +676,10 @@ class _FormState extends ConsumerState<_Form> {
             l10n.facilityDescription,
             capitalization: TextCapitalization.sentences,
           ),
+          if (_controlEditable || _control != null) ...[
+            SectionHeader(l10n.facilityControlTitle),
+            _controlSection(l10n),
+          ],
           SectionHeader(l10n.facilityAddressSection),
           _addressSection(l10n),
           SectionHeader(l10n.facilityLocation),

@@ -165,6 +165,9 @@ void main() {
     await tester.tap(confirm());
     await tester.pumpAndSettle();
     expect(find.text('Pinned at 12.97660, 77.60600'), findsOneWidget);
+    await tester.ensureVisible(find.text('I own it'));
+    await tester.tap(find.text('I own it'));
+    await tester.pumpAndSettle();
 
     h.http.respond(201, facilityJson());
     h.http.stubs['$list/$facilityId'] = facilityJson();
