@@ -18,7 +18,7 @@ flutter run --dart-define-from-file=env/local.json
 
 `lib/core/config` reads the values with `String.fromEnvironment` into one typed `AppConfig`. Nothing else reads environment values. `env/local.example.json` is committed; real files are git-ignored. These files hold **no secrets**: anything compiled into an app can be extracted.
 
-Native build flavours (a separate application ID and icon for staging) are not set up now. Whether to add them is open decision MD-07.
+Native build flavours (a separate application ID and icon for staging) are not set up. MD-07 was decided on 3 December 2026: one application ID for now, with staging or production chosen by the environment file at build time ([open-decisions.md](../overview/open-decisions.md)).
 
 ## Alternatives considered
 

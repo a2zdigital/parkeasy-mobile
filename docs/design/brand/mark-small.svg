@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="488 152 548 416" role="img" aria-label="Viramo"><defs><mask id="vm3c" maskUnits="userSpaceOnUse" x="0" y="0" width="1536" height="1024"><rect width="1536" height="1024" fill="#fff"/><path d="M560 500 L738 406 C800 364 864 334 940 328 L958 330 L806 524 L560 640 Z" fill="#000"/></mask></defs>
+  <path d="M499 240 C498 228 506 220 520 220 H580 Q614 220 633 247 L746 418 C808 376 866 348 928 340 C862 366 790 424 700 522 Q686 534 670 518 L504 258 C501 253 499 247 499 240 Z" fill="#0B2463"/>
+  <g mask="url(#vm3c)"><path d="M898 288 m-128 0 a128 128 0 1 0 256 0 a128 128 0 1 0 -256 0 Z M898 288 m-78 0 a78 78 0 1 1 156 0 a78 78 0 1 1 -156 0 Z" fill="#0A6CF0" fill-rule="evenodd"/><path d="M1012 350 L872 536 Q850 558 822 540 Q808 528 816 512 L966 326 Z" fill="#0A6CF0"/></g>
+  
+  <path transform="translate(866 238) scale(96)" fill="#0B2463" fill-rule="evenodd" d="M0 0 H0.52 A0.31 0.31 0 0 1 0.52 0.62 H0.26 V1 H0 Z M0.26 0.21 V0.41 H0.5 A0.1 0.1 0 0 0 0.5 0.21 Z"/></svg>

@@ -1,3 +1,7 @@
 {
-  "displayName": "ParkEasy"
+  "displayName": "VIRAMO",
+  "applicationId": "com.swanlabstechnologies.viramo",
+  "formerNames": [
+    "ParkEasy"
+  ]
 }

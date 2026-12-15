@@ -1,3 +1,4 @@
+import 'package:app/features/owner/data/models/control_type.dart';
 import 'package:app/features/parking_lot/data/models/booking_mode.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
@@ -21,6 +22,7 @@ abstract class ParkingLotInput with _$ParkingLotInput {
     bool? acceptsOnlinePayment,
     bool? acceptsOnsitePayment,
     List<String>? amenities,
+    ControlType? controlType,
   }) = _ParkingLotInput;
 
   factory ParkingLotInput.fromJson(Map<String, dynamic> json) =>

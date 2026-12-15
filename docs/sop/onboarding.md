@@ -36,7 +36,7 @@ The last command must end with "All checks passed" before you change anything. I
 
 ## The API
 
-The app needs the ParkEasy API running. Follow the onboarding document in the API repository, then load the demo data there (`php artisan migrate:fresh --seed`) and start its server, queue worker and scheduler.
+The app needs the VIRAMO API running. Follow the onboarding document in the API repository, then load the demo data there (`php artisan migrate:fresh --seed`) and start its server, queue worker and scheduler.
 
 Test accounts (local only, code `123456`): `+919000000001` customer, `+919000000002` owner.
 

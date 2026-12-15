@@ -1,9 +1,12 @@
 import 'package:app/features/booking/data/models/payment_mode.dart';
 import 'package:app/features/owner/data/models/approval_status.dart';
+import 'package:app/features/owner/data/models/approval_tier.dart';
+import 'package:app/features/owner/data/models/control_type.dart';
 import 'package:app/features/owner/data/models/earning_entry.dart';
 import 'package:app/features/owner/data/models/earning_kind.dart';
 import 'package:app/features/owner/data/models/onsite_collection_state.dart';
 import 'package:app/features/owner/data/models/operating_hour_input.dart';
+import 'package:app/features/owner/data/models/owner_document.dart';
 import 'package:app/features/owner/data/models/owner_earnings.dart';
 import 'package:app/features/owner/data/models/owner_parking_lot.dart';
 import 'package:app/features/owner/data/models/parking_lot_input.dart';
@@ -18,6 +21,50 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../parking_lot/data/models/parking_lot_test.dart' show lotJson;
 
 void main() {
+  test('OwnerDocument reads the linked facility name', () {
+    final document = OwnerDocument.fromJson({
+      'id': '01M4JQSZSNAVTVCMS8A7AJ0DOC',
+      'type': 'licence',
+      'file_name': 'parking-permit.pdf',
+      'mime_type': 'application/pdf',
+      'size_bytes': 120,
+      'url': 'https://files.test/parking-permit',
+      'created_at': '2026-10-10T10:00:00Z',
+      'parking_lot': {
+        'id': '01M4JQSZSNAVTVCMS8A7AJ0WJ9',
+        'name': 'MG Road Metro Parking',
+      },
+    });
+
+    expect(document.type, OwnerDocumentType.licence);
+    expect(document.parkingLotName, 'MG Road Metro Parking');
+    expect(document.scanStatus, DocumentScanStatus.clean);
+  });
+
+  test('OwnerDocument reads the malware scan and a missing link', () {
+    final document = OwnerDocument.fromJson({
+      'id': '01M4JQSZSNAVTVCMS8A7AJ0DOC',
+      'type': 'identity',
+      'file_name': 'id.pdf',
+      'mime_type': 'application/pdf',
+      'size_bytes': 120,
+      'scan_status': 'infected',
+      'url': null,
+      'created_at': '2026-10-10T10:00:00Z',
+      'parking_lot': null,
+    });
+
+    expect(document.scanStatus, DocumentScanStatus.infected);
+    expect(document.url, isNull);
+    expect(
+      OwnerDocument.fromJson({
+        ...document.toJson(),
+        'scan_status': 'quarantined',
+      }).scanStatus,
+      DocumentScanStatus.unknown,
+    );
+  });
+
   test('OwnerParkingLot reads the facility and its review from one object', () {
     final owned = OwnerParkingLot.fromJson({
       ...lotJson(),
@@ -31,6 +78,34 @@ void main() {
     });
 
     expect(owned.lot.name, 'MG Road Metro Parking');
+    // Facilities from before the approval rules have none of their fields.
+    expect(owned.controlType, isNull);
+    expect(owned.approvalTier, isNull);
+    expect(owned.probationUntil, isNull);
+    expect(owned.pausedAt, isNull);
+
+    final ruled = OwnerParkingLot.fromJson({
+      ...owned.toJson(),
+      ...lotJson(),
+      'control_type': 'rent',
+      'approval_tier': 'medium',
+      'probation_until': '2026-12-01T00:00:00Z',
+      'paused_at': '2026-11-01T00:00:00Z',
+      'pause_reason': 'Reported',
+    });
+    expect(ruled.controlType, ControlType.rent);
+    expect(ruled.approvalTier, ApprovalTier.medium);
+    expect(ruled.probationUntil, DateTime.utc(2026, 12));
+    expect(ruled.pauseReason, 'Reported');
+    expect(
+      OwnerParkingLot.fromJson({
+        ...ruled.toJson(),
+        ...lotJson(),
+        'control_type': 'lease',
+        'approval_tier': 'extreme',
+      }).controlType,
+      isNull,
+    );
     expect(owned.lot.pools, hasLength(1));
     expect(owned.approvalStatus, ApprovalStatus.rejected);
     expect(owned.rejectionReason, 'Address could not be verified.');
@@ -146,6 +221,10 @@ void main() {
         acceptsOnsitePayment: false,
       ).toJson();
 
+      expect(
+        const ParkingLotInput(controlType: ControlType.authorised).toJson(),
+        {'control_type': 'authorised'},
+      );
       expect(json, {
         'name': 'New name',
         'booking_mode': 'owner_approval',
