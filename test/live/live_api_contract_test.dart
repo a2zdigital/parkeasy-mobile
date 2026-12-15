@@ -79,6 +79,12 @@ void main() {
       data(await client().get<dynamic>('/parking-lots/$lotId')),
     );
     expect(lot.id, lotId);
+    // Gates and amenities with their photos, each with a usable URL.
+    expect(lot.gates.every((g) => g.name.isNotEmpty), isTrue);
+    expect(
+      lot.amenities.every((a) => a.photos.every((p) => p.url.isNotEmpty)),
+      isTrue,
+    );
     final reviews = list(
       await client().get<dynamic>('/parking-lots/$lotId/ratings'),
     ).map(FacilityReview.fromJson).toList();
@@ -134,6 +140,8 @@ void main() {
         await o.get<dynamic>('/owner/parking-lots'),
       ).map(OwnerParkingLot.fromJson).toList();
       expect(lots.any((l) => l.lot.id == lotId), isTrue);
+      // Each facility says where its guided set-up stands.
+      expect(lots.every((l) => l.setupProgress.required.isNotEmpty), isTrue);
       final docs = list(
         await o.get<dynamic>('/owner/application/documents'),
       ).map(OwnerDocument.fromJson).toList();

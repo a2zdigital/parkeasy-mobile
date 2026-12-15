@@ -54,12 +54,12 @@ erDiagram
 | Feature | Responses | Requests | Enums |
 |---|---|---|---|
 | `auth` | `OtpChallenge`, `Session`, `User` | — | `UserRole`, `UserStatus` |
-| `parking_lot` | `ParkingLot`, `ParkingLotSummary`, `PoolSummary`, `InventoryPool`, `PoolRate`, `OperatingHour`, `CodeName` | — | `BookingMode`, `RateType`, `AllocationMode` |
+| `parking_lot` | `ParkingLot`, `ParkingLotSummary`, `PoolSummary`, `InventoryPool`, `PoolRate`, `OperatingHour`, `CodeName`, `Amenity` (with its photos), `FacilityGate`, `ParkingPhoto` | — | `BookingMode`, `RateType`, `AllocationMode`, `GateType` |
 | `booking` | `Availability`, `Quote`, `PriceLine`, `Booking`, `BookingVehicle`, `BookingLotRef` | `BookingWindowRequest`, `CreateBookingRequest` | `BookingStatus`, `PaymentMode` |
 | `payment` | `BookingPayment`, `PaymentOrder` | — | `PaymentOrderStatus` |
 | `notifications` | `AppNotification` | — | — (the type is kept as text) |
 | `support` | `SupportTicket`, `SupportMessage`, `AppInfo`, `SupportContact`, `AppLinks`, `LegalDocument` | — | `SupportTicketStatus`, `LegalKind` |
-| `owner` | `ParkingOwner`, `OwnerParkingLot`, `ParkingLotOptions`, `OnsiteCollectionState`, `OnsiteCollection`, `OwnerEarnings`, `OnlineEarnings`, `OnsiteEarnings`, `EarningEntry`, `DigilockerStart`, `DigilockerCheck`, `OwnerBankAccount`, `OwnerUpiId` | `OwnerApplicationInput`, `ParkingLotInput`, `OperatingHourInput` | `VerificationStatus`, `ApprovalStatus`, `EarningKind`, `DigilockerStartStatus`, `DigilockerStatus`, `BankAccountStatus`, `UpiIdStatus`, `PayoutMethod` |
+| `owner` | `ParkingOwner`, `OwnerParkingLot` (with `SetupProgress`), `OwnerOnboardingResult` (with `OnboardingFieldResult`), `ParkingLotOptions`, `OnsiteCollectionState`, `OnsiteCollection`, `OwnerEarnings`, `OnlineEarnings`, `OnsiteEarnings`, `EarningEntry`, `DigilockerStart`, `DigilockerCheck`, `OwnerBankAccount`, `OwnerUpiId` | `OwnerApplicationInput`, `OwnerOnboardingInput`, `ParkingLotInput`, `OperatingHourInput` | `VerificationStatus`, `ApprovalStatus`, `EarningKind`, `DigilockerStartStatus`, `DigilockerStatus`, `BankAccountStatus`, `UpiIdStatus`, `PayoutMethod`, `OnboardingStatus`, `FieldCheckStatus`, `SetupStep` |
 | `vehicles` | `Vehicle` | — | `VehicleSize` (also a pool's `largestVehicleSize`) |
 
 `search` has no models of its own: it shows `ParkingLotSummary`.

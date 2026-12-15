@@ -26,6 +26,7 @@ import 'package:app/features/owner/ui/facility_standing.dart';
 import 'package:app/features/owner/ui/owner_common.dart';
 import 'package:app/features/owner/ui/owner_documents_section.dart';
 import 'package:app/features/parking_lot/data/models/rate_type.dart';
+import 'package:app/features/parking_lot/ui/facility_extras.dart';
 import 'package:app/features/parking_lot/ui/photo_strip.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -154,13 +155,10 @@ class FacilityScreen extends ConsumerWidget {
                               '${lot.addressLine}, ${lot.city} ${lot.postalCode}',
                               style: text.body,
                             ),
-                            const Gap.xs(),
-                            Text(
-                              lot.amenities.map((a) => a.name).join(' · '),
-                              style: text.bodySmall.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                            ),
+                            if (lot.amenities.isNotEmpty) ...[
+                              const Gap.sm(),
+                              AmenityList(amenities: lot.amenities),
+                            ],
                           ],
                         ),
                       ),
@@ -282,7 +280,23 @@ class FacilityScreen extends ConsumerWidget {
                             ],
                           ),
                         ),
-                      if (state.canEdit) _PhotoManager(id: id, state: state),
+                      _Section(
+                        title: l10n.gatesTitle,
+                        action: state.canEdit ? l10n.gatesManage : null,
+                        onAction: () =>
+                            context.push(Routes.ownerFacilityGates(id)),
+                      ),
+                      if (lot.gates.isEmpty)
+                        Text(
+                          l10n.gatesEmptyBody,
+                          style: text.body.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        )
+                      else
+                        GateList(gates: lot.gates),
+                      if (state.canEdit)
+                        FacilityPhotoManager(id: id, state: state),
                       // Sent before the facility is submitted: it is one
                       // of the things checked for approval.
                       if (facility.approvalStatus != ApprovalStatus.approved)
@@ -296,6 +310,14 @@ class FacilityScreen extends ConsumerWidget {
                           facility: facility,
                           canEdit: state.canEdit,
                         ),
+                        if (state.canSubmit) ...[
+                          const Gap.md(),
+                          SecondaryButton(
+                            label: l10n.setupOpen,
+                            onPressed: () =>
+                                context.push(Routes.ownerFacilitySetup(id)),
+                          ),
+                        ],
                       ],
                       if (state.canPause) AttendantsSection(facilityId: id),
                       if (state.canPause) ...[
@@ -495,8 +517,12 @@ class _PropertyDocuments extends ConsumerWidget {
 const _minimumPhotos = 3;
 
 /// The facility's photos while it can be edited: add, put in order, remove.
-class _PhotoManager extends ConsumerWidget {
-  const _PhotoManager({required this.id, required this.state});
+class FacilityPhotoManager extends ConsumerWidget {
+  const FacilityPhotoManager({
+    required this.id,
+    required this.state,
+    super.key,
+  });
 
   final String id;
   final OwnerFacilityState state;

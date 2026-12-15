@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fakes.dart';
 import '../support/harness.dart';
+import '../support/owner_onboarding.dart';
 
 void main() {
   Future<void> start(
@@ -315,7 +316,7 @@ void main() {
     });
 
     testWidgets(
-      'someone who has not applied sees the form, then "under review"',
+      'someone who has not applied sees the details form, then the wait',
       (tester) async {
         final h = Harness(token: validToken());
         h.tokens.registrationIntent = 'owner';
@@ -327,22 +328,24 @@ void main() {
           ProviderScope(overrides: h.overrides, child: const App()),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Become an owner'), findsOneWidget);
+        expect(find.text('Your details'), findsOneWidget);
 
-        await tester.tap(
-          find.widgetWithText(PrimaryButton, 'Send application'),
+        // An empty form says what is missing and sends nothing.
+        await sendOwnerDetails(tester);
+        expect(
+          find.text(
+            'Please verify your PAN. It must be 5 letters, 4 digits and 1 letter, like ABCDE1234F.',
+          ),
+          findsOneWidget,
         );
-        await tester.pumpAndSettle();
-        expect(find.text('Enter your business name.'), findsOneWidget);
+        expect(h.http.requests.where((r) => r.method == 'POST'), isEmpty);
 
-        h.http.respond(201, ownerJson(status: 'pending'));
-        await tester.enterText(find.byType(TextField).first, 'Ravi Parking');
-        await tester.tap(
-          find.widgetWithText(PrimaryButton, 'Send application'),
-        );
-        await tester.pumpAndSettle();
+        await fillOwnerDetails(tester);
+        h.http.respond(200, onboardingJson());
+        h.http.stubs['/owner/application'] = ownerJson(status: 'pending');
+        await sendOwnerDetails(tester);
 
-        expect(find.text('Application under review'), findsOneWidget);
+        expect(find.text("We're confirming your details"), findsOneWidget);
         expect(find.text('Open owner area'), findsNothing);
         expect(h.tokens.registrationIntent, 'owner');
       },
@@ -685,7 +688,7 @@ void main() {
       h.http.stubs['/owner/application'] = ownerJson(status: 'pending');
       await start(tester, h);
 
-      expect(find.text('Application under review'), findsOneWidget);
+      expect(find.text('Your details'), findsOneWidget);
       expect(find.text('Requests'), findsNothing);
       expect(find.text('Facilities'), findsNothing);
       expect(find.text('Earnings'), findsNothing);

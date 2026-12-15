@@ -17,6 +17,7 @@ import 'package:app/features/owner/data/models/owner_application_input.dart';
 import 'package:app/features/owner/data/models/owner_bank_account.dart';
 import 'package:app/features/owner/data/models/owner_document.dart';
 import 'package:app/features/owner/data/models/owner_earnings.dart';
+import 'package:app/features/owner/data/models/owner_onboarding.dart';
 import 'package:app/features/owner/data/models/owner_parking_lot.dart';
 import 'package:app/features/owner/data/models/owner_payout.dart';
 import 'package:app/features/owner/data/models/owner_upi_id.dart';
@@ -26,7 +27,10 @@ import 'package:app/features/owner/data/models/parking_owner.dart';
 import 'package:app/features/owner/data/models/parking_space.dart';
 import 'package:app/features/owner/data/models/pincode_details.dart';
 import 'package:app/features/parking_lot/data/models/allocation_mode.dart';
+import 'package:app/features/parking_lot/data/models/facility_gate.dart';
+import 'package:app/features/parking_lot/data/models/gate_type.dart';
 import 'package:app/features/parking_lot/data/models/inventory_pool.dart';
+import 'package:app/features/parking_lot/data/models/parking_photo.dart';
 import 'package:app/features/parking_lot/data/models/rate_type.dart';
 import 'package:app/features/vehicles/data/models/vehicle_size.dart';
 import 'package:decimal/decimal.dart';
@@ -211,6 +215,23 @@ class OwnerRepository {
   /// Refused with INVALID_REVIEW_STATE once the application is approved.
   Future<void> deleteDocument(String id) =>
       _api.delete('/owner/application/documents/$id');
+
+  /// Sends the whole owner-details screen at once. The API checks the PAN,
+  /// the bank account and the optional UPI ID and GSTIN, and answers with
+  /// each field's result. [idempotencyKey] is the same for every retry of
+  /// one attempt, so a lost answer cannot run the paid checks twice.
+  Future<OwnerOnboardingResult> submitOnboarding(
+    OwnerOnboardingInput input, {
+    required String idempotencyKey,
+  }) async => OwnerOnboardingResult.fromJson(
+    ApiClient.object(
+      await _api.post(
+        '/owner/onboarding',
+        body: input.toJson(),
+        idempotencyKey: idempotencyKey,
+      ),
+    ),
+  );
 
   Future<ParkingOwner> apply(OwnerApplicationInput input) async =>
       ParkingOwner.fromJson(
@@ -473,6 +494,141 @@ class OwnerRepository {
           await _api.delete('/owner/parking-lots/$id/photos/$photoId'),
         ),
       );
+
+  // Gates -------------------------------------------------------------------
+
+  Future<List<FacilityGate>> gates(String facilityId) async {
+    final data = (await _api.get(
+      '/owner/parking-lots/$facilityId/gates',
+    ))['data'];
+    return [
+      if (data is List)
+        for (final item in data)
+          if (item is Map)
+            FacilityGate.fromJson(Map<String, dynamic>.from(item)),
+    ];
+  }
+
+  /// Adds a gate; with [photo] it is sent as multipart in the same request.
+  Future<FacilityGate> addGate(
+    String facilityId, {
+    required String name,
+    required GateType type,
+    required double latitude,
+    required double longitude,
+    PickedFile? photo,
+  }) async {
+    final path = '/owner/parking-lots/$facilityId/gates';
+    final fields = {
+      'name': name,
+      'type': type.wire,
+      'latitude': latitude.toString(),
+      'longitude': longitude.toString(),
+    };
+    return FacilityGate.fromJson(
+      ApiClient.object(
+        photo == null
+            ? await _api.post(
+                path,
+                body: {
+                  'name': name,
+                  'type': type.wire,
+                  'latitude': latitude,
+                  'longitude': longitude,
+                },
+              )
+            : await _api.upload(
+                path,
+                field: 'photo',
+                file: photo,
+                fields: fields,
+              ),
+      ),
+    );
+  }
+
+  Future<FacilityGate> updateGate(
+    String facilityId,
+    String gateId, {
+    String? name,
+    GateType? type,
+    double? latitude,
+    double? longitude,
+  }) async => FacilityGate.fromJson(
+    ApiClient.object(
+      await _api.patch(
+        '/owner/parking-lots/$facilityId/gates/$gateId',
+        body: {
+          'name': ?name,
+          'type': ?type?.wire,
+          'latitude': ?latitude,
+          'longitude': ?longitude,
+        },
+      ),
+    ),
+  );
+
+  /// Refused with PARKING_LOT_INCOMPLETE for the last gate of an approved
+  /// facility.
+  Future<void> deleteGate(String facilityId, String gateId) =>
+      _api.delete('/owner/parking-lots/$facilityId/gates/$gateId');
+
+  Future<FacilityGate> setGatePhoto(
+    String facilityId,
+    String gateId,
+    PickedFile photo,
+  ) async => FacilityGate.fromJson(
+    ApiClient.object(
+      await _api.upload(
+        '/owner/parking-lots/$facilityId/gates/$gateId/photo',
+        field: 'photo',
+        file: photo,
+      ),
+    ),
+  );
+
+  Future<void> removeGatePhoto(String facilityId, String gateId) =>
+      _api.delete('/owner/parking-lots/$facilityId/gates/$gateId/photo');
+
+  // Amenity photos ----------------------------------------------------------
+
+  String _amenityPhotos(String facilityId, String code) =>
+      '/owner/parking-lots/$facilityId/amenities/$code/photos';
+
+  Future<List<ParkingPhoto>> amenityPhotos(
+    String facilityId,
+    String code,
+  ) async {
+    final data = (await _api.get(_amenityPhotos(facilityId, code)))['data'];
+    return [
+      if (data is List)
+        for (final item in data)
+          if (item is Map)
+            ParkingPhoto.fromJson(Map<String, dynamic>.from(item)),
+    ];
+  }
+
+  /// Refused with VALIDATION_FAILED over the maximum, or when the facility
+  /// does not offer the amenity.
+  Future<ParkingPhoto> addAmenityPhoto(
+    String facilityId,
+    String code,
+    PickedFile photo,
+  ) async => ParkingPhoto.fromJson(
+    ApiClient.object(
+      await _api.upload(
+        _amenityPhotos(facilityId, code),
+        field: 'photo',
+        file: photo,
+      ),
+    ),
+  );
+
+  Future<void> deleteAmenityPhoto(
+    String facilityId,
+    String code,
+    String photoId,
+  ) => _api.delete('${_amenityPhotos(facilityId, code)}/$photoId');
 
   /// Replaces the opening hours. All seven days are sent.
   Future<void> setHours(String id, List<OperatingHourInput> hours) => _api.put(

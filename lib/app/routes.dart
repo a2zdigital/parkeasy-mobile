@@ -48,8 +48,12 @@ abstract final class Routes {
   static const String privacyPolicy = '/legal/privacy_policy';
   static const String termsConditions = '/legal/terms_conditions';
 
-  /// The way into the owner area: apply, or see the application.
+  /// The way into the owner area: the one owner-details screen.
   static const String owner = '/owner';
+
+  /// "We're confirming your details": an applicant waits here for approval,
+  /// which opens Add facility by itself.
+  static const String ownerWaiting = '/owner/waiting';
   static const String ownerBookings = '/owner/bookings';
   static const String ownerFacilities = '/owner/facilities';
   static const String ownerEarnings = '/owner/earnings';
@@ -76,7 +80,10 @@ abstract final class Routes {
 
   /// Pages of the owner sign-up that an applicant may open.
   static bool _isApplicantPage(String location) =>
-      location == owner || location == ownerBankAccount || location == ownerGst;
+      location == owner ||
+      location == ownerWaiting ||
+      location == ownerBankAccount ||
+      location == ownerGst;
 
   static const String ownerFacilityNew = '$ownerFacilities/new';
 
@@ -84,6 +91,19 @@ abstract final class Routes {
   static String ownerFacility(String id) => '$ownerFacilities/$id';
   static String ownerFacilityEdit(String id) => '${ownerFacility(id)}/edit';
   static String ownerFacilityHours(String id) => '${ownerFacility(id)}/hours';
+
+  /// The guided set-up of a facility, step by step, and its steps that
+  /// have no screen elsewhere.
+  static String ownerFacilitySetup(String id) => '${ownerFacility(id)}/setup';
+  static String ownerFacilityPhotos(String id) => '${ownerFacility(id)}/photos';
+  static String ownerFacilityAmenities(String id) =>
+      '${ownerFacility(id)}/amenities';
+  static String ownerFacilityRates(String id) => '${ownerFacility(id)}/rates';
+  static String ownerFacilityGates(String id) => '${ownerFacility(id)}/gates';
+
+  /// Adding a gate, or editing one when [gateId] is given.
+  static String ownerFacilityGate(String id, {String? gateId}) =>
+      '${ownerFacilityGates(id)}/${gateId ?? 'new'}';
 
   /// Adding spaces for a vehicle type, or editing a pool when [poolId] is
   /// given.
@@ -161,6 +181,8 @@ abstract final class Routes {
 
         if (user.isOwner) {
           if (location == owner) return ownerBookings;
+          // Approved while waiting: straight on to the first facility.
+          if (location == ownerWaiting) return ownerFacilityNew;
           if (_isOwnerRoute(location) ||
               location == ownerProfile ||
               location == ownerProfileEdit) {

@@ -132,8 +132,31 @@ void main() {
     );
   });
 
-  testWidgets('a facility cannot be saved without its pin', (tester) async {
+  testWidgets('without a pin, the PIN code area is used to create it', (
+    tester,
+  ) async {
     final h = await atNewFacility(tester);
+    await fill(tester, 'PIN code', '560001');
+    await tester.ensureVisible(find.text('I own it'));
+    await tester.tap(find.text('I own it'));
+    await tester.pumpAndSettle();
+
+    h.http.respond(201, facilityJson());
+    h.http.stubs['$list/$facilityId'] = facilityJson();
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Create facility'));
+    await tester.pumpAndSettle();
+
+    final created = writes(h).single.data as Map;
+    expect(created['latitude'], 12.9756);
+    expect(created['longitude'], 77.605);
+    // On to the guided set-up, where the Location step refines the pin.
+    expect(find.text('Set up your facility'), findsOneWidget);
+    expect(find.text('2. Location on the map'), findsOneWidget);
+  });
+
+  testWidgets('a facility cannot be saved without any pin', (tester) async {
+    final h = await atNewFacility(tester);
+    h.http.stubs['/places/search'] = {'data': <Object>[]};
     await fill(tester, 'PIN code', '560001');
 
     await tester.tap(find.widgetWithText(PrimaryButton, 'Create facility'));

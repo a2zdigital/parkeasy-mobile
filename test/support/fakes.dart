@@ -223,6 +223,34 @@ class FakeHttpAdapter implements HttpClientAdapter {
     // facility's attendants.
     if (options.method == 'GET' &&
         (options.path == '/gate/facilities' ||
+            options.path.endsWith('/attendants') ||
+            options.path.endsWith('/gates') ||
+            RegExp(r'/amenities/[^/]+/photos$').hasMatch(options.path) ||
+            options.path == '/owner/gst-registrations' ||
+            options.path == '/owner/application/documents')) {
+      return ResponseBody.fromString(
+        jsonEncode({'data': <Object>[]}),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+    // What an applicant left on file, read to fill the owner-details form:
+    // nothing unless a test stubs it.
+    if (options.method == 'GET' &&
+        (options.path == '/owner/bank-account' ||
+            options.path == '/owner/upi-id')) {
+      return ResponseBody.fromString(
+        jsonEncode({'data': null}),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+    if (options.method == 'GET' &&
+        (options.path == '/gate/facilities' ||
             options.path.endsWith('/attendants'))) {
       return ResponseBody.fromString(
         jsonEncode({'data': <Object>[]}),

@@ -204,6 +204,25 @@ void main() {
     expect(Routes.redirect(pending, Routes.owner), isNull);
     expect(Routes.redirect(pending, Routes.ownerBookings), Routes.owner);
     expect(Routes.redirect(pending, Routes.ownerFacilities), Routes.owner);
+    // The wait for approval is the applicant's too, never a facility page.
+    expect(Routes.redirect(pending, Routes.ownerWaiting), isNull);
+    expect(Routes.redirect(pending, Routes.ownerFacilityNew), Routes.owner);
+  });
+
+  test('approval while waiting goes straight to Add facility', () {
+    final owner = SignedIn(
+      User.fromJson(userJson(roles: const ['customer', 'owner'])),
+      registrationRole: RegistrationRole.owner,
+    );
+    expect(
+      Routes.redirect(owner, Routes.ownerWaiting),
+      Routes.ownerFacilityNew,
+    );
+    expect(Routes.redirect(owner, Routes.ownerFacilityNew), isNull);
+    expect(
+      Routes.redirect(owner, Routes.ownerFacilitySetup(facilityId)),
+      isNull,
+    );
   });
 
   test('unknown or missing role is treated as customer, never owner', () {

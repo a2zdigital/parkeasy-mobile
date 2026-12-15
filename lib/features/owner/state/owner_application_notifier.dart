@@ -168,6 +168,10 @@ class OwnerApplicationNotifier
     }
   }
 
+  /// The application is approved but the app has not seen the owner role
+  /// yet: fetch the user again, which lets the router open the owner area.
+  Future<void> confirmApproval() => _refreshRoles();
+
   /// Approval adds the owner role on the server; fetch the user again so
   /// the rest of the app knows.
   Future<void> _refreshRoles() async {

@@ -28,17 +28,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Opens the folded "Optional" part of the application checklist, where
-  /// the Aadhaar card is.
-  Future<void> openOptional(WidgetTester tester) async {
-    final toggle = find.text('Optional — you can skip these');
-    await tester.dragUntilVisible(
-      toggle,
-      find.byType(Scrollable).first,
-      const Offset(0, -200),
-    );
+  /// Signs in as an owner and opens Profile > Documents, where the Aadhaar
+  /// and PAN cards are kept after the owner-details screen.
+  Future<void> openDocuments(WidgetTester tester, Harness h) async {
+    h.http.stubs['/owner/bookings'] = pageJson(const []);
+    await start(tester, h, roles: ['customer', 'owner']);
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    await tester.tap(toggle);
+    await tester.tap(find.text('Documents'));
     await tester.pumpAndSettle();
   }
 
@@ -353,9 +350,8 @@ void main() {
         h.tokens.registrationIntent = 'owner';
         h.http.stubs['/owner/application'] = ownerJson(status: 'pending');
         h.http.stubs['/owner/application/documents'] = {'data': <Object?>[]};
-        await start(tester, h);
-        await openOptional(tester);
-        expect(find.text('Not added yet'), findsOneWidget);
+        await openDocuments(tester, h);
+        expect(find.text('Not added yet'), findsWidgets);
         // Identity cards on screen: no screenshots.
         expect(h.secureScreen.isSecure, isTrue);
 
@@ -425,7 +421,7 @@ void main() {
         expect(find.text('Number: XXXX XXXX 2346'), findsOneWidget);
 
         // Next the Aadhaar can be verified with DigiLocker; the owner can
-        // do it later. The PAN is not asked for here: it is its own step.
+        // do it later, and the documents page then asks for the PAN.
         expect(
           find.text('Verify your Aadhaar with DigiLocker'),
           findsOneWidget,
@@ -435,7 +431,6 @@ void main() {
         await tester.tap(find.text('Verify later'));
         await tester.pumpAndSettle();
         expect(writes(h), hasLength(1), reason: 'nothing sent to DigiLocker');
-        expect(find.text('Save card'), findsNothing);
         expect(h.files.cleared, 1);
       },
     );
@@ -459,8 +454,7 @@ void main() {
         h.http.stubs['/owner/application/documents'] = {
           'data': [aadhaar()],
         };
-        await start(tester, h);
-        await openOptional(tester);
+        await openDocuments(tester, h);
 
         await tester.ensureVisible(find.text('Verify with DigiLocker'));
         await tester.pumpAndSettle();
@@ -521,8 +515,7 @@ void main() {
         h.tokens.registrationIntent = 'owner';
         h.http.stubs['/owner/application'] = ownerJson(status: 'pending');
         h.http.stubs['/owner/application/documents'] = {'data': <Object?>[]};
-        await start(tester, h);
-        await openOptional(tester);
+        await openDocuments(tester, h);
 
         await tester.ensureVisible(find.text('Add Aadhaar card').first);
         await tester.pumpAndSettle();
@@ -602,10 +595,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Aadhaar ending 2346 verified.'), findsOneWidget);
 
-        // 3. Back to the checklist: the PAN is its own step, not a sheet.
+        // 3. On the documents page, the PAN card is asked for next.
         await tester.tap(find.text('Done'));
         await tester.pumpAndSettle();
-        expect(find.text('Save card'), findsNothing);
+        expect(find.text('Save card'), findsOneWidget);
+        expect(find.textContaining('PAN'), findsWidgets);
       },
     );
 
@@ -616,8 +610,7 @@ void main() {
       h.tokens.registrationIntent = 'owner';
       h.http.stubs['/owner/application'] = ownerJson(status: 'pending');
       h.http.stubs['/owner/application/documents'] = {'data': <Object?>[]};
-      await start(tester, h);
-      await openOptional(tester);
+      await openDocuments(tester, h);
       h.files.problem = PickProblem.unreadable;
 
       await tester.ensureVisible(find.text('Add Aadhaar card').first);

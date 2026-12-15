@@ -162,7 +162,7 @@ void main() {
   testWidgets('a pending owner application has the header too', (tester) async {
     final container = await start(tester);
     await go(tester, container, Routes.owner);
-    expect(find.text('Application under review'), findsOneWidget);
+    expect(find.textContaining('We have your details'), findsOneWidget);
     expect(find.byType(BrandHeader), findsOneWidget);
   });
 

@@ -3,13 +3,14 @@ import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/features/auth/state/registration_role.dart';
 import 'package:app/features/auth/state/session_controller.dart';
 import 'package:app/features/auth/state/session_state.dart';
-import 'package:app/features/owner/ui/owner_application_screen.dart';
+import 'package:app/features/owner/ui/owner_details_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fakes.dart';
 import '../support/harness.dart';
+import '../support/owner_onboarding.dart';
 
 void main() {
   Future<void> launch(WidgetTester tester, Harness harness) async {
@@ -141,38 +142,34 @@ void main() {
     await tester.tap(find.widgetWithText(PrimaryButton, 'Continue'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(OwnerApplicationScreen), findsOneWidget);
-    expect(find.textContaining('+91 90000 00001'), findsOneWidget);
-    expect(find.text('Contact phone'), findsNothing);
+    expect(find.byType(OwnerDetailsScreen), findsOneWidget);
+    // The name given a moment ago is already there.
+    expect(find.widgetWithText(TextField, 'Asha Rao'), findsOneWidget);
     final session = ProviderScope.containerOf(
-      tester.element(find.byType(OwnerApplicationScreen)),
+      tester.element(find.byType(OwnerDetailsScreen)),
     ).read(sessionControllerProvider);
     expect(session, isA<SignedIn>());
     expect((session as SignedIn).user.isOwner, isFalse);
 
-    harness.http.respond(201, {
-      'data': {
-        'id': '01M4JQSZSNAVTVCMS8A7AJ0OWNR',
-        'business_name': 'Asha Parking',
-        'contact_phone': '+919000000001',
-        'verification_status': 'pending',
-        'rejection_reason': null,
-        'verified_at': null,
-        'created_at': '2026-10-10T10:00:00Z',
-      },
-    });
-    await tester.enterText(find.byType(TextField), 'Asha Parking');
-    await tester.tap(find.widgetWithText(PrimaryButton, 'Send application'));
-    await tester.pumpAndSettle();
+    await fillOwnerDetails(tester);
+    await enterOwnerField(tester, 'Business name (optional)', 'Asha Parking');
+    harness.http.respond(200, onboardingJson());
+    harness.http.stubs['/owner/application'] = ownerJson(status: 'pending');
+    await sendOwnerDetails(tester);
 
-    expect(find.text('Application under review'), findsOneWidget);
-    // The screen then lists the application's documents; the application
-    // itself is the last write.
+    expect(find.text("We're confirming your details"), findsOneWidget);
     final applied = harness.http.requests.lastWhere((r) => r.method == 'POST');
-    expect(applied.path, '/owner/application');
+    expect(applied.path, '/owner/onboarding');
+    expect(applied.headers['Idempotency-Key'], isNotEmpty);
     expect(applied.data, {
+      'full_name': 'Asha Rao',
       'business_name': 'Asha Parking',
-      'contact_phone': '+919000000001',
+      'pan': 'ABCPE1234F',
+      'bank_account': {
+        'account_number': '123456789',
+        'account_number_confirmation': '123456789',
+        'ifsc': 'HDFC0001234',
+      },
     });
     expect(harness.tokens.registrationIntent, 'owner');
   });
@@ -230,42 +227,49 @@ void main() {
     expect(harness.tokens.registrationIntent, 'customer');
   });
 
-  testWidgets('failed owner application stays retryable without false success', (
-    tester,
-  ) async {
-    final harness = Harness();
-    await launch(tester, harness);
-    await startRegistration(tester, harness, RegistrationRole.owner);
+  testWidgets(
+    'failed owner application stays retryable without false success',
+    (tester) async {
+      final harness = Harness();
+      await launch(tester, harness);
+      await startRegistration(tester, harness, RegistrationRole.owner);
 
-    harness.http
-      ..respond(200, {'data': userJson(name: 'Asha Rao')})
-      ..respond(404, {
-        'error': {'code': 'OWNER_PROFILE_NOT_FOUND', 'message': 'Not found.'},
+      harness.http
+        ..respond(200, {'data': userJson(name: 'Asha Rao')})
+        ..respond(404, {
+          'error': {'code': 'OWNER_PROFILE_NOT_FOUND', 'message': 'Not found.'},
+        });
+      await tester.enterText(find.byType(TextField).first, 'Asha Rao');
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Continue'));
+      await tester.pumpAndSettle();
+
+      await fillOwnerDetails(tester);
+      harness.http.respond(503, {
+        'error': {'code': 'SERVICE_UNAVAILABLE', 'message': 'Unavailable.'},
       });
-    await tester.enterText(find.byType(TextField).first, 'Asha Rao');
-    await tester.tap(find.widgetWithText(PrimaryButton, 'Continue'));
-    await tester.pumpAndSettle();
+      await sendOwnerDetails(tester);
+      final first = harness.http.requests.lastWhere((r) => r.method == 'POST');
 
-    harness.http.respond(503, {
-      'error': {'code': 'SERVICE_UNAVAILABLE', 'message': 'Unavailable.'},
-    });
-    await tester.enterText(find.byType(TextField), 'Asha Parking');
-    await tester.tap(find.widgetWithText(PrimaryButton, 'Send application'));
-    await tester.pumpAndSettle();
+      expect(find.text('Your details'), findsOneWidget);
+      expect(
+        find.text('Something went wrong on our side. Try again in a moment.'),
+        findsOneWidget,
+      );
+      expect(find.text("We're confirming your details"), findsNothing);
 
-    expect(
-      find.text(
-        'Tell us about your parking business. We review each application before you can list a facility.',
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Something went wrong on our side. Try again in a moment.'),
-      findsOneWidget,
-    );
-    expect(find.text('Application under review'), findsNothing);
-    expect(harness.tokens.registrationIntent, 'owner');
-  });
+      // Sent again: the same attempt, so the same key.
+      harness.http.respond(503, {
+        'error': {'code': 'SERVICE_UNAVAILABLE', 'message': 'Unavailable.'},
+      });
+      await sendOwnerDetails(tester);
+      final second = harness.http.requests.lastWhere((r) => r.method == 'POST');
+      expect(
+        second.headers['Idempotency-Key'],
+        first.headers['Idempotency-Key'],
+      );
+      expect(harness.tokens.registrationIntent, 'owner');
+    },
+  );
 
   testWidgets(
     'owner onboarding resumes from saved intent and backend profile',
@@ -286,7 +290,8 @@ void main() {
         };
       await launch(tester, harness);
 
-      expect(find.text('Application under review'), findsOneWidget);
+      expect(find.text('Your details'), findsOneWidget);
+      expect(find.textContaining('We have your details'), findsOneWidget);
       expect(find.text('Log in'), findsNothing);
       expect(harness.tokens.registrationIntent, 'owner');
     },

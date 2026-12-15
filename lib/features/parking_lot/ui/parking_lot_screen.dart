@@ -2,7 +2,6 @@ import 'package:app/app/routes.dart';
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
 import 'package:app/core/money/money_format.dart';
-import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/time/facility_time.dart';
@@ -12,7 +11,6 @@ import 'package:app/core/widgets/app_list_row.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/brand_chrome.dart';
 import 'package:app/core/widgets/state_views.dart';
-import 'package:app/core/widgets/status_chip.dart';
 import 'package:app/features/booking/ui/rate_booking_card.dart';
 import 'package:app/features/parking_lot/data/models/booking_mode.dart';
 import 'package:app/features/parking_lot/data/models/inventory_pool.dart';
@@ -20,6 +18,7 @@ import 'package:app/features/parking_lot/data/models/operating_hour.dart';
 import 'package:app/features/parking_lot/data/models/parking_lot.dart';
 import 'package:app/features/parking_lot/data/models/rate_type.dart';
 import 'package:app/features/parking_lot/state/parking_lot_provider.dart';
+import 'package:app/features/parking_lot/ui/facility_extras.dart';
 import 'package:app/features/parking_lot/ui/photo_strip.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -158,14 +157,11 @@ class _Details extends StatelessWidget {
         ],
         if (lot.amenities.isNotEmpty) ...[
           SectionHeader(l10n.lotAmenities),
-          Wrap(
-            spacing: AppSpace.sm,
-            runSpacing: AppSpace.sm,
-            children: [
-              for (final amenity in lot.amenities)
-                StatusChip(tone: StatusTone.neutral, label: amenity.name),
-            ],
-          ),
+          AmenityList(amenities: lot.amenities),
+        ],
+        if (lot.gates.isNotEmpty) ...[
+          SectionHeader(l10n.gatesTitle),
+          GateList(gates: lot.gates),
         ],
         SectionHeader(l10n.reviewsTitle),
         _Reviews(lotId: lot.id, count: lot.rating.count),
