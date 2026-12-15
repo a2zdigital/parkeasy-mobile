@@ -7,6 +7,7 @@ import 'package:app/core/config/app_config.dart';
 import 'package:app/core/files/picked_file.dart';
 import 'package:app/core/location/location_service.dart';
 import 'package:app/core/maps/location_picker.dart';
+import 'package:app/core/maps/marker_map.dart';
 import 'package:app/core/payment/checkout_launcher.dart';
 import 'package:app/core/platform/external_link_opener.dart';
 import 'package:app/core/platform/secure_screen.dart';
@@ -14,7 +15,7 @@ import 'package:app/core/push/push_messaging.dart';
 import 'package:app/core/scanning/plate_reader.dart';
 import 'package:app/core/scanning/qr_scanner.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 final testConfig = AppConfig.validated(
   apiBaseUrl: 'http://api.test',
@@ -362,6 +363,9 @@ class FakeCheckoutLauncher implements CheckoutLauncher {
 class FakeLocationService implements LocationService {
   DevicePosition position = (latitude: 12.9352, longitude: 77.6245);
   LocationFailure? failure;
+
+  /// What the permission allows before [current] asks; granted by default.
+  LocationAccess permission = LocationAccess.granted;
   int asked = 0;
   int settingsOpened = 0;
 
@@ -372,6 +376,9 @@ class FakeLocationService implements LocationService {
     if (failure != null) throw LocationException(failure);
     return position;
   }
+
+  @override
+  Future<LocationAccess> access() async => permission;
 
   @override
   Future<void> openSettings() async => settingsOpened++;
@@ -505,6 +512,53 @@ class FakeMapView implements MapView {
         onMoved(current);
       },
       child: const SizedBox.expand(),
+    );
+  }
+}
+
+/// Explore's map: a plain surface with one button per pin, labelled as
+/// the pin is. [idle] reports a visible box, as if the map stopped there.
+class FakeMarkerMapView implements MarkerMapView {
+  static const surface = ValueKey('fake-marker-map');
+
+  static Key pinKey(String id) => ValueKey('pin-$id');
+
+  MapPoint? lastCenter;
+  List<MapPin> lastPins = const [];
+  ValueChanged<MapBox>? _onIdle;
+
+  /// The map stops on [box].
+  void idle(MapBox box) => _onIdle?.call(box);
+
+  @override
+  Widget build({
+    required MapPoint center,
+    required double zoom,
+    required List<MapPin> pins,
+    required String? selectedId,
+    required ValueChanged<MapBox> onIdle,
+    required ValueChanged<String> onPinTap,
+    required VoidCallback onMapTap,
+  }) {
+    lastCenter = center;
+    lastPins = pins;
+    _onIdle = onIdle;
+    return GestureDetector(
+      key: surface,
+      behavior: HitTestBehavior.opaque,
+      onTap: onMapTap,
+      child: Center(
+        child: Wrap(
+          children: [
+            for (final pin in pins)
+              TextButton(
+                key: pinKey(pin.id),
+                onPressed: () => onPinTap(pin.id),
+                child: Text(pin.label, semanticsLabel: pin.semanticLabel),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

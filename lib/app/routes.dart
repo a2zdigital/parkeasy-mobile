@@ -29,6 +29,10 @@ abstract final class Routes {
   static const String vehicles = '/vehicles';
   static const String vehiclesAdd = '$vehicles/add';
 
+  /// "Is this your vehicle?" for one vehicle; closes with true once
+  /// answered. Opened from booking review.
+  static String vehicleConfirm(String id) => '$vehicles/$id/confirm';
+
   /// A facility's details. The ID is the public, opaque one.
   static String parkingLot(String id) => '$explore/lots/$id';
 

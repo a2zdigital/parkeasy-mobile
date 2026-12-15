@@ -59,6 +59,19 @@ class AddVehicleNotifier extends AutoDisposeNotifier<AddVehicleState> {
     await _send(size: size);
   }
 
+  /// Reads the saved vehicle again, after the customer said how it is
+  /// theirs. Keeps what is shown if it cannot be read.
+  Future<void> refreshSaved() async {
+    final saved = state.saved;
+    if (saved == null) return;
+    try {
+      final vehicle = await ref.read(vehiclesRepositoryProvider).find(saved.id);
+      state = AddVehicleState(saved: vehicle);
+    } on ApiException {
+      // The list screen reads it again anyway.
+    }
+  }
+
   /// Back to typing a number.
   void startOver() {
     _number = null;

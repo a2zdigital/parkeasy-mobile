@@ -52,6 +52,7 @@ import 'package:app/features/support/ui/new_ticket_screen.dart';
 import 'package:app/features/support/ui/ticket_screen.dart';
 import 'package:app/features/vehicles/ui/add_vehicle_screen.dart';
 import 'package:app/features/vehicles/ui/my_vehicles_screen.dart';
+import 'package:app/features/vehicles/ui/vehicle_trust.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -266,6 +267,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'add',
             builder: (context, state) => const AddVehicleScreen(),
+          ),
+          GoRoute(
+            path: ':id/confirm',
+            builder: (context, state) =>
+                VehicleConfirmScreen(vehicleId: state.pathParameters['id']!),
           ),
         ],
       ),

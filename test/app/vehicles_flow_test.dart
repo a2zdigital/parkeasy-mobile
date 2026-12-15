@@ -201,7 +201,9 @@ void main() {
     final create = h.http.requests.lastWhere((r) => r.method == 'POST');
     expect((create.data as Map).containsKey('vehicle_id'), isFalse);
     expect(
-      find.text('Add your vehicle and choose it to book.'),
+      find.text(
+        'This booking needs a verified vehicle. Choose one of your vehicles or add one.',
+      ),
       findsOneWidget,
     );
 

@@ -3,6 +3,7 @@ import 'package:app/core/auth/token_store.dart';
 import 'package:app/core/files/picked_file.dart';
 import 'package:app/core/location/location_service.dart';
 import 'package:app/core/maps/location_picker.dart';
+import 'package:app/core/maps/marker_map.dart';
 import 'package:app/core/platform/external_link_opener.dart';
 import 'package:app/core/platform/secure_screen.dart';
 import 'package:app/core/providers.dart';
@@ -10,6 +11,7 @@ import 'package:app/core/push/push_messaging.dart';
 import 'package:app/core/scanning/plate_reader.dart';
 import 'package:app/core/scanning/qr_scanner.dart';
 import 'package:app/features/owner/state/aadhaar_digilocker_notifier.dart';
+import 'package:app/features/search/state/map_search_notifier.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -66,9 +68,15 @@ class Harness {
   final FakeLinkOpener links;
 
   final FakeMapView maps = FakeMapView();
+  final FakeMarkerMapView markerMap = FakeMarkerMapView();
 
   /// Whether this build has a Google Maps key. Set before the app starts.
   bool mapsAvailable = true;
+
+  /// Explore opens on the map in the app. Most tests are about the list,
+  /// so they start there; a test of the map sets this before the app
+  /// starts.
+  bool exploreOnMap = false;
 
   /// The plate camera. None by default, as in the app today; set it before
   /// the app starts to offer "Scan number plate".
@@ -98,6 +106,10 @@ class Harness {
     // The map is drawn by a stand-in; a key is "configured" unless a test
     // says otherwise.
     mapViewProvider.overrideWithValue(maps),
+    markerMapViewProvider.overrideWithValue(markerMap),
+    exploreOnMapProvider.overrideWith((ref) => exploreOnMap),
+    // The map searches as soon as it stops, without the pause.
+    mapSearchDebounceProvider.overrideWithValue(Duration.zero),
     mapsAvailableProvider.overrideWith((ref) async => mapsAvailable),
     apiClientProvider.overrideWith(
       (ref) => ApiClient(
@@ -589,8 +601,22 @@ Map<String, dynamic> vehicleJson({
   String? sizeClass = 'compact',
   String sizeSource = 'rc',
   String? vehicleType = 'car',
+  bool rcVerified = true,
+  bool blocked = false,
+  String? relationship = 'owner',
+  bool ownerNameMatched = true,
+  bool relationshipRequired = false,
+  String linkStatus = 'active',
+  bool canReportMisuse = false,
 }) => {
   'id': id,
+  'rc_verified': rcVerified,
+  'blocked': blocked,
+  'relationship': relationship,
+  'owner_name_matched': ownerNameMatched,
+  'relationship_required': relationshipRequired,
+  'link_status': linkStatus,
+  'can_report_misuse': canReportMisuse,
   'registration_number': number,
   'nickname': nickname,
   'is_default': isDefault,
@@ -610,4 +636,35 @@ Map<String, dynamic> vehicleJson({
 
 Map<String, dynamic> apiError(String code, {Map<String, Object?>? details}) => {
   'error': {'code': code, 'message': 'Refused.', 'details': ?details},
+};
+
+/// One facility on the Explore map, as `GET /parking-lots/map` sends it.
+Map<String, dynamic> markerJson({
+  String id = '01M4JQSZSNAVTVCMS8A7AJ0WJ9',
+  String name = 'MG Road Metro Parking',
+  String? rate = '40.00',
+  String availability = 'available',
+  int? spacesLeft,
+  String? rating = '4.3',
+  int ratingCount = 12,
+}) => {
+  'id': id,
+  'name': name,
+  'latitude': 12.9756,
+  'longitude': 77.6067,
+  'from_hourly_rate': rate,
+  'currency': 'INR',
+  'availability': availability,
+  'spaces_left': spacesLeft,
+  'rating': rating,
+  'rating_count': ratingCount,
+  'accepts_online_payment': true,
+};
+
+Map<String, dynamic> mapJson(
+  List<Map<String, dynamic>> markers, {
+  bool truncated = false,
+}) => {
+  'data': markers,
+  'meta': {'count': markers.length, 'truncated': truncated, 'max_markers': 200},
 };

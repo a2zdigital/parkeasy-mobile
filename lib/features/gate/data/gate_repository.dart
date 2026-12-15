@@ -21,9 +21,11 @@ bool isGatePass(String scanned) {
 /// code or QR pass, or the vehicle's number (for a booking made with a
 /// vehicle), with the booking chosen when the number matches several.
 class GateCredential {
-  const GateCredential.code(String this.code)
-    : vehicleNumber = null,
-      bookingId = null;
+  /// A code or pass; [vehicleNumber], when the attendant typed or scanned
+  /// the plate, is checked against the booking's vehicle
+  /// (`VEHICLE_PLATE_MISMATCH` when it differs).
+  const GateCredential.code(String this.code, {this.vehicleNumber})
+    : bookingId = null;
 
   const GateCredential.vehicle(String this.vehicleNumber, {this.bookingId})
     : code = null;
@@ -35,7 +37,8 @@ class GateCredential {
   /// `VEHICLE_HAS_SEVERAL_BOOKINGS`.
   final String? bookingId;
 
-  bool get isVehicle => vehicleNumber != null;
+  /// Found by the vehicle's number alone, not a code.
+  bool get isVehicle => code == null;
 
   /// The same number, for the booking chosen from several.
   GateCredential forBooking(String id) =>

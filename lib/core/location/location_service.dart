@@ -24,14 +24,31 @@ class LocationException implements Exception {
   final LocationFailure failure;
 }
 
+/// Whether the app may read the location, without asking.
+enum LocationAccess {
+  /// Allowed already.
+  granted,
+
+  /// Not decided yet, or refused this time: asking shows the phone's
+  /// permission prompt.
+  undecided,
+
+  /// The user said "never"; only the app's settings page can change it.
+  deniedForever,
+}
+
 /// Where the phone is, to search for parking nearby.
 typedef DevicePosition = ({double latitude, double longitude});
 
-/// The phone's location. Only read when the user asks for it, only while
-/// the app is open, and never sent anywhere except as the search point.
+/// The phone's location. Read when the user asks for it, and once when
+/// Explore's map first opens (to centre it); only while the app is open,
+/// and never sent anywhere except as the search point.
 abstract class LocationService {
   /// Asks for permission when needed. Throws [LocationException].
   Future<DevicePosition> current();
+
+  /// What the phone's permission allows now. Never shows a prompt.
+  Future<LocationAccess> access();
 
   /// Opens this app's page in the phone's settings.
   Future<void> openSettings();
@@ -43,6 +60,16 @@ final locationServiceProvider = Provider<LocationService>(
 
 class GeolocatorLocationService implements LocationService {
   const GeolocatorLocationService();
+
+  @override
+  Future<LocationAccess> access() async =>
+      switch (await Geolocator.checkPermission()) {
+        LocationPermission.denied => LocationAccess.undecided,
+        LocationPermission.deniedForever => LocationAccess.deniedForever,
+        LocationPermission.whileInUse ||
+        LocationPermission.always ||
+        LocationPermission.unableToDetermine => LocationAccess.granted,
+      };
 
   @override
   Future<DevicePosition> current() async {

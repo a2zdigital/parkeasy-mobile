@@ -27,6 +27,16 @@ abstract class BookingVehicle with _$BookingVehicle {
     String? maker,
     String? model,
     String? colour,
+
+    /// How the customer is connected to the vehicle (`owner`, `family`,
+    /// `driver`, `company`, `rented`); null when not said.
+    String? relationship,
+    bool? rcVerified,
+    bool? ownerNameMatched,
+    bool? blocked,
+
+    /// `active`, or `suspended` while a misuse report is reviewed.
+    String? linkStatus,
   }) = _BookingVehicle;
 
   factory BookingVehicle.fromJson(Map<String, dynamic> json) =>

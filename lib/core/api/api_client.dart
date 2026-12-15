@@ -8,6 +8,19 @@ import 'package:app/core/config/app_config.dart';
 import 'package:app/core/files/picked_file.dart';
 import 'package:dio/dio.dart';
 
+/// Lets a caller abandon a request it no longer needs, such as a map
+/// search for an area the person has already moved away from. A cancelled
+/// request ends with an [ApiException] the caller ignores.
+class RequestCancel {
+  final CancelToken _token = CancelToken();
+
+  void cancel() {
+    if (!_token.isCancelled) _token.cancel();
+  }
+
+  bool get isCancelled => _token.isCancelled;
+}
+
 /// The only class that talks HTTP. Repositories call it; nothing else
 /// imports `dio`.
 ///
@@ -48,7 +61,8 @@ class ApiClient {
   Future<Map<String, dynamic>> get(
     String path, {
     Map<String, Object?>? query,
-  }) => _send('GET', path, query: query);
+    RequestCancel? cancel,
+  }) => _send('GET', path, query: query, cancel: cancel);
 
   Future<Map<String, dynamic>> post(
     String path, {
@@ -103,6 +117,7 @@ class ApiClient {
     Object? body,
     String? idempotencyKey,
     void Function()? onRequestPrepared,
+    RequestCancel? cancel,
   }) async {
     final token = await _tokenStore.read();
     final headers = <String, Object?>{
@@ -117,6 +132,7 @@ class ApiClient {
         path,
         data: body,
         queryParameters: _withoutNulls(query),
+        cancelToken: cancel?._token,
         options: Options(
           method: method,
           headers: headers,

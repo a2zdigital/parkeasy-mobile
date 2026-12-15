@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app/app/routes.dart';
 import 'package:app/core/config/app_config.dart';
 import 'package:app/core/location/location_service.dart';
+import 'package:app/core/maps/location_picker.dart';
 import 'package:app/core/motion/motion.dart';
 import 'package:app/core/providers.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -14,14 +15,18 @@ import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_card.dart';
 import 'package:app/core/widgets/app_filter_chip.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
+import 'package:app/core/widgets/app_segmented_control.dart';
 import 'package:app/core/widgets/app_text_field.dart';
 import 'package:app/core/widgets/state_views.dart';
 import 'package:app/features/auth/state/session_controller.dart';
 import 'package:app/features/auth/state/session_state.dart';
 import 'package:app/features/search/data/models/location_suggestion.dart';
 import 'package:app/features/search/state/explore_notifier.dart';
+import 'package:app/features/search/state/map_search_notifier.dart';
 import 'package:app/features/search/state/place_search_notifier.dart';
+import 'package:app/features/search/ui/explore_map.dart';
 import 'package:app/features/search/ui/facility_card.dart';
+import 'package:app/features/search/ui/location_primer_sheet.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,6 +42,11 @@ class ExploreScreen extends ConsumerStatefulWidget {
 class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   late final TextEditingController _locationController;
   bool _locating = false;
+
+  /// The map opens on the phone's position: asked once, the first time
+  /// the map is shown, after a short explanation when the permission is
+  /// not decided yet. Refused, or "Not now", it stays on the default place.
+  bool _askedForLocation = false;
 
   /// Suggestions follow the typing, after a short pause so each keystroke
   /// does not become a Google Places request.
@@ -101,6 +111,25 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     }
   }
 
+  /// The first time the map shows: explains before the phone's prompt
+  /// when the permission is undecided. Already allowed, it goes straight
+  /// to the position; turned off for good, the banner with "Open settings"
+  /// explains. "Not now" is remembered while the app is open.
+  Future<void> _openOnMyLocation() async {
+    if (ref.read(locationPrimerDeclinedProvider)) return;
+    final access = await ref.read(locationServiceProvider).access();
+    if (!mounted) return;
+    if (access == LocationAccess.undecided) {
+      final allow = await showLocationPrimerSheet(context);
+      if (!mounted) return;
+      if (!allow) {
+        ref.read(locationPrimerDeclinedProvider.notifier).state = true;
+        return;
+      }
+    }
+    await _useMyLocation();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -123,6 +152,17 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final placeNotifier = ref.read(placeSearchProvider.notifier);
     final config = ref.watch(appConfigProvider);
     final failure = state.failure;
+    final canMap = ref.watch(mapsAvailableProvider).valueOrNull ?? false;
+    // The map when this build can draw one; the list is one tap away, and
+    // the only view without a Maps key.
+    final showMap = ref.watch(exploreOnMapProvider);
+    final onMap = canMap && showMap;
+    if (onMap && !_askedForLocation) {
+      _askedForLocation = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openOnMyLocation();
+      });
+    }
     // Guests have no name to greet.
     final firstName = switch (ref.watch(sessionControllerProvider)) {
       SignedIn(:final user) => user.name?.trim().split(RegExp(r'\s+')).first,
@@ -261,6 +301,18 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       onSubmitted: _searchNow,
                     ),
                     const Gap.md(),
+                    if (canMap) ...[
+                      AppSegmentedControl<bool>(
+                        segments: [
+                          (true, l10n.exploreViewMap),
+                          (false, l10n.exploreViewList),
+                        ],
+                        selected: showMap,
+                        onChanged: (map) =>
+                            ref.read(exploreOnMapProvider.notifier).state = map,
+                      ),
+                      const Gap.md(),
+                    ],
                     if (_locationFailure case final failure?)
                       AppBanner(
                         tone: StatusTone.warning,
@@ -352,6 +404,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                           ),
                         );
                       },
+                    )
+                  : onMap
+                  ? Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpace.md),
+                      child: ExploreMap(
+                        locating: _locating,
+                        onUseMyLocation: _useMyLocation,
+                      ),
                     )
                   : RefreshIndicator(onRefresh: notifier.load, child: results),
             ),

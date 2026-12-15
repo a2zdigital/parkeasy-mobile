@@ -103,6 +103,14 @@ abstract final class AppSize {
 
   /// The pin on the location picker's map.
   static const double mapPin = 48;
+
+  /// A price pin on the Explore map: its height and its text size. The
+  /// pin is drawn as a picture, so these are in logical pixels.
+  static const double mapMarkerHeight = 30;
+  static const double mapMarkerText = 13;
+
+  /// The colour dot in the map legend.
+  static const double legendDot = 10;
   static const double borderWidth = 1;
   static const double focusBorderWidth = 2;
 }

@@ -39,14 +39,92 @@ abstract class Vehicle with _$Vehicle {
     String? rcValidUntil,
     @UtcDateTimeConverter() DateTime? verifiedAt,
     @UtcDateTimeConverter() required DateTime createdAt,
+
+    /// The RTO confirmed the registration.
+    @Default(false) bool rcVerified,
+
+    /// Our team blocked the vehicle; it cannot be booked.
+    @Default(false) bool blocked,
+
+    /// How the customer is connected to the vehicle; null until they say.
+    @JsonKey(unknownEnumValue: VehicleRelationship.unknown)
+    VehicleRelationship? relationship,
+
+    /// The RC owner's name matched the customer's name.
+    @Default(false) bool ownerNameMatched,
+
+    /// The customer must say how the vehicle is theirs before booking.
+    @Default(false) bool relationshipRequired,
+
+    /// `suspended` while our team reviews a misuse report.
+    @JsonKey(unknownEnumValue: VehicleLinkStatus.active)
+    @Default(VehicleLinkStatus.active)
+    VehicleLinkStatus linkStatus,
+
+    /// The customer may report that someone else added this vehicle.
+    @Default(false) bool canReportMisuse,
   }) = _Vehicle;
 
   factory Vehicle.fromJson(Map<String, dynamic> json) =>
       _$VehicleFromJson(json);
+
+  /// The registered owner, by name.
+  bool get isConfirmedOwner =>
+      relationship == VehicleRelationship.owner && ownerNameMatched;
+
+  bool get isSuspended => linkStatus == VehicleLinkStatus.suspended;
 
   /// Maker and model, such as "Maruti Swift"; null when the RC had neither.
   String? get makeAndModel {
     final parts = [maker, model].nonNulls.where((p) => p.trim().isNotEmpty);
     return parts.isEmpty ? null : parts.join(' ');
   }
+}
+
+/// How a customer is connected to a vehicle they added.
+enum VehicleRelationship {
+  @JsonValue('owner')
+  owner,
+  @JsonValue('family')
+  family,
+  @JsonValue('driver')
+  driver,
+  @JsonValue('company')
+  company,
+  @JsonValue('rented')
+  rented,
+  unknown;
+
+  /// The choices the customer can make; owner is only set by the RC check.
+  static const chosen = [family, driver, company, rented];
+
+  String get wire => name;
+}
+
+enum VehicleLinkStatus {
+  @JsonValue('active')
+  active,
+  @JsonValue('suspended')
+  suspended,
+}
+
+/// What `POST /vehicles/{id}/misuse-reports` answers.
+class MisuseReport {
+  const MisuseReport({
+    required this.id,
+    required this.status,
+    required this.suspendedLinks,
+  });
+
+  factory MisuseReport.fromJson(Map<String, dynamic> json) => MisuseReport(
+    id: json['id'] as String,
+    status: json['status'] as String? ?? 'open',
+    suspendedLinks: (json['suspended_links'] as num?)?.toInt() ?? 0,
+  );
+
+  final String id;
+  final String status;
+
+  /// How many other accounts' links to the vehicle were paused.
+  final int suspendedLinks;
 }

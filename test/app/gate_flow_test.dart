@@ -87,6 +87,46 @@ void main() {
       return h;
     }
 
+    testWidgets('a scanned plate goes with the code; a mismatch is explained', (
+      tester,
+    ) async {
+      final h = await atGate(tester, plates: FakePlateReader());
+      h.plates!.next = ['KA01AB9999'];
+
+      await tester.enterText(find.byType(TextField).first, '7KQ3MZ8D');
+      final scan = find.widgetWithText(TextAction, 'Scan number plate');
+      await tester.ensureVisible(scan);
+      await tester.tap(scan);
+      await tester.pumpAndSettle();
+      expect(h.plates!.reads, 1);
+      expect(
+        find.text('Read from the plate: check it, then continue.'),
+        findsOneWidget,
+      );
+
+      h.http.respond(422, apiError('VEHICLE_PLATE_MISMATCH'));
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Check in'));
+      await tester.pumpAndSettle();
+
+      expect(body(writes(h).single), {
+        'code': '7KQ3MZ8D',
+        'vehicle_number': 'KA01AB9999',
+      });
+      expect(
+        find.text(
+          "The plate doesn't match the booking's vehicle. Check the vehicle and the number.",
+        ),
+        findsOneWidget,
+      );
+
+      // Without a plate, only the code is sent, as before.
+      await tester.enterText(find.byType(TextField).at(1), '');
+      h.http.respond(200, {'data': bookingJson()});
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Check in'));
+      await tester.pumpAndSettle();
+      expect(body(writes(h).last), {'code': '7KQ3MZ8D'});
+    });
+
     testWidgets('checks a car in by typed code, then out', (tester) async {
       final h = await atGate(tester);
 
@@ -96,7 +136,7 @@ void main() {
           checkedInAt: '2026-11-02T04:35:00Z',
         ),
       });
-      await tester.enterText(find.byType(TextField), '7kq3-mz8d');
+      await tester.enterText(find.byType(TextField).first, '7kq3-mz8d');
       await tester.tap(find.widgetWithText(PrimaryButton, 'Check in'));
       await tester.pumpAndSettle();
 
@@ -254,7 +294,7 @@ void main() {
       h.http.respond(404, {
         'error': {'code': 'CHECK_IN_CODE_NOT_FOUND', 'message': 'Not found.'},
       });
-      await tester.enterText(find.byType(TextField), 'ZZZZ2222');
+      await tester.enterText(find.byType(TextField).first, 'ZZZZ2222');
       await tester.tap(find.widgetWithText(PrimaryButton, 'Check in'));
       await tester.pumpAndSettle();
 

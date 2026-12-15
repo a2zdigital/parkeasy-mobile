@@ -38,6 +38,7 @@ class ReviewScreen extends ConsumerWidget {
         ApiErrorCode.validationFailed => l10n.errInvalidWindow,
         ApiErrorCode.vehicleTypeNotSupported => l10n.errVehicleNotSupported,
         ApiErrorCode.parkingLotNotBookable => l10n.errNotBookable,
+        ApiErrorCode.vehicleNotVerified => l10n.errVehicleNotVerifiedBooking,
         _ => l10n.describe(failure),
       };
 
@@ -47,9 +48,52 @@ class ReviewScreen extends ConsumerWidget {
     ApiErrorCode.parkingSpaceUnavailable ||
     ApiErrorCode.quoteExpired ||
     ApiErrorCode.outsideOperatingHours ||
-    ApiErrorCode.invalidBookingWindow => true,
+    ApiErrorCode.invalidBookingWindow ||
+    ApiErrorCode.vehicleAlreadyBooked => true,
     _ => false,
   };
+
+  /// The next step for a refusal about the chosen vehicle: confirm how it
+  /// is yours (then book again), add a vehicle, or manage vehicles. A
+  /// vehicle already booked at that time is handled with the time.
+  TextAction? _vehicleAction(
+    BuildContext context,
+    WidgetRef ref,
+    ApiException failure,
+  ) {
+    final l10n = context.l10n;
+    Future<void> open(String route) async {
+      await context.push<Object?>(route);
+      ref.invalidate(bookingVehiclesProvider);
+    }
+
+    switch (failure.code) {
+      case ApiErrorCode.vehicleRelationshipRequired:
+        final vehicles = ref.read(bookingVehiclesProvider).valueOrNull;
+        final vehicle = ref
+            .read(createBookingProvider(draft))
+            .chosenVehicle(vehicles ?? const []);
+        if (vehicle == null) return null;
+        return TextAction(
+          label: l10n.reviewConfirmVehicle,
+          onPressed: () => open(Routes.vehicleConfirm(vehicle.id)),
+        );
+      case ApiErrorCode.vehicleNotVerified:
+        return TextAction(
+          label: l10n.vehiclesAdd,
+          onPressed: () => open(Routes.vehiclesAdd),
+        );
+      case ApiErrorCode.vehicleBlocked ||
+          ApiErrorCode.vehicleLinkSuspended ||
+          ApiErrorCode.vehicleRcNotVerified:
+        return TextAction(
+          label: l10n.reviewManageVehicles,
+          onPressed: () => open(Routes.vehicles),
+        );
+      default:
+        return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -68,6 +112,12 @@ class ReviewScreen extends ConsumerWidget {
         // Moves to the booking in the Bookings tab, so going back does not
         // return to this form.
         context.go(Routes.booking(created.id));
+      }
+      // The API needs to know how the vehicle is the customer's: ask now,
+      // then they book again.
+      if (next.failure?.code == ApiErrorCode.vehicleRelationshipRequired &&
+          previous?.failure != next.failure) {
+        _vehicleAction(context, ref, next.failure!)?.onPressed?.call();
       }
     });
 
@@ -144,6 +194,8 @@ class ReviewScreen extends ConsumerWidget {
               tone: StatusTone.danger,
               message: _failureText(l10n, failure),
             ),
+            if (_vehicleAction(context, ref, failure) case final action?)
+              Align(alignment: AlignmentDirectional.centerStart, child: action),
             if (_needsNewChoice(failure))
               Align(
                 alignment: AlignmentDirectional.centerStart,

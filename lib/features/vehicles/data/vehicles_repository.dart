@@ -65,4 +65,35 @@ class VehiclesRepository {
   );
 
   Future<void> remove(String id) => _api.delete('/vehicles/$id');
+
+  /// Says how the customer uses a vehicle that is not in their name.
+  /// `VEHICLE_RELATIONSHIP_FIXED` when they are its name-matched owner.
+  Future<Vehicle> setRelationship(
+    String id,
+    VehicleRelationship relationship,
+  ) async => Vehicle.fromJson(
+    ApiClient.object(
+      await _api.put(
+        '/vehicles/$id/relationship',
+        body: {'relationship': relationship.wire},
+      ),
+    ),
+  );
+
+  /// Matches the RC owner's name with the customer's name (a billed RTO
+  /// check). The answer says whether they are now the owner.
+  Future<Vehicle> checkOwner(String id) async => Vehicle.fromJson(
+    ApiClient.object(await _api.post('/vehicles/$id/owner-check')),
+  );
+
+  /// Reports that someone else added the customer's vehicle.
+  Future<MisuseReport> reportMisuse(String id, {String? note}) async =>
+      MisuseReport.fromJson(
+        ApiClient.object(
+          await _api.post(
+            '/vehicles/$id/misuse-reports',
+            body: {'note': ?note},
+          ),
+        ),
+      );
 }

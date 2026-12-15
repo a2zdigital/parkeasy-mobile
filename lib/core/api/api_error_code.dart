@@ -115,6 +115,16 @@ enum ApiErrorCode {
   vehicleNotVerified('VEHICLE_NOT_VERIFIED'),
   vehicleBookingNotFound('VEHICLE_BOOKING_NOT_FOUND'),
   vehicleHasSeveralBookings('VEHICLE_HAS_SEVERAL_BOOKINGS'),
+  vehicleRelationshipFixed('VEHICLE_RELATIONSHIP_FIXED'),
+  misuseReportNotAllowed('MISUSE_REPORT_NOT_ALLOWED'),
+  vehicleNoOtherAccounts('VEHICLE_NO_OTHER_ACCOUNTS'),
+  vehicleLinkRemoved('VEHICLE_LINK_REMOVED'),
+  vehicleBlocked('VEHICLE_BLOCKED'),
+  vehicleLinkSuspended('VEHICLE_LINK_SUSPENDED'),
+  vehicleRcNotVerified('VEHICLE_RC_NOT_VERIFIED'),
+  vehicleRelationshipRequired('VEHICLE_RELATIONSHIP_REQUIRED'),
+  vehicleAlreadyBooked('VEHICLE_ALREADY_BOOKED'),
+  vehiclePlateMismatch('VEHICLE_PLATE_MISMATCH'),
 
   // Raised by the app, not the API
   network(null),
