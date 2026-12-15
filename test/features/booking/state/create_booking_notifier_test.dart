@@ -174,4 +174,34 @@ void main() {
     expect(state().failure?.code, ApiErrorCode.quoteExpired);
     expect(state().created, isNull);
   });
+
+  test(
+    'books for the default vehicle, or the one the customer picked',
+    () async {
+      harness.http.stubs['/vehicles'] = {
+        'data': [
+          vehicleJson(id: 'v-default'),
+          vehicleJson(id: 'v-other', number: 'KA 02 CD 5678', isDefault: false),
+        ],
+      };
+      container.listen(bookingVehiclesProvider, (_, _) {});
+      final vehicles = await container.read(bookingVehiclesProvider.future);
+
+      expect(state().chosenVehicle(vehicles)?.id, 'v-default');
+
+      harness.http.respond(422, apiError('VEHICLE_TOO_LARGE_FOR_SPACE'));
+      await notifier().submit();
+      expect((posts().last.data as Map)['vehicle_id'], 'v-default');
+      expect(state().failure?.code, ApiErrorCode.vehicleTooLargeForSpace);
+
+      notifier().selectVehicle('v-other');
+      expect(state().chosenVehicle(vehicles)?.id, 'v-other');
+      harness.http.respond(201, {'data': bookingJson()});
+      await notifier().submit();
+
+      expect((posts().last.data as Map)['vehicle_id'], 'v-other');
+      // A different vehicle is a different request.
+      expect(keyOf(posts().last), isNot(keyOf(posts().first)));
+    },
+  );
 }

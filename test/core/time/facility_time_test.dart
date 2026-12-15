@@ -56,4 +56,16 @@ void main() {
     expect(FacilityTime.clock('22:30', 'en'), '10:30 PM');
     expect(FacilityTime.clock('24:00', 'en'), '12:00 AM');
   });
+
+  test('the default zone, for records without a facility, is a known zone', () {
+    expect(FacilityTime.knows(FacilityTime.defaultZone), isTrue);
+    expect(
+      FacilityTime.dayAndTime(
+        DateTime.utc(2026, 11, 2, 4, 18),
+        FacilityTime.defaultZone,
+        'en',
+      ),
+      'Mon 2 Nov, 9:48 AM',
+    );
+  });
 }

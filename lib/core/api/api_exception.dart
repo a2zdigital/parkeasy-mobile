@@ -9,6 +9,7 @@ class ApiException implements Exception {
     this.requestId,
     this.fieldErrors = const {},
     this.retryAfter,
+    this.details,
   });
 
   /// Builds the exception from an error response body. Tolerates a body
@@ -48,6 +49,7 @@ class ApiException implements Exception {
       requestId: requestId is String ? requestId : null,
       fieldErrors: fieldErrors,
       retryAfter: retryAfter,
+      details: details is Map ? Map<String, dynamic>.from(details) : null,
     );
   }
 
@@ -68,9 +70,19 @@ class ApiException implements Exception {
   /// From the `Retry-After` header on `RATE_LIMITED`.
   final Duration? retryAfter;
 
+  /// The error's `details` object as sent, for codes that carry more than
+  /// field errors: `size_classes` on `VEHICLE_SIZE_REQUIRED`, `bookings` on
+  /// `VEHICLE_HAS_SEVERAL_BOOKINGS`. Null when there was none.
+  final Map<String, dynamic>? details;
+
   /// True when repeating the same request later can succeed.
+  /// `PAYMENT_PROVIDER_UNAVAILABLE` is the payment provider not answering
+  /// for a moment; the API asks for a retry with the same key.
   bool get isTransient => switch (code) {
     ApiErrorCode.network ||
+    ApiErrorCode.paymentProviderUnavailable ||
+    ApiErrorCode.rcCheckUnavailable ||
+    ApiErrorCode.pincodeLookupUnavailable ||
     ApiErrorCode.timeout ||
     ApiErrorCode.serviceUnavailable ||
     ApiErrorCode.internalError ||

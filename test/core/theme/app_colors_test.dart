@@ -72,6 +72,18 @@ void main() {
     expect(contrast(c.available.solid, c.surface), lessThan(4.5));
   });
 
+  test('the rating star is documented as unfit to be the only signal', () {
+    // tokens.md: a chosen star is also filled, and the outline of an
+    // unchosen one is textSecondary. If this ever passes 3 to 1 the note can go.
+    expect(contrast(c.rating, c.surface), lessThan(3));
+    expect(contrast(c.textSecondary, c.surface), greaterThanOrEqualTo(4.5));
+  });
+
+  test('QR codes and camera text keep their fixed light colours', () {
+    expect(contrast(c.qrBackground, Colors.black), greaterThanOrEqualTo(15));
+    expect(c.onCamera.a, 1);
+  });
+
   test('every tone resolves', () {
     for (final tone in StatusTone.values) {
       expect(c.tone(tone).container, isNot(c.tone(tone).strong));

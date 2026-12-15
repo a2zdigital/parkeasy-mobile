@@ -1,6 +1,6 @@
-# ParkEasy Mobile — Instructions for AI Coding Assistants
+# VIRAMO Mobile — Instructions for AI Coding Assistants
 
-The Flutter app (Android, iOS) for ParkEasy, a parking marketplace. One app for customers and owners. It consumes the ParkEasy API, whose contract is `docs/api/openapi.yaml` in the API repository.
+The Flutter app (Android, iOS) for VIRAMO, a parking marketplace. One app for customers and owners. It consumes the VIRAMO API, whose contract is `docs/api/openapi.yaml` in the API repository.
 
 The same rules apply to AI-written code as to human-written code.
 

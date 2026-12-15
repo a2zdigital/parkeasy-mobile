@@ -32,7 +32,7 @@ class StartUpScreen extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               const AppLogo(
-                variant: AppLogoVariant.mark,
+                variant: AppLogoVariant.markOnDark,
                 height: AppSize.touchTarget * 2,
               ),
               const Gap.xl(),

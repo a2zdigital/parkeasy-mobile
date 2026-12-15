@@ -6,7 +6,7 @@ import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/widgets/api_error_text.dart';
 import 'package:app/core/widgets/app_banner.dart';
 import 'package:app/core/widgets/app_buttons.dart';
-import 'package:app/core/widgets/app_scaffold.dart';
+import 'package:app/core/widgets/brand_scaffold.dart';
 import 'package:app/core/widgets/countdown_builder.dart';
 import 'package:app/core/widgets/otp_field.dart';
 import 'package:app/features/auth/state/otp_notifier.dart';
@@ -76,25 +76,13 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       }
     });
 
-    return AppScaffold(
-      title: '',
+    return BrandScaffold(
+      title: l10n.otpTitle,
+      subtitle: l10n.otpBody(otpLength, PhoneNumber.format(widget.sent.phone)),
       body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Gap.lg(),
-          Text(l10n.otpTitle, style: context.text.h1),
           const Gap.sm(),
-          Text(
-            l10n.otpBody(otpLength, PhoneNumber.format(widget.sent.phone)),
-            style: context.text.body.copyWith(
-              color: context.colors.textSecondary,
-            ),
-          ),
-          TextAction(
-            label: l10n.otpChangeNumber,
-            onPressed: state.isBusy ? null : () => context.pop(),
-          ),
-          const Gap.lg(),
           OtpField(
             label: l10n.otpLabel,
             length: otpLength,
@@ -112,7 +100,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
             const Gap.sm(),
             AppBanner(tone: StatusTone.info, message: l10n.otpResent),
           ],
-          const Gap.md(),
+          const Gap.sm(),
           CountdownBuilder(
             deadline: state.resendAt,
             builder: (context, secondsLeft) => secondsLeft > 0
@@ -120,6 +108,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                     padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
                     child: Text(
                       l10n.otpResendIn(secondsLeft),
+                      textAlign: TextAlign.center,
                       style: context.text.bodySmall.copyWith(
                         color: context.colors.textSecondary,
                       ),
@@ -131,6 +120,10 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                         ? null
                         : () => ref.read(provider.notifier).resend(),
                   ),
+          ),
+          TextAction(
+            label: l10n.otpChangeNumber,
+            onPressed: state.isBusy ? null : () => context.pop(),
           ),
         ],
       ),

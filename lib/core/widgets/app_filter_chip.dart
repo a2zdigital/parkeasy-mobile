@@ -19,7 +19,7 @@ class AppFilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final foreground = isSelected ? colors.primaryPressed : colors.textPrimary;
+    final foreground = isSelected ? colors.onPrimary : colors.textPrimary;
 
     return Semantics(
       button: true,
@@ -41,7 +41,7 @@ class AppFilterChip extends StatelessWidget {
                 vertical: AppSpace.sm,
               ),
               decoration: BoxDecoration(
-                color: isSelected ? colors.primaryContainer : colors.surface,
+                color: isSelected ? colors.primary : colors.surface,
                 borderRadius: AppRadius.pillAll,
                 border: Border.all(
                   color: isSelected ? colors.primary : colors.borderControl,
@@ -54,11 +54,14 @@ class AppFilterChip extends StatelessWidget {
                     Icon(Icons.check, size: AppSpace.lg, color: foreground),
                     const Gap.xs(),
                   ],
-                  Text(
-                    label,
-                    style: context.text.bodySmall.copyWith(
-                      color: foreground,
-                      fontWeight: FontWeight.w500,
+                  // Wraps when one chip is wider than the screen.
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: context.text.bodySmall.copyWith(
+                        color: foreground,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                 ],

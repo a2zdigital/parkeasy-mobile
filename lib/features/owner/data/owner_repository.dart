@@ -1,19 +1,32 @@
 import 'package:app/core/api/api_client.dart';
 import 'package:app/core/api/pagination.dart';
+import 'package:app/core/files/picked_file.dart';
 import 'package:app/core/providers.dart';
 import 'package:app/features/booking/data/models/booking.dart';
 import 'package:app/features/booking/data/models/booking_status.dart';
+import 'package:app/features/gate/data/extra_time_payment.dart';
+import 'package:app/features/gate/data/gate_repository.dart';
+import 'package:app/features/owner/data/models/digilocker_check.dart';
+import 'package:app/features/owner/data/models/digilocker_start.dart';
 import 'package:app/features/owner/data/models/earning_entry.dart';
+import 'package:app/features/owner/data/models/gst_registration.dart';
 import 'package:app/features/owner/data/models/onsite_collection_state.dart';
 import 'package:app/features/owner/data/models/operating_hour_input.dart';
 import 'package:app/features/owner/data/models/owner_application_input.dart';
+import 'package:app/features/owner/data/models/owner_bank_account.dart';
+import 'package:app/features/owner/data/models/owner_document.dart';
 import 'package:app/features/owner/data/models/owner_earnings.dart';
 import 'package:app/features/owner/data/models/owner_parking_lot.dart';
+import 'package:app/features/owner/data/models/owner_payout.dart';
 import 'package:app/features/owner/data/models/parking_lot_input.dart';
 import 'package:app/features/owner/data/models/parking_lot_options.dart';
 import 'package:app/features/owner/data/models/parking_owner.dart';
+import 'package:app/features/owner/data/models/parking_space.dart';
+import 'package:app/features/owner/data/models/pincode_details.dart';
+import 'package:app/features/parking_lot/data/models/allocation_mode.dart';
 import 'package:app/features/parking_lot/data/models/inventory_pool.dart';
 import 'package:app/features/parking_lot/data/models/rate_type.dart';
+import 'package:app/features/vehicles/data/models/vehicle_size.dart';
 import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -44,6 +57,136 @@ class OwnerRepository {
     ApiClient.object(await _api.get('/owner/application')),
   );
 
+  /// The documents sent with the application, oldest first.
+  Future<List<OwnerDocument>> documents() async =>
+      (await documentList()).documents;
+
+  /// The documents, and what the identity service needs for each card.
+  Future<({List<OwnerDocument> documents, IdentityRequirements identity})>
+  documentList() async {
+    final body = await _api.get('/owner/application/documents');
+    final data = body['data'];
+    final meta = body['meta'];
+    final identity = meta is Map ? meta['identity'] : null;
+    return (
+      documents: [
+        if (data is List)
+          for (final item in data)
+            if (item is Map)
+              OwnerDocument.fromJson(Map<String, dynamic>.from(item)),
+      ],
+      identity: IdentityRequirements(
+        panNeedsDateOfBirth:
+            identity is Map && identity['pan_needs_date_of_birth'] == true,
+        panAsksNameOnPan:
+            identity is Map && identity['pan_asks_name_on_pan'] == true,
+      ),
+    );
+  }
+
+  /// Starts a DigiLocker check of the owner's Aadhaar. Sent only after the
+  /// owner agreed to it; the server records the consent.
+  Future<DigilockerStart> startAadhaarDigilocker() async =>
+      DigilockerStart.fromJson(
+        ApiClient.object(
+          await _api.post(
+            '/owner/application/aadhaar-digilocker',
+            body: {'consent': true},
+          ),
+        ),
+      );
+
+  /// Where the DigiLocker check [verificationId] stands.
+  Future<DigilockerCheck> aadhaarDigilockerStatus(
+    String verificationId,
+  ) async => DigilockerCheck.fromJson(
+    ApiClient.object(
+      await _api.get('/owner/application/aadhaar-digilocker/$verificationId'),
+    ),
+  );
+
+  Future<OwnerDocument> uploadDocument(
+    OwnerDocumentType type,
+    PickedFile file, {
+    String? expiresOn,
+    String? parkingLotId,
+    String? documentNumber,
+    String? identityKind,
+    String? dateOfBirth,
+    String? nameOnPan,
+  }) async => OwnerDocument.fromJson(
+    ApiClient.object(
+      await _api.upload(
+        '/owner/application/documents',
+        field: 'document',
+        file: file,
+        fields: {
+          'type': type.wire,
+          'expires_on': ?expiresOn,
+          'parking_lot_id': ?parkingLotId,
+          'document_number': ?documentNumber,
+          'identity_kind': ?identityKind,
+          'date_of_birth': ?dateOfBirth,
+          'name_on_pan': ?nameOnPan,
+        },
+      ),
+    ),
+  );
+
+  /// Adds a PAN by its number alone, without a photo of the card: the
+  /// identity service checks the number.
+  Future<OwnerDocument> addPanNumber(
+    String documentNumber, {
+    String? dateOfBirth,
+    String? nameOnPan,
+  }) async => OwnerDocument.fromJson(
+    ApiClient.object(
+      await _api.post(
+        '/owner/application/documents',
+        body: {
+          'type': OwnerDocumentType.identity.wire,
+          'identity_kind': 'pan',
+          'document_number': documentNumber,
+          'date_of_birth': ?dateOfBirth,
+          'name_on_pan': ?nameOnPan,
+        },
+      ),
+    ),
+  );
+
+  /// The bank account the owner is paid to; null when none was given.
+  Future<OwnerBankAccount?> bankAccount() async {
+    final data = (await _api.get('/owner/bank-account'))['data'];
+    return data is Map
+        ? OwnerBankAccount.fromJson(Map<String, dynamic>.from(data))
+        : null;
+  }
+
+  /// Gives or changes the bank account. The API checks it with the bank
+  /// network before answering; the answer's status says what it found.
+  Future<OwnerBankAccount> saveBankAccount({
+    required String holderName,
+    required String accountNumber,
+    required String accountNumberConfirmation,
+    required String ifsc,
+  }) async => OwnerBankAccount.fromJson(
+    ApiClient.object(
+      await _api.put(
+        '/owner/bank-account',
+        body: {
+          'account_holder_name': holderName,
+          'account_number': accountNumber,
+          'account_number_confirmation': accountNumberConfirmation,
+          'ifsc': ifsc,
+        },
+      ),
+    ),
+  );
+
+  /// Refused with INVALID_REVIEW_STATE once the application is approved.
+  Future<void> deleteDocument(String id) =>
+      _api.delete('/owner/application/documents/$id');
+
   Future<ParkingOwner> apply(OwnerApplicationInput input) async =>
       ParkingOwner.fromJson(
         ApiClient.object(
@@ -71,15 +214,51 @@ class OwnerRepository {
   Future<Booking> booking(String id) async =>
       Booking.fromJson(ApiClient.object(await _api.get('/owner/bookings/$id')));
 
-  Future<Booking> act(String id, OwnerBookingAction action) async =>
+  /// Gate check-out by the customer's code or the vehicle's number.
+  /// Throws `CHECK_OUT_CODE_NOT_FOUND` (or `VEHICLE_BOOKING_NOT_FOUND`) when
+  /// nothing at the owner's facilities matches.
+  Future<Booking> checkOutAtGate(
+    GateCredential credential, [
+    CheckOutChoice choice = const CheckOutChoice(),
+  ]) async => Booking.fromJson(
+    ApiClient.object(
+      await _api.post(
+        '/owner/check-out',
+        body: {...credential.toJson(), ...choice.toJson()},
+      ),
+    ),
+  );
+
+  /// Finds the parked booking for a code or number; changes nothing.
+  Future<Booking> verifyCheckOut(GateCredential credential) async =>
       Booking.fromJson(
         ApiClient.object(
-          await _api.post(
-            '/owner/bookings/$id/${action.path}',
-            body: const <String, Object?>{},
-          ),
+          await _api.post('/owner/check-out/verify', body: credential.toJson()),
         ),
       );
+
+  /// Gate check-in by the code the customer shows (spaces, dashes and case
+  /// do not matter) or the vehicle's number. Throws
+  /// `VEHICLE_HAS_SEVERAL_BOOKINGS` when a number matches several.
+  Future<Booking> checkInAtGate(GateCredential credential) async =>
+      Booking.fromJson(
+        ApiClient.object(
+          await _api.post('/owner/check-in', body: credential.toJson()),
+        ),
+      );
+
+  Future<Booking> act(
+    String id,
+    OwnerBookingAction action, {
+    CheckOutChoice choice = const CheckOutChoice(),
+  }) async => Booking.fromJson(
+    ApiClient.object(
+      await _api.post(
+        '/owner/bookings/$id/${action.path}',
+        body: choice.toJson(),
+      ),
+    ),
+  );
 
   /// What is due at the facility for a booking, and whether it was taken.
   Future<OnsiteCollectionState> collection(String id) async =>
@@ -103,10 +282,55 @@ class OwnerRepository {
     ApiClient.object(await _api.get('/owner/earnings')),
   );
 
+  /// The owner's payout requests, newest first. Read-only.
+  Future<CursorPage<OwnerPayout>> payouts({String? cursor}) async =>
+      CursorPage.fromJson(
+        await _api.get('/owner/payouts', query: {'cursor': cursor}),
+        OwnerPayout.fromJson,
+      );
+
   Future<CursorPage<EarningEntry>> earningEntries({String? cursor}) async =>
       CursorPage.fromJson(
         await _api.get('/owner/earnings/entries', query: {'cursor': cursor}),
         EarningEntry.fromJson,
+      );
+
+  // GST ------------------------------------------------------------------
+
+  Future<List<GstRegistration>> gstRegistrations() async {
+    final data = (await _api.get('/owner/gst-registrations'))['data'];
+    return (data as List<dynamic>)
+        .map((item) => GstRegistration.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Only the GSTIN is needed: the API compares the business name with the
+  /// GST records itself.
+  Future<GstRegistration> addGstRegistration({required String gstin}) async =>
+      GstRegistration.fromJson(
+        ApiClient.object(
+          await _api.post('/owner/gst-registrations', body: {'gstin': gstin}),
+        ),
+      );
+
+  // Addresses --------------------------------------------------------------
+
+  /// India's states and union territories, alphabetically. A facility's
+  /// state must be one of them.
+  Future<List<String>> states() async {
+    final data = (await _api.get('/places/states'))['data'];
+    return [
+      if (data is List)
+        for (final name in data)
+          if (name is String) name,
+    ];
+  }
+
+  /// The state and places of a 6-digit pincode. Throws `PINCODE_NOT_FOUND`,
+  /// or `PINCODE_LOOKUP_UNAVAILABLE` when the data cannot be reached.
+  Future<PincodeDetails> pincode(String pincode) async =>
+      PincodeDetails.fromJson(
+        ApiClient.object(await _api.get('/places/pincodes/$pincode')),
       );
 
   // Facility editing -------------------------------------------------------
@@ -139,6 +363,57 @@ class OwnerRepository {
     ),
   );
 
+  /// Deletes a facility that was never submitted. The API refuses any
+  /// other with `INVALID_REVIEW_STATE`.
+  Future<void> deleteFacility(String id) =>
+      _api.delete('/owner/parking-lots/$id');
+
+  /// Pauses or resumes a facility. A paused facility is hidden from
+  /// search and takes no new bookings; existing bookings stay.
+  Future<OwnerParkingLot> setFacilityPaused(
+    String id, {
+    required bool paused,
+  }) async => OwnerParkingLot.fromJson(
+    ApiClient.object(
+      await _api.post(
+        '/owner/parking-lots/$id/${paused ? 'pause' : 'resume'}',
+        body: const <String, Object?>{},
+      ),
+    ),
+  );
+
+  /// Adds a photo; it goes last. Returns the facility with its photos.
+  Future<OwnerParkingLot> addPhoto(String id, PickedFile file) async =>
+      OwnerParkingLot.fromJson(
+        ApiClient.object(
+          await _api.upload(
+            '/owner/parking-lots/$id/photos',
+            field: 'photo',
+            file: file,
+          ),
+        ),
+      );
+
+  /// Puts every photo of the facility in this order.
+  Future<OwnerParkingLot> reorderPhotos(
+    String id,
+    List<String> photoIds,
+  ) async => OwnerParkingLot.fromJson(
+    ApiClient.object(
+      await _api.put(
+        '/owner/parking-lots/$id/photos/order',
+        body: {'photo_ids': photoIds},
+      ),
+    ),
+  );
+
+  Future<OwnerParkingLot> deletePhoto(String id, String photoId) async =>
+      OwnerParkingLot.fromJson(
+        ApiClient.object(
+          await _api.delete('/owner/parking-lots/$id/photos/$photoId'),
+        ),
+      );
+
   /// Replaces the opening hours. All seven days are sent.
   Future<void> setHours(String id, List<OperatingHourInput> hours) => _api.put(
     '/owner/parking-lots/$id/operating-hours',
@@ -152,18 +427,87 @@ class OwnerRepository {
     body: const <String, Object?>{},
   );
 
+  /// [largestVehicleSize] is for car pools only; the API refuses it on
+  /// another pool.
   Future<InventoryPool> createPool(
     String facilityId, {
     required String vehicleType,
     required int capacity,
+    VehicleSize? largestVehicleSize,
   }) async => InventoryPool.fromJson(
     ApiClient.object(
       await _api.post(
         '/owner/parking-lots/$facilityId/pools',
-        body: {'vehicle_type': vehicleType, 'capacity': capacity},
+        body: {
+          'vehicle_type': vehicleType,
+          'capacity': capacity,
+          'largest_vehicle_size': ?largestVehicleSize?.wire,
+        },
       ),
     ),
   );
+
+  /// The largest car a car pool takes.
+  Future<void> setPoolLargestVehicleSize(String poolId, VehicleSize size) =>
+      _api.patch(
+        '/owner/pools/$poolId',
+        body: {'largest_vehicle_size': size.wire},
+      );
+
+  /// A pool's numbered bays, active and inactive, in label order.
+  Future<List<ParkingSpace>> spaces(String poolId) async =>
+      _spaceList(await _api.get('/owner/pools/$poolId/spaces'));
+
+  /// Switches between any free space and numbered bays. Switching to
+  /// numbered needs the first bays' [labels].
+  Future<void> setAllocationMode(
+    String poolId,
+    AllocationMode mode, {
+    List<String> labels = const [],
+  }) => _api.put(
+    '/owner/pools/$poolId/allocation-mode',
+    body: {
+      'allocation_mode': mode.wire,
+      if (labels.isNotEmpty) 'labels': labels,
+    },
+  );
+
+  /// Adds bays and returns all of the pool's bays.
+  Future<List<ParkingSpace>> addSpaces(
+    String poolId,
+    List<String> labels,
+  ) async => _spaceList(
+    await _api.post('/owner/pools/$poolId/spaces', body: {'labels': labels}),
+  );
+
+  Future<void> setSpaceActive(String poolId, String spaceId, bool isActive) =>
+      _api.patch(
+        '/owner/pools/$poolId/spaces/$spaceId',
+        body: {'is_active': isActive},
+      );
+
+  /// What the bay offers (accessible, ev, covered); replaces the list.
+  Future<void> setSpaceFeatures(
+    String poolId,
+    String spaceId,
+    List<String> features,
+  ) => _api.patch(
+    '/owner/pools/$poolId/spaces/$spaceId',
+    body: {'features': features},
+  );
+
+  /// Only a bay that was never booked can be deleted.
+  Future<void> deleteSpace(String poolId, String spaceId) =>
+      _api.delete('/owner/pools/$poolId/spaces/$spaceId');
+
+  static List<ParkingSpace> _spaceList(Map<String, dynamic> envelope) {
+    final data = envelope['data'];
+    if (data is! List) return const [];
+    return [
+      for (final item in data)
+        if (item is Map) ParkingSpace.fromJson(Map<String, dynamic>.from(item)),
+    ];
+  }
 
   Future<void> updatePoolCapacity(String poolId, int capacity) =>
       _api.patch('/owner/pools/$poolId', body: {'capacity': capacity});
@@ -175,4 +519,23 @@ class OwnerRepository {
         '/owner/pools/$poolId/rates/${type.wire}',
         body: {'amount': amount.toStringAsFixed(2)},
       );
+
+  /// Stops offering a rate. The API keeps it as history, and refuses to
+  /// end the last rate of an active pool (`RATE_REQUIRED`).
+  Future<void> endRate(String poolId, RateType type) =>
+      _api.delete('/owner/pools/$poolId/rates/${type.wire}');
+}
+
+/// What the identity service needs from the owner's cards.
+class IdentityRequirements {
+  const IdentityRequirements({
+    this.panNeedsDateOfBirth = false,
+    this.panAsksNameOnPan = false,
+  });
+
+  /// The PAN check matches the date of birth printed on the PAN.
+  final bool panNeedsDateOfBirth;
+
+  /// The PAN check matches the name as printed on the PAN (never stored).
+  final bool panAsksNameOnPan;
 }

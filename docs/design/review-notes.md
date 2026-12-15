@@ -17,7 +17,7 @@ The written specification, then the boards. The specification is internally cons
 | 5 | Specification: one border colour `#DCE3EE` for inputs | Added `borderControl` `#8693A6` for inputs and outlined buttons | `#DCE3EE` on white is 1.29 to 1; a control's boundary needs 3 to 1. The light border stays for cards and dividers |
 | 6 | Specification: "green means confirmed, not merely available", yet its sample card shows a green "Available" chip | Availability gets its own teal tone | Resolves the contradiction and gives the teal accent a real job |
 | 7 | Teal as a general secondary accent | Teal only for availability and map highlights, never as text on light surfaces | 2.41 to 1 on white |
-| 8 | Boards: photo backgrounds, gradients and glow on the launch and marketing panels | Flat navy launch screen with the logo | The specification itself says to avoid gradients and effects; photos need assets and licences we do not have; a flat screen loads instantly |
+| 8 | Boards: photo backgrounds, gradients and glow on the launch and marketing panels | Changed on 1 December 2026: the launch screen follows the board with a still night city drawn in code. No photos | The product owner asked for a richer welcome screen. Photos still need assets and licences we do not have; a drawing needs neither and loads instantly. The sign-in and sign-up steps use its skyline as a header. Signed-in pages, for customers and owners, show the same city by day (`Skyline` is shared): over it on the tabs, parking details and Profile, plain sky on other inner pages. The page itself stays plain |
 | 9 | Boards: five tabs with a floating scan button | Four tabs, no floating button | Saved and scan have no API behind them. See [screens.md](screens.md) |
 | 10 | Specification: tabs "Explore, Bookings, Saved, Activity, Profile" | Explore, Bookings, Activity, Profile | Same reason; Activity is the notifications list the API already provides |
 | 11 | Boards: numbered circles for booking steps | "Step 2 of 3" text with a progress bar | Reads at large text sizes and to a screen reader; costs less width |
@@ -27,7 +27,7 @@ The written specification, then the boards. The specification is internally cons
 | 15 | Boards: type scale with 20 px and 24 px headings | The specification's scale, plus one `price` style | Eight styles are enough; a numeric style with tabular figures was missing |
 | 16 | Dark screens mixed with light ones | Light theme only for the first version, navy reserved for launch, sign-in and the owner header | The specification says the same; tokens are semantic so dark can follow |
 | 17 | Disabled buttons as the way to guard a form | Buttons stay enabled and explain what is missing | A grey button gives no reason and is low-contrast by design |
-| 18 | The name written as text beside the mark | The wordmark is part of the logo image; code never draws the name as styled text | The name may change; one asset swap and one line in `app_identity.json` must be enough |
+| 18 | The name written as text beside the mark | The wordmark is part of the logo image; code never draws the name as styled text. Exception: until the full logo arrives, the welcome screen shows `appDisplayName` as plain text under the mark | The name may change; one asset swap and one line in `app_identity.json` must be enough |
 
 ## Still needed from outside the team
 
