@@ -1,3 +1,4 @@
+import 'package:app/app/routes.dart';
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
 import 'package:app/core/money/money.dart';
@@ -8,6 +9,7 @@ import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/time/facility_time.dart';
 import 'package:app/core/widgets/api_error_text.dart';
+import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_card.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/cursor_list_view.dart';
@@ -18,10 +20,13 @@ import 'package:app/features/owner/data/models/owner_earnings.dart';
 import 'package:app/features/owner/data/models/owner_payout.dart';
 import 'package:app/features/owner/state/owner_lists.dart';
 import 'package:app/features/owner/ui/owner_common.dart';
+import 'package:app/features/owner/ui/payout_common.dart';
+import 'package:app/features/owner/ui/withdraw_sheet.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 /// The owner's money position, exactly as the API reports it. The app
 /// adds nothing up.
@@ -120,6 +125,15 @@ class _Summary extends StatelessWidget {
             hint: l10n.earningsPayableHint,
             isHero: true,
           ),
+          // The balance is the most the owner can ask for; the API checks
+          // what is eligible.
+          if (earnings.payableBalance > Decimal.zero) ...[
+            const Gap.md(),
+            PrimaryButton(
+              label: l10n.payoutWithdraw,
+              onPressed: () => showWithdrawSheet(context, earnings.payable),
+            ),
+          ],
           const Gap.md(),
           _Tile(
             label: l10n.earningsOwed,
@@ -311,54 +325,62 @@ class _Payouts extends StatelessWidget {
               children: [
                 for (final (index, payout) in items.indexed) ...[
                   if (index > 0) const Gap.sm(),
-                  AppCard(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _status(l10n, payout.status),
-                                style: text.body,
-                              ),
-                              const Gap.xs(),
-                              Text(
-                                '${payout.reference} · '
-                                // Payouts have no facility, so the default zone is used.
-                                '${FacilityTime.dayAndTime(payout.paidAt ?? payout.createdAt, FacilityTime.defaultZone, locale)}',
-                                style: text.bodySmall.copyWith(
-                                  color: colors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Gap.md(),
-                        Text(
-                          formatMoney(Money(payout.amount, payout.currency)),
-                          style: text.price,
-                        ),
-                      ],
-                    ),
-                  ),
+                  _PayoutRow(payout: payout, locale: locale),
                 ],
               ],
             ),
     );
   }
+}
 
-  static String _status(AppLocalizations l10n, PayoutStatus status) =>
-      switch (status) {
-        PayoutStatus.pendingReview => l10n.payoutPendingReview,
-        PayoutStatus.approved => l10n.payoutApproved,
-        PayoutStatus.processing => l10n.payoutProcessing,
-        PayoutStatus.paid => l10n.payoutPaid,
-        PayoutStatus.failed => l10n.payoutFailed,
-        PayoutStatus.rejected => l10n.payoutRejected,
-        PayoutStatus.cancelled => l10n.payoutCancelled,
-        PayoutStatus.unknown => status.wire,
-      };
+/// One payout in the history: status, amount, date, and the UTR once paid.
+class _PayoutRow extends StatelessWidget {
+  const _PayoutRow({required this.payout, required this.locale});
+
+  final OwnerPayout payout;
+  final String locale;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final text = context.text;
+    final colors = context.colors;
+    final utr = payout.utr;
+
+    return AppCard(
+      onTap: () => context.push(Routes.ownerPayout(payout.id)),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(payoutStatusLabel(l10n, payout.status), style: text.body),
+                const Gap.xs(),
+                Text(
+                  '${payout.reference} · '
+                  '${payoutTime(payout.paidAt ?? payout.createdAt, locale)}',
+                  style: text.bodySmall.copyWith(color: colors.textSecondary),
+                ),
+                if (utr != null) ...[
+                  const Gap.xs(),
+                  Text(
+                    l10n.payoutUtrRow(utr),
+                    style: text.bodySmall.copyWith(color: colors.textSecondary),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const Gap.md(),
+          Text(
+            formatMoney(Money(payout.amount, payout.currency)),
+            style: text.price,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _EntryCard extends StatelessWidget {

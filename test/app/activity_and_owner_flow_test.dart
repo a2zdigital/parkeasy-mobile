@@ -515,6 +515,168 @@ void main() {
       },
     );
 
+    Map<String, dynamic> payout({
+      String status = 'pending_review',
+      String? utr,
+      bool canReport = false,
+    }) => {
+      'id': 'p1',
+      'reference': 'PO-ABC123',
+      'amount': '100.00',
+      'currency': 'INR',
+      'method': 'bank_transfer',
+      'upi_id_masked': null,
+      'destination': {
+        'method': 'bank_transfer',
+        'account_holder': 'Ravi Kumar',
+        'account_number_masked': 'XXXX6789',
+        'ifsc': 'HDFC0001234',
+        'upi_id_masked': null,
+        'verified': true,
+      },
+      'status': status,
+      'expected_paid_by': '2026-11-02T06:18:00Z',
+      'paid_at': utr == null ? null : '2026-11-02T05:00:00Z',
+      'utr': utr,
+      'can_report_not_received': canReport,
+      'not_received_report_until': utr == null ? null : '2026-11-09T05:00:00Z',
+      'not_received': null,
+      'created_at': '2026-11-02T04:18:00Z',
+    };
+
+    testWidgets(
+      'withdraw confirms the bank account and shows the API\'s promise',
+      (tester) async {
+        final h = Harness(token: validToken());
+        h.http.stubs['/owner/bookings'] = pageJson(const []);
+        h.http.stubs['/owner/earnings'] = earningsJson();
+        h.http.stubs['/owner/earnings/entries'] = pageJson(const []);
+        h.http.stubs['/owner/payouts'] = pageJson(const []);
+        h.http.stubs['/owner/bank-account'] = {
+          'data': {
+            'id': 'b1',
+            'account_holder_name': 'Ravi Kumar',
+            'account_number_masked': 'XXXXXX6789',
+            'ifsc': 'HDFC0001234',
+            'status': 'verified',
+            'name_at_bank': 'RAVI KUMAR',
+            'checked_at': '2026-11-01T04:00:00Z',
+          },
+        };
+        await start(tester, h, roles: ['customer', 'owner']);
+        await tester.tap(find.text('Earnings'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.widgetWithText(PrimaryButton, 'Withdraw'));
+        await tester.pumpAndSettle();
+        expect(find.text('Up to ₹136.00, your available balance.'), findsOne);
+
+        await tester.enterText(find.byType(TextField).first, '200');
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text("That's more than your available balance of ₹136.00."),
+          findsOneWidget,
+        );
+
+        await tester.enterText(find.byType(TextField).first, '100');
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Ravi Kumar, account XXXXXX6789'), findsOne);
+        expect(find.textContaining('IFSC HDFC0001234'), findsOne);
+
+        h.http.respond(201, {'data': payout()});
+        await tester.tap(find.widgetWithText(PrimaryButton, 'Withdraw').last);
+        await tester.pumpAndSettle();
+
+        final sent = h.http.requests.lastWhere((r) => r.method == 'POST');
+        expect(sent.path, '/owner/payouts');
+        expect(sent.headers['Idempotency-Key'], isNotNull);
+        // 06:18 UTC is 11:48 AM in India: the time comes from the API.
+        expect(
+          find.text("We'll pay this by Mon 2 Nov, 11:48 AM."),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('withdraw without a verified bank account links to it', (
+      tester,
+    ) async {
+      final h = Harness(token: validToken());
+      h.http.stubs['/owner/bookings'] = pageJson(const []);
+      h.http.stubs['/owner/earnings'] = earningsJson();
+      h.http.stubs['/owner/earnings/entries'] = pageJson(const []);
+      h.http.stubs['/owner/payouts'] = pageJson(const []);
+      await start(tester, h, roles: ['customer', 'owner']);
+      await tester.tap(find.text('Earnings'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Withdraw'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'To withdraw, add a bank account or a UPI ID and let us verify it.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(SecondaryButton, 'Bank account'), findsOne);
+    });
+
+    testWidgets(
+      'a paid payout shows its UTR and can be reported not received',
+      (tester) async {
+        final h = Harness(token: validToken());
+        h.http.stubs['/owner/bookings'] = pageJson(const []);
+        h.http.stubs['/owner/earnings'] = earningsJson();
+        h.http.stubs['/owner/earnings/entries'] = pageJson(const []);
+        h.http.stubs['/owner/payouts'] = pageJson([
+          payout(status: 'paid', utr: 'UTR123', canReport: true),
+        ]);
+        h.http.stubs['/owner/payouts/p1'] = {
+          'data': payout(status: 'paid', utr: 'UTR123', canReport: true),
+        };
+        await start(tester, h, roles: ['customer', 'owner']);
+        await tester.tap(find.text('Earnings'));
+        await tester.pumpAndSettle();
+        await tester.dragUntilVisible(
+          find.text('UTR UTR123'),
+          find.byType(ListView).last,
+          const Offset(0, -200),
+        );
+        expect(find.text('UTR UTR123'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Paid out'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Paid out'));
+        await tester.pumpAndSettle();
+        expect(find.text('UTR123', findRichText: true), findsOneWidget);
+        expect(find.text('Not received?'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Not received?'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Not received?'));
+        await tester.pumpAndSettle();
+        h.http.respond(409, {
+          'error': {
+            'code': 'PAYOUT_NOT_RECEIVED_WINDOW_CLOSED',
+            'message': 'Closed.',
+          },
+        });
+        await tester.tap(find.text('Report'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            'This payout can no longer be reported as not received. '
+            'Please contact support.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
     testWidgets('a pending applicant sees status, not owner management tabs', (
       tester,
     ) async {

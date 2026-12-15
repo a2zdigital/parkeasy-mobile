@@ -4,6 +4,7 @@ import 'package:app/core/auth/token_store.dart';
 import 'package:app/core/config/app_config.dart';
 import 'package:app/core/payment/cashfree_checkout_launcher.dart';
 import 'package:app/core/payment/checkout_launcher.dart';
+import 'package:app/core/payment/razorpay_checkout_launcher.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,7 +40,11 @@ final apiClientProvider = Provider<ApiClient>((ref) {
 /// directly where the result affects behaviour.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
-/// Opens Cashfree's payment window. Overridden in tests.
+/// Opens the payment window of the order's provider (Cashfree or
+/// Razorpay). Overridden in tests.
 final checkoutLauncherProvider = Provider<CheckoutLauncher>(
-  (ref) => CashfreeCheckoutLauncher(),
+  (ref) => ProviderCheckoutLauncher(
+    cashfree: CashfreeCheckoutLauncher(),
+    razorpay: RazorpayCheckoutLauncher(),
+  ),
 );

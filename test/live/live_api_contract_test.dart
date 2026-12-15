@@ -13,6 +13,7 @@ import 'package:app/features/booking/data/models/quote.dart';
 import 'package:app/features/owner/data/models/owner_document.dart';
 import 'package:app/features/owner/data/models/owner_earnings.dart';
 import 'package:app/features/owner/data/models/owner_parking_lot.dart';
+import 'package:app/features/owner/data/models/owner_payout.dart';
 import 'package:app/features/parking_lot/data/models/facility_review.dart';
 import 'package:app/features/parking_lot/data/models/parking_lot.dart';
 import 'package:app/features/parking_lot/data/models/parking_lot_summary.dart';
@@ -150,6 +151,11 @@ void main() {
         data(await o.get<dynamic>('/owner/earnings')),
       );
       expect(earnings, isNotNull);
+      // Withdrawal history: destination, promise, UTR and report window.
+      final payouts = list(
+        await o.get<dynamic>('/owner/payouts'),
+      ).map(OwnerPayout.fromJson).toList();
+      expect(payouts.every((p) => p.status != PayoutStatus.unknown), isTrue);
     },
     skip: skip,
   );

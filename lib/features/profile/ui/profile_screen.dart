@@ -131,6 +131,13 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                 if (user.isOwner)
                   AppListRow(
+                    icon: Icons.qr_code_2_outlined,
+                    title: l10n.upiIdTitle,
+                    subtitle: l10n.profileUpiIdHint,
+                    onTap: () => context.push(Routes.ownerUpiId),
+                  ),
+                if (user.isOwner)
+                  AppListRow(
                     icon: Icons.receipt_long_outlined,
                     title: l10n.gstTitle,
                     subtitle: l10n.profileGstHint,

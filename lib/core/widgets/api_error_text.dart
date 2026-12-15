@@ -20,6 +20,7 @@ extension ApiErrorText on AppLocalizations {
     ApiErrorCode.pincodeLookupUnavailable => errPincodeLookupUnavailable,
     ApiErrorCode.bankAccountCheckLimitReached =>
       errBankAccountCheckLimitReached,
+    ApiErrorCode.upiIdNotFound => errUpiIdNotFound,
     ApiErrorCode.vehicleNumberInvalid => errVehicleNumberInvalid,
     ApiErrorCode.vehicleNotFoundAtRto => errVehicleNotFoundAtRto,
     ApiErrorCode.vehicleRcInactive => errVehicleRcInactive,

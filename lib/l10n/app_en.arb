@@ -1727,5 +1727,180 @@
     }
   },
   "facilityHeldNoReason": "Paused by our team. Customers can't book it while our team reviews it. Support will contact you.",
-  "facilityPendingStaffNote": "In review. Facilities with more than 50 spaces, or where a check did not pass, are reviewed by our team before they go live. We'll let you know."
+  "facilityPendingStaffNote": "In review. Facilities with more than 50 spaces, or where a check did not pass, are reviewed by our team before they go live. We'll let you know.",
+  "payoutNotReceived": "Reported not received",
+  "payoutWithdraw": "Withdraw",
+  "payoutWithdrawTitle": "Withdraw earnings",
+  "payoutAmountLabel": "Amount",
+  "payoutAmountHelper": "Up to {amount}, your available balance.",
+  "@payoutAmountHelper": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutAmountMissing": "Enter an amount.",
+  "payoutAmountInvalid": "Enter an amount above zero, with at most two decimals.",
+  "payoutAmountOverBalance": "That's more than your available balance of {amount}.",
+  "@payoutAmountOverBalance": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutNoteLabel": "Note (optional)",
+  "payoutContinue": "Continue",
+  "payoutConfirmTitle": "Withdraw {amount}?",
+  "@payoutConfirmTitle": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutConfirmBody": "We'll pay {amount} to {holder}, account {account}, IFSC {ifsc}.",
+  "@payoutConfirmBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "holder": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      },
+      "ifsc": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutConfirmAction": "Withdraw",
+  "payoutOpenBank": "Bank account",
+  "payoutRequestedTitle": "Withdrawal requested",
+  "payoutPromise": "We'll pay this by {time}.",
+  "@payoutPromise": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutPromiseUnknown": "We'll let you know when it's paid.",
+  "payoutDone": "Done",
+  "errPayoutDestinationNotVerified": "Your bank account isn't verified yet. Add or check your bank account, then try again.",
+  "errPayoutExceedsBalance": "That's more than you can withdraw right now. Money from bookings that haven't finished isn't available yet. Pull down to refresh your balance.",
+  "errPayoutAlreadyOpen": "You already have a withdrawal in progress. You can ask for another once it's paid or closed.",
+  "errPayoutNotReceivedWindowClosed": "This payout can no longer be reported as not received. Please contact support.",
+  "payoutDetailTitle": "Payout",
+  "payoutReference": "Reference",
+  "payoutRequestedOn": "Requested",
+  "payoutExpectedBy": "Expected by",
+  "payoutPaidOn": "Paid",
+  "payoutUtr": "UTR",
+  "payoutUtrRow": "UTR {utr}",
+  "@payoutUtrRow": {
+    "placeholders": {
+      "utr": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutCopyUtr": "Copy UTR",
+  "payoutDestination": "Paid to",
+  "payoutAccountLine": "{account} · IFSC {ifsc}",
+  "@payoutAccountLine": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "ifsc": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutNotReceivedAction": "Not received?",
+  "payoutNotReceivedUntil": "If this money isn't in your account, tell us by {time}.",
+  "@payoutNotReceivedUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutNotReceivedTitle": "Payout not received?",
+  "payoutNotReceivedBody": "Check your bank statement for the UTR first. We'll check the transfer with our bank and let you know.",
+  "payoutNotReceivedSend": "Report",
+  "payoutNotReceivedSent": "Reported. We're checking with our bank.",
+  "payoutNotReceivedReported": "You reported this on {time}. We're checking with our bank.",
+  "@payoutNotReceivedReported": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutNotReceivedConfirmed": "We checked: the transfer was made. Please check with your bank, or contact support.",
+  "payoutNotReceivedReversed": "The transfer was reversed. The amount is back in your balance.",
+  "payoutYourNote": "Your note: {note}",
+  "@payoutYourNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutOurNote": "Our note: {note}",
+  "@payoutOurNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "upiIdTitle": "UPI ID",
+  "upiIdIntro": "A UPI ID your earnings can be paid to, besides your bank account. To check it, we send ₹1 to it.",
+  "upiIdLabel": "UPI ID",
+  "upiIdHint": "name@bank",
+  "upiIdHelp": "Such as name@okhdfcbank. Checking it sends ₹1 to it.",
+  "upiIdInvalid": "Enter a UPI ID like name@bank.",
+  "upiIdSave": "Save and check",
+  "upiIdChange": "Change UPI ID",
+  "upiIdChangeTitle": "Change UPI ID",
+  "upiIdCheckAgain": "Check again",
+  "upiIdRemove": "Remove UPI ID",
+  "upiIdRemoveTitle": "Remove this UPI ID?",
+  "upiIdRemoveBody": "Withdrawals can't be sent to it once it's removed. You can add it again later.",
+  "upiIdStatusNameMismatch": "Name doesn't match",
+  "upiIdNameLine": "Registered to {name}",
+  "@upiIdNameLine": {"placeholders": {"name": {"type": "String"}}},
+  "upiIdVerifiedBody": "This UPI ID is registered to {name}. You can withdraw to it.",
+  "@upiIdVerifiedBody": {"placeholders": {"name": {"type": "String"}}},
+  "upiIdVerifiedNoName": "This UPI ID exists. You can withdraw to it.",
+  "upiIdNameMismatch": "This UPI ID is registered to {name}, which doesn't match your name, so it can't be used for withdrawals.",
+  "@upiIdNameMismatch": {"placeholders": {"name": {"type": "String"}}},
+  "upiIdNameMismatchNoName": "The name on this UPI ID doesn't match your name, so it can't be used for withdrawals.",
+  "upiIdNotFoundBody": "No UPI ID like this exists. Check it and save again.",
+  "upiIdUnavailableBody": "We couldn't check this UPI ID just now. Try checking again later.",
+  "upiIdNotOwner": "Apply as a parking owner before you add a UPI ID.",
+  "upiIdRejected": "Check the UPI ID and try again.",
+  "errUpiIdCheckLimitReached": "You've made as many checks as you can today; bank account and UPI ID checks count together. Try again tomorrow.",
+  "errUpiIdNotFound": "There's no UPI ID on file. Add one first.",
+  "profileUpiIdHint": "Another way to receive your earnings",
+  "payoutMethodLabel": "Pay to",
+  "payoutMethodBank": "Bank account",
+  "payoutMethodUpi": "UPI",
+  "payoutToBank": "By bank transfer to account {account}.",
+  "@payoutToBank": {"placeholders": {"account": {"type": "String"}}},
+  "payoutToUpi": "By UPI to {upi}, registered to {name}.",
+  "@payoutToUpi": {"placeholders": {"upi": {"type": "String"}, "name": {"type": "String"}}},
+  "payoutConfirmUpiBody": "We'll pay {amount} by UPI to {upi}, registered to {name}.",
+  "@payoutConfirmUpiBody": {"placeholders": {"amount": {"type": "String"}, "upi": {"type": "String"}, "name": {"type": "String"}}},
+  "payoutNeedsDestination": "To withdraw, add a bank account or a UPI ID and let us verify it.",
+  "payoutOpenUpiId": "UPI ID",
+  "errPayoutUpiNotVerified": "Your UPI ID can't be used for withdrawals yet. Check your UPI ID, then try again.",
+  "payoutUpiLine": "UPI ID {upi}",
+  "@payoutUpiLine": {"placeholders": {"upi": {"type": "String"}}}
 }

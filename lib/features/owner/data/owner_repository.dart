@@ -1,6 +1,7 @@
 import 'package:app/core/api/api_client.dart';
 import 'package:app/core/api/pagination.dart';
 import 'package:app/core/files/picked_file.dart';
+import 'package:app/core/money/money.dart';
 import 'package:app/core/providers.dart';
 import 'package:app/features/booking/data/models/booking.dart';
 import 'package:app/features/booking/data/models/booking_status.dart';
@@ -18,6 +19,7 @@ import 'package:app/features/owner/data/models/owner_document.dart';
 import 'package:app/features/owner/data/models/owner_earnings.dart';
 import 'package:app/features/owner/data/models/owner_parking_lot.dart';
 import 'package:app/features/owner/data/models/owner_payout.dart';
+import 'package:app/features/owner/data/models/owner_upi_id.dart';
 import 'package:app/features/owner/data/models/parking_lot_input.dart';
 import 'package:app/features/owner/data/models/parking_lot_options.dart';
 import 'package:app/features/owner/data/models/parking_owner.dart';
@@ -183,6 +185,29 @@ class OwnerRepository {
     ),
   );
 
+  /// The UPI ID the owner can be paid to; null when none was given.
+  Future<OwnerUpiId?> upiId() async {
+    final data = (await _api.get('/owner/upi-id'))['data'];
+    return data is Map
+        ? OwnerUpiId.fromJson(Map<String, dynamic>.from(data))
+        : null;
+  }
+
+  /// Gives or replaces the UPI ID. The API checks it live, by sending a
+  /// small amount to it, before answering; the status says what it found.
+  Future<OwnerUpiId> saveUpiId(String upiId) async => OwnerUpiId.fromJson(
+    ApiClient.object(await _api.put('/owner/upi-id', body: {'upi_id': upiId})),
+  );
+
+  /// Checks the UPI ID on file again. Refused with UPI_ID_NOT_FOUND when
+  /// there is none.
+  Future<OwnerUpiId> verifyUpiId() async => OwnerUpiId.fromJson(
+    ApiClient.object(await _api.post('/owner/upi-id/verify')),
+  );
+
+  /// Removes the UPI ID. Refused with UPI_ID_NOT_FOUND when there is none.
+  Future<void> removeUpiId() => _api.delete('/owner/upi-id');
+
   /// Refused with INVALID_REVIEW_STATE once the application is approved.
   Future<void> deleteDocument(String id) =>
       _api.delete('/owner/application/documents/$id');
@@ -288,6 +313,41 @@ class OwnerRepository {
         await _api.get('/owner/payouts', query: {'cursor': cursor}),
         OwnerPayout.fromJson,
       );
+
+  /// One of the owner's payouts.
+  Future<OwnerPayout> payout(String id) async => OwnerPayout.fromJson(
+    ApiClient.object(await _api.get('/owner/payouts/$id')),
+  );
+
+  /// Asks for [amount] of the balance to be paid by [method]: to the
+  /// verified bank account or the usable UPI ID. [idempotencyKey] is the
+  /// same for every retry of one attempt, so a lost answer cannot create
+  /// two requests.
+  Future<OwnerPayout> withdraw({
+    required Money amount,
+    required String idempotencyKey,
+    PayoutMethod method = PayoutMethod.bankTransfer,
+    String? note,
+  }) async => OwnerPayout.fromJson(
+    ApiClient.object(
+      await _api.post(
+        '/owner/payouts',
+        body: {'amount': amount.toWire(), 'method': method.wire, 'note': ?note},
+        idempotencyKey: idempotencyKey,
+      ),
+    ),
+  );
+
+  /// Reports that a paid payout did not arrive. Refused with
+  /// PAYOUT_NOT_RECEIVED_WINDOW_CLOSED once the window has passed.
+  Future<OwnerPayout> reportPayoutNotReceived(
+    String id, {
+    String? note,
+  }) async => OwnerPayout.fromJson(
+    ApiClient.object(
+      await _api.post('/owner/payouts/$id/not-received', body: {'note': ?note}),
+    ),
+  );
 
   Future<CursorPage<EarningEntry>> earningEntries({String? cursor}) async =>
       CursorPage.fromJson(

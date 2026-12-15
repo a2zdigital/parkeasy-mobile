@@ -1,7 +1,10 @@
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
+import 'package:app/core/config/app_identity.dart';
 import 'package:app/core/payment/checkout_launcher.dart';
 import 'package:app/core/providers.dart';
+import 'package:app/features/auth/state/session_controller.dart';
+import 'package:app/features/auth/state/session_state.dart';
 import 'package:app/features/booking/data/models/booking_status.dart';
 import 'package:app/features/booking/state/booking_details_notifier.dart';
 import 'package:app/features/booking/state/bookings_notifier.dart';
@@ -80,6 +83,10 @@ class PaymentNotifier extends AutoDisposeFamilyNotifier<PaymentState, String> {
   /// About a minute of checking after the window reports success.
   static const int confirmAttempts = 30;
 
+  /// The shortest time Razorpay's window is given, even when the hold is
+  /// about to end: less than this cannot realistically be paid in.
+  static const Duration minimumCheckoutTime = Duration(seconds: 60);
+
   String? _key;
   String? _verifiedPayment;
   bool _disposed = false;
@@ -144,7 +151,7 @@ class PaymentNotifier extends AutoDisposeFamilyNotifier<PaymentState, String> {
       return;
     }
 
-    final request = _request(details);
+    final request = _request(details, order);
     if (request == null) {
       _set(PaymentState(stage: PaymentStage.unavailable, order: order));
       return;
@@ -295,19 +302,48 @@ class PaymentNotifier extends AutoDisposeFamilyNotifier<PaymentState, String> {
     return false;
   }
 
-  /// What Cashfree needs to open its window. Null when the order is not a
-  /// Cashfree order this build can pay (for example an old order from a
-  /// provider the app no longer supports).
-  CheckoutRequest? _request(CheckoutDetails details) {
-    if (details.provider != CheckoutDetails.cashfreeProvider) return null;
-    final session = details.paymentSessionId;
-    final environment = details.environment;
-    if (session == null || environment == null) return null;
-    return CheckoutRequest(
-      orderId: details.orderId,
-      paymentSessionId: session,
-      environment: environment,
-    );
+  /// What the order's provider needs to open its window. Null when the
+  /// order is not one this build can pay.
+  CheckoutRequest? _request(CheckoutDetails details, PaymentOrder order) {
+    switch (details.provider) {
+      case CheckoutDetails.cashfreeProvider:
+        final session = details.paymentSessionId;
+        final environment = details.environment;
+        if (session == null || environment == null) return null;
+        return CashfreeCheckoutRequest(
+          orderId: details.orderId,
+          paymentSessionId: session,
+          environment: environment,
+        );
+      case CheckoutDetails.razorpayProvider:
+        final keyId = details.keyId;
+        final amount = details.amountMinor;
+        final currency = details.currency;
+        if (keyId == null || amount == null || currency == null) return null;
+        final session = ref.read(sessionControllerProvider);
+        return RazorpayCheckoutRequest(
+          orderId: details.orderId,
+          keyId: keyId,
+          amountMinor: amount,
+          currency: currency,
+          name: details.name ?? appDisplayName,
+          description: details.description ?? '',
+          contact: session is SignedIn ? session.user.phone : null,
+          timeout: _checkoutTime(order),
+        );
+      default:
+        return null;
+    }
+  }
+
+  /// How long Razorpay's window may stay open: until the hold on the space
+  /// ends, so nobody pays for a space that has been released. Null when
+  /// the API gives no deadline.
+  Duration? _checkoutTime(PaymentOrder order) {
+    final deadline = order.expiresAt;
+    if (deadline == null) return null;
+    final left = deadline.difference(ref.read(clockProvider)().toUtc());
+    return left < minimumCheckoutTime ? minimumCheckoutTime : left;
   }
 
   void _finish(PaymentStage stage, PaymentOrder? order) {

@@ -92,6 +92,11 @@ enum ApiErrorCode {
 
   // Finance
   bankAccountCheckLimitReached('BANK_ACCOUNT_CHECK_LIMIT_REACHED'),
+  payoutDestinationNotVerified('PAYOUT_DESTINATION_NOT_VERIFIED'),
+  payoutExceedsBalance('PAYOUT_EXCEEDS_BALANCE'),
+  payoutAlreadyOpen('PAYOUT_ALREADY_OPEN'),
+  payoutNotReceivedWindowClosed('PAYOUT_NOT_RECEIVED_WINDOW_CLOSED'),
+  upiIdNotFound('UPI_ID_NOT_FOUND'),
 
   // Vehicle
   vehicleNumberInvalid('VEHICLE_NUMBER_INVALID'),

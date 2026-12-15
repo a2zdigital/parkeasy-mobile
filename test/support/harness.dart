@@ -36,6 +36,8 @@ class Harness {
     http.stubs['/owner/application/documents'] = {'data': <Object?>[]};
     // The application checklist reads the bank account; none by default.
     http.stubs['/owner/bank-account'] = {'data': null};
+    // Withdraw reads the UPI ID too; none by default.
+    http.stubs['/owner/upi-id'] = {'data': null};
     // GST is optional; none by default.
     http.stubs['/owner/gst-registrations'] = {'data': <Object?>[]};
     // Addresses: the state list, and one PIN code that is known.
@@ -404,6 +406,12 @@ Map<String, dynamic> orderJson({
           if (provider == 'cashfree') ...{
             'payment_session_id': 'session_test_abc',
             'environment': 'sandbox',
+          } else if (provider == 'razorpay') ...{
+            'key_id': 'rzp_test_public',
+            'amount_minor': 8000,
+            'currency': 'INR',
+            'name': 'Parking Co',
+            'description': 'Booking BK-K2M5XCN4',
           } else ...{
             'amount_minor': 8000,
             'currency': 'INR',

@@ -53,6 +53,9 @@ abstract final class Routes {
   static const String ownerBookings = '/owner/bookings';
   static const String ownerFacilities = '/owner/facilities';
   static const String ownerEarnings = '/owner/earnings';
+
+  /// One of the owner's payouts, from the earnings tab or a notification.
+  static String ownerPayout(String id) => '$ownerEarnings/payouts/$id';
   static const String ownerActivity = '/owner/activity';
   static const String ownerProfile = '/owner/profile';
   static const String ownerProfileEdit = '$ownerProfile/edit';
@@ -64,6 +67,9 @@ abstract final class Routes {
   /// The bank account the owner is paid to. Open to applicants too, from
   /// the application page, as well as to owners.
   static const String ownerBankAccount = '/owner/bank-account';
+
+  /// The UPI ID the owner can be paid to, beside the bank account.
+  static const String ownerUpiId = '/owner/upi-id';
 
   /// GST registrations, optional, from the application page.
   static const String ownerGst = '/owner/gst';

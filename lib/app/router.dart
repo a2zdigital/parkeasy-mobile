@@ -29,8 +29,10 @@ import 'package:app/features/owner/ui/owner_documents_screen.dart';
 import 'package:app/features/owner/ui/owner_earnings_screen.dart';
 import 'package:app/features/owner/ui/owner_facilities_screen.dart';
 import 'package:app/features/owner/ui/owner_gst_screen.dart';
+import 'package:app/features/owner/ui/payout_screen.dart';
 import 'package:app/features/owner/ui/pool_form_screen.dart';
 import 'package:app/features/owner/ui/pool_spaces_screen.dart';
+import 'package:app/features/owner/ui/upi_id_screen.dart';
 import 'package:app/features/parking_lot/ui/parking_lot_screen.dart';
 import 'package:app/features/payment/ui/payment_screen.dart';
 import 'package:app/features/profile/ui/complete_profile_screen.dart';
@@ -273,6 +275,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const BankAccountScreen(),
       ),
       GoRoute(
+        path: Routes.ownerUpiId,
+        builder: (context, state) => const UpiIdScreen(),
+      ),
+      GoRoute(
         path: Routes.ownerGst,
         builder: (context, state) => const OwnerGstScreen(),
       ),
@@ -362,6 +368,13 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: Routes.ownerEarnings,
                 builder: (context, state) => const OwnerEarningsScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'payouts/:id',
+                    builder: (context, state) =>
+                        PayoutScreen(id: state.pathParameters['id']!),
+                  ),
+                ],
               ),
             ],
           ),
