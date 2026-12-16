@@ -12,6 +12,7 @@ import 'package:app/core/widgets/app_text_field.dart';
 import 'package:app/features/vehicles/data/models/vehicle_size.dart';
 import 'package:app/features/vehicles/state/add_vehicle_notifier.dart';
 import 'package:app/features/vehicles/ui/my_vehicles_screen.dart';
+import 'package:app/features/vehicles/ui/vehicle_trust.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -43,8 +44,20 @@ class _AddVehicleScreenState extends ConsumerState<AddVehicleScreen> {
   static String _failureText(AppLocalizations l10n, ApiException failure) =>
       switch (failure.code) {
         ApiErrorCode.validationFailed => l10n.errVehicleNumberInvalid,
+        ApiErrorCode.vehicleLinkRemoved => l10n.errVehicleLinkRemoved,
         _ => l10n.describe(failure),
       };
+
+  Future<void> _confirm(String id, String number) async {
+    final answered = await showVehicleConfirmSheet(
+      context,
+      vehicleId: id,
+      registrationNumber: number,
+    );
+    if (answered && mounted) {
+      await ref.read(addVehicleProvider.notifier).refreshSaved();
+    }
+  }
 
   void _submit() {
     if (_number.text.trim().isEmpty) {
@@ -66,6 +79,18 @@ class _AddVehicleScreenState extends ConsumerState<AddVehicleScreen> {
     final notifier = ref.read(addVehicleProvider.notifier);
     final failure = state.failure;
     final saved = state.saved;
+    // A vehicle the API needs more about asks "Is this your vehicle?" as
+    // soon as it is saved.
+    ref.listen(addVehicleProvider, (previous, next) {
+      final added = next.saved;
+      if (added != null &&
+          previous?.saved == null &&
+          added.relationshipRequired) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _confirm(added.id, added.registrationNumber);
+        });
+      }
+    });
 
     final Widget body;
     final Widget? bottom;
@@ -74,9 +99,18 @@ class _AddVehicleScreenState extends ConsumerState<AddVehicleScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Gap.md(),
-          AppBanner(tone: StatusTone.success, message: l10n.addVehicleSaved),
+          AppBanner(
+            tone: StatusTone.success,
+            // Matched with a recent RTO answer: the owner straight away.
+            message: saved.isConfirmedOwner
+                ? l10n.addVehicleSavedOwner
+                : l10n.addVehicleSaved,
+          ),
           const Gap.md(),
-          VehicleCard(vehicle: saved),
+          VehicleCard(
+            vehicle: saved,
+            onConfirm: () => _confirm(saved.id, saved.registrationNumber),
+          ),
         ],
       );
       bottom = PrimaryButton(
@@ -183,13 +217,21 @@ class _AddVehicleScreenState extends ConsumerState<AddVehicleScreen> {
               tone: StatusTone.danger,
               message: _failureText(l10n, failure),
             ),
+            if (failure.code == ApiErrorCode.providerCheckInProgress)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextAction(
+                  label: l10n.actionTryAgain,
+                  onPressed: state.isChecking ? null : _submit,
+                ),
+              ),
           ],
         ],
       );
       bottom = PrimaryButton(
         label: l10n.addVehicleCheck,
         isLoading: state.isChecking,
-        onPressed: _submit,
+        onPressed: state.isChecking ? null : _submit,
       );
     }
 

@@ -1,9 +1,11 @@
 import 'package:app/core/api/api_error_code.dart';
+import 'package:app/core/providers.dart';
 import 'package:app/features/booking/data/models/payment_mode.dart';
 import 'package:app/features/booking/data/models/quote.dart';
 import 'package:app/features/booking/state/booking_draft.dart';
 import 'package:app/features/booking/state/create_booking_notifier.dart';
 import 'package:app/features/parking_lot/data/models/parking_lot.dart';
+import 'package:app/features/vehicles/data/models/vehicle.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,12 +18,17 @@ void main() {
   late BookingDraft draft;
   var keysMade = 0;
 
-  BookingDraft makeDraft({bool onsite = true, bool online = true}) {
+  BookingDraft makeDraft({
+    bool onsite = true,
+    bool online = true,
+    String vehicle = 'v-default',
+  }) {
     final quote = quoteJson()['data']! as Map<String, dynamic>
       ..['accepts_onsite_payment'] = onsite
       ..['accepts_online_payment'] = online;
     return BookingDraft(
       lot: ParkingLot.fromJson(lotJson()['data']! as Map<String, dynamic>),
+      vehicle: Vehicle.fromJson(vehicleJson(id: vehicle)),
       vehicleType: 'car',
       startAt: DateTime.utc(2026, 11, 2, 4, 30),
       endAt: DateTime.utc(2026, 11, 2, 6, 30),
@@ -80,6 +87,7 @@ void main() {
         'end_at': '2026-11-02T06:30:00Z',
         'payment_mode': 'on_site',
         'expected_total_amount': '80.00',
+        'vehicle_id': 'v-default',
       });
       expect(keyOf(request), 'key-1');
       expect(state().created?.reference, 'BK-K2M5XCN4');
@@ -175,33 +183,11 @@ void main() {
     expect(state().created, isNull);
   });
 
-  test(
-    'books for the default vehicle, or the one the customer picked',
-    () async {
-      harness.http.stubs['/vehicles'] = {
-        'data': [
-          vehicleJson(id: 'v-default'),
-          vehicleJson(id: 'v-other', number: 'KA 02 CD 5678', isDefault: false),
-        ],
-      };
-      container.listen(bookingVehiclesProvider, (_, _) {});
-      final vehicles = await container.read(bookingVehiclesProvider.future);
-
-      expect(state().chosenVehicle(vehicles)?.id, 'v-default');
-
-      harness.http.respond(422, apiError('VEHICLE_TOO_LARGE_FOR_SPACE'));
-      await notifier().submit();
-      expect((posts().last.data as Map)['vehicle_id'], 'v-default');
-      expect(state().failure?.code, ApiErrorCode.vehicleTooLargeForSpace);
-
-      notifier().selectVehicle('v-other');
-      expect(state().chosenVehicle(vehicles)?.id, 'v-other');
-      harness.http.respond(201, {'data': bookingJson()});
-      await notifier().submit();
-
-      expect((posts().last.data as Map)['vehicle_id'], 'v-other');
-      // A different vehicle is a different request.
-      expect(keyOf(posts().last), isNot(keyOf(posts().first)));
-    },
-  );
+  test('books for the vehicle chosen first', () async {
+    harness.http.respond(422, apiError('VEHICLE_TOO_LARGE_FOR_SPACE'));
+    await notifier().submit();
+    expect((posts().last.data as Map)['vehicle_id'], 'v-default');
+    expect((posts().last.data as Map)['vehicle_type'], 'car');
+    expect(state().failure?.code, ApiErrorCode.vehicleTooLargeForSpace);
+  });
 }

@@ -1,9 +1,11 @@
 import 'package:app/app/app.dart';
+import 'package:app/app/routes.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import '../support/fakes.dart';
 import '../support/harness.dart';
@@ -129,7 +131,19 @@ void main() {
       'control_type': 'own',
     });
 
-    // The new draft's set-up screen, which says what is still missing.
+    // The new draft goes straight on to the first step still to do (with
+    // no progress from the API, its details); back is the guided set-up.
+    expect(find.text('Set up your facility'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Set up your facility'), findsOneWidget);
+    expect(find.text('1. Details and address'), findsOneWidget);
+
+    // The facility's own page says what is still missing.
+    GoRouter.of(
+      tester.element(find.text('Set up your facility')),
+    ).go(Routes.ownerFacility(facilityId));
+    await tester.pumpAndSettle();
     expect(find.textContaining('This facility is a draft'), findsOneWidget);
     expect(
       find.text('Add at least one vehicle type with a rate.'),

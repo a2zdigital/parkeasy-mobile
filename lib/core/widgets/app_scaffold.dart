@@ -20,6 +20,7 @@ class AppScaffold extends StatelessWidget {
     this.centerTitle = false,
     this.headerOverlap = 0,
     this.scrollable = true,
+    this.floatingAction,
     super.key,
   });
 
@@ -53,6 +54,9 @@ class AppScaffold extends StatelessWidget {
 
   /// False for screens whose body manages its own scrolling (lists).
   final bool scrollable;
+
+  /// A floating action over the content, bottom end: the gate's Walk-in.
+  final Widget? floatingAction;
 
   @override
   Widget build(BuildContext context) {
@@ -108,6 +112,7 @@ class AppScaffold extends StatelessWidget {
 
     final scaffold = Scaffold(
       backgroundColor: onNavy ? colors.brandNavy : colors.canvas,
+      floatingActionButton: floatingAction,
       appBar: title == null
           ? null
           : AppBar(title: Text(title), actions: actions),
@@ -152,6 +157,7 @@ class _BrandPage extends StatelessWidget {
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: context.colors.canvas,
+        floatingActionButton: page.floatingAction,
         // The height left after the tab bar and the keyboard. The shell has
         // already taken the keyboard out of MediaQuery, so it is not there.
         body: LayoutBuilder(

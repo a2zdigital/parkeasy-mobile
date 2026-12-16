@@ -46,6 +46,41 @@ Map<String, dynamic> bookingJson() => {
 };
 
 void main() {
+  group('BookingVehicle', () {
+    test('parses the vehicle trust fields', () {
+      final booking = Booking.fromJson({
+        ...bookingJson(),
+        'vehicle': {
+          'id': 'v1',
+          'registration_number': 'KA 01 AB 1234',
+          'relationship': 'driver',
+          'rc_verified': true,
+          'owner_name_matched': false,
+          'blocked': false,
+          'link_status': 'suspended',
+        },
+      });
+
+      final vehicle = booking.vehicle!;
+      expect(vehicle.relationship, 'driver');
+      expect(vehicle.rcVerified, isTrue);
+      expect(vehicle.ownerNameMatched, isFalse);
+      expect(vehicle.blocked, isFalse);
+      expect(vehicle.linkStatus, 'suspended');
+    });
+
+    test('an older vehicle without them reads as null', () {
+      final booking = Booking.fromJson({
+        ...bookingJson(),
+        'vehicle': {'registration_number': 'KA 01 AB 1234'},
+      });
+
+      expect(booking.vehicle!.relationship, isNull);
+      expect(booking.vehicle!.rcVerified, isNull);
+      expect(booking.vehicle!.linkStatus, isNull);
+    });
+  });
+
   group('Booking', () {
     test('parses the documented shape', () {
       final booking = Booking.fromJson(bookingJson());

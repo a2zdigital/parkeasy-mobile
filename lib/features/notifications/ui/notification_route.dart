@@ -36,7 +36,12 @@ NotificationDestination? notificationDestination(AppNotification notification) {
   }
 
   if (notification.type.startsWith('payout.')) {
-    return (route: Routes.ownerEarnings, isTab: true);
+    // payout.paid, payout.not_received_confirmed and _reversed name the
+    // payout; open it. Anything else opens the earnings tab.
+    final payoutId = id('payout_id');
+    return payoutId != null
+        ? (route: Routes.ownerPayout(payoutId), isTab: false)
+        : (route: Routes.ownerEarnings, isTab: true);
   }
 
   if (notification.type == 'owner.approved') {

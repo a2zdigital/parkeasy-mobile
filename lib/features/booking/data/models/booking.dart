@@ -1,6 +1,7 @@
 import 'package:app/core/api/json_converters.dart';
 import 'package:app/core/money/money.dart';
 import 'package:app/features/booking/data/models/booking_lot_ref.dart';
+import 'package:app/features/booking/data/models/booking_source.dart';
 import 'package:app/features/booking/data/models/booking_status.dart';
 import 'package:app/features/booking/data/models/charge_line.dart';
 import 'package:app/features/booking/data/models/overstay.dart';
@@ -27,6 +28,16 @@ abstract class BookingVehicle with _$BookingVehicle {
     String? maker,
     String? model,
     String? colour,
+
+    /// How the customer is connected to the vehicle (`owner`, `family`,
+    /// `driver`, `company`, `rented`); null when not said.
+    String? relationship,
+    bool? rcVerified,
+    bool? ownerNameMatched,
+    bool? blocked,
+
+    /// `active`, or `suspended` while a misuse report is reviewed.
+    String? linkStatus,
   }) = _BookingVehicle;
 
   factory BookingVehicle.fromJson(Map<String, dynamic> json) =>
@@ -44,7 +55,9 @@ abstract class BookingVehicle with _$BookingVehicle {
   }
 }
 
-/// A booking as the API reports it. The owner sees the same shape; it never carries the customer's identity.
+/// A booking as the API reports it. The owner sees the same shape; it never
+/// carries the customer's identity, and a walk-in has no customer at all
+/// (any `customer` the API sends is not read).
 @freezed
 abstract class Booking with _$Booking {
   const Booking._();
@@ -59,6 +72,24 @@ abstract class Booking with _$Booking {
     @JsonKey(unknownEnumValue: PaymentMode.unknown)
     required PaymentMode paymentMode,
     @Default(false) bool paymentRequired,
+
+    /// The app, or a walk-in parked at the gate. Older API builds send
+    /// none: those are all app bookings.
+    @JsonKey(unknownEnumValue: BookingSource.unknown)
+    @Default(BookingSource.app)
+    BookingSource source,
+
+    /// What the person at the gate noted about a walk-in, if anything.
+    String? walkInNote,
+
+    /// The customer's first name, only for the person at the gate (the
+    /// gate's lists and previews); null elsewhere and for walk-ins.
+    String? customerFirstName,
+
+    /// In the gate's lists: what to collect if the car left now (the
+    /// on-site charge plus any overstay); null when nothing is owed or,
+    /// for a walk-in, until it is priced at check-out.
+    @MoneyAmountConverter() Decimal? amountDue,
     required BookingLotRef parkingLot,
     required String vehicleType,
 
@@ -119,6 +150,15 @@ abstract class Booking with _$Booking {
       _$BookingFromJson(json);
 
   Money get total => Money(totalAmount, currency);
+
+  /// [amountDue] as money; null when the gate has nothing to collect.
+  Money? get due => switch (amountDue) {
+    final amount? => Money(amount, currency),
+    null => null,
+  };
+
+  /// Parked at the gate without the app; paid at the facility on exit.
+  bool get isWalkIn => source == BookingSource.walkIn;
 
   /// The booking's amount is still to be collected at the facility; the
   /// person at the gate records it with the check-out.

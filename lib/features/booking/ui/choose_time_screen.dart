@@ -9,14 +9,16 @@ import 'package:app/core/widgets/api_error_text.dart';
 import 'package:app/core/widgets/app_banner.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_card.dart';
-import 'package:app/core/widgets/app_filter_chip.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/state_views.dart';
 import 'package:app/core/widgets/status_chip.dart';
 import 'package:app/features/booking/state/booking_draft.dart';
+import 'package:app/features/booking/state/booking_vehicle.dart';
 import 'package:app/features/booking/state/choose_time_notifier.dart';
 import 'package:app/features/booking/ui/bay_picker.dart';
 import 'package:app/features/booking/ui/price_breakdown.dart';
+import 'package:app/features/parking_lot/data/models/parking_lot.dart';
+import 'package:app/features/vehicles/data/models/vehicle.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,15 +30,23 @@ final chosenBayProvider = StateProvider.autoDispose.family<String?, String>(
   (ref, lotId) => null,
 );
 
+/// The second step of booking: the window, priced for the vehicle chosen
+/// first. Its type is fixed by the vehicle; "Change" goes back to it.
 class ChooseTimeScreen extends ConsumerWidget {
-  const ChooseTimeScreen({required this.lotId, super.key});
+  const ChooseTimeScreen({
+    required this.lotId,
+    required this.vehicle,
+    super.key,
+  });
 
   final String lotId;
+  final Vehicle vehicle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final state = ref.watch(chooseTimeProvider(lotId));
+    final args = (lotId: lotId, vehicleType: bookingVehicleType(vehicle) ?? '');
+    final state = ref.watch(chooseTimeProvider(args));
 
     return state.when(
       loading: () => AppScaffold(
@@ -52,7 +62,7 @@ class ChooseTimeScreen extends ConsumerWidget {
             failure: error is ApiException
                 ? error
                 : const ApiException(code: ApiErrorCode.unknown),
-            onRetry: () => ref.invalidate(chooseTimeProvider(lotId)),
+            onRetry: () => ref.invalidate(chooseTimeProvider(args)),
           ),
         ),
       ),
@@ -69,6 +79,7 @@ class ChooseTimeScreen extends ConsumerWidget {
         final draft = pricing is Priced && pricing.availability.isAvailable
             ? BookingDraft(
                 lot: state.lot,
+                vehicle: vehicle,
                 vehicleType: state.vehicleType,
                 startAt: state.startAt,
                 endAt: state.endAt,
@@ -81,7 +92,8 @@ class ChooseTimeScreen extends ConsumerWidget {
           title: l10n.timeTitle,
           body: _Form(
             state: state,
-            notifier: ref.read(chooseTimeProvider(lotId).notifier),
+            vehicle: vehicle,
+            notifier: ref.read(chooseTimeProvider(args).notifier),
             chosenBayId: bay?.id,
             onChooseBay: (id) =>
                 ref.read(chosenBayProvider(lotId).notifier).state = id,
@@ -102,12 +114,14 @@ class ChooseTimeScreen extends ConsumerWidget {
 class _Form extends StatelessWidget {
   const _Form({
     required this.state,
+    required this.vehicle,
     required this.notifier,
     required this.chosenBayId,
     required this.onChooseBay,
   });
 
   final ChooseTimeState state;
+  final Vehicle vehicle;
   final ChooseTimeNotifier notifier;
   final String? chosenBayId;
   final ValueChanged<String?> onChooseBay;
@@ -152,25 +166,8 @@ class _Form extends StatelessWidget {
       children: [
         const Gap.md(),
         Text(lot.name, style: text.h3),
-        if (lot.pools.length > 1) ...[
-          const Gap.lg(),
-          Text(
-            l10n.timeVehicle,
-            style: text.label.copyWith(color: colors.textSecondary),
-          ),
-          Wrap(
-            spacing: AppSpace.sm,
-            children: [
-              for (final pool in lot.pools)
-                AppFilterChip(
-                  label: pool.vehicleType.name,
-                  isSelected: state.vehicleType == pool.vehicleType.code,
-                  onPressed: () =>
-                      notifier.setVehicleType(pool.vehicleType.code),
-                ),
-            ],
-          ),
-        ],
+        const Gap.lg(),
+        _ChosenVehicle(vehicle: vehicle, lot: lot),
         const Gap.lg(),
         _TimeRow(
           label: l10n.timeArrive,
@@ -330,5 +327,55 @@ class _PricingView extends StatelessWidget {
           ],
         );
     }
+  }
+}
+
+/// The vehicle chosen first, and the way back to change it. The booking's
+/// vehicle type is the vehicle's; there is no separate choice of type.
+class _ChosenVehicle extends StatelessWidget {
+  const _ChosenVehicle({required this.vehicle, required this.lot});
+
+  final Vehicle vehicle;
+  final ParkingLot lot;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final text = context.text;
+    final colors = context.colors;
+    final type = bookingVehicleType(vehicle);
+    final typeName = lot.pools
+        .where((p) => p.vehicleType.code == type)
+        .map((p) => p.vehicleType.name)
+        .firstOrNull;
+
+    return AppCard(
+      child: Row(
+        children: [
+          Expanded(
+            child: MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.timeVehicle,
+                    style: text.label.copyWith(color: colors.textSecondary),
+                  ),
+                  const Gap.xs(),
+                  Text(
+                    [vehicle.registrationNumber, ?typeName].join(' · '),
+                    style: text.body,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          TextAction(
+            label: l10n.bookVehicleChange,
+            onPressed: () => context.pop(),
+          ),
+        ],
+      ),
+    );
   }
 }

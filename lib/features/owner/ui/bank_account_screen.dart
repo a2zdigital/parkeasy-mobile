@@ -14,7 +14,9 @@ import 'package:app/core/widgets/secure_area.dart';
 import 'package:app/core/widgets/state_views.dart';
 import 'package:app/core/widgets/status_chip.dart';
 import 'package:app/features/owner/data/models/owner_bank_account.dart';
+import 'package:app/features/owner/data/models/owner_check_review.dart';
 import 'package:app/features/owner/state/bank_account_notifier.dart';
+import 'package:app/features/owner/ui/check_review_panel.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -104,6 +106,9 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
         ApiErrorCode.forbidden ||
         ApiErrorCode.ownerProfileNotFound => l10n.bankNotOwner,
         ApiErrorCode.validationFailed => l10n.bankInvalid,
+        ApiErrorCode.bankAccountNotFound => l10n.errBankAccountNotFound,
+        ApiErrorCode.ownerCheckReviewNotAllowed =>
+          l10n.errCheckReviewNotAllowed,
         _ => l10n.describe(failure),
       };
 
@@ -114,7 +119,7 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
     final colors = context.colors;
     final bank = ref.watch(bankAccountProvider);
     final state = bank.valueOrNull;
-    final saving = state?.isSaving ?? false;
+    final saving = state?.isBusy ?? false;
     final failure = state?.failure;
     final account = state?.account;
     // A verified account, or one the bank could not be asked about yet, is
@@ -148,12 +153,35 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
         children: [
           const Gap.lg(),
           _AccountCard(account: account),
+          CheckReviewPanel(
+            verifiedBy: account.verifiedBy,
+            review: account.manualReview,
+            nextRetryAt: account.nextRetryAt,
+            checkUnavailable:
+                account.status == BankAccountStatus.unavailable ||
+                account.status == BankAccountStatus.unknown,
+            // The bank could not be asked: our team can check it instead.
+            canAsk:
+                account.status != BankAccountStatus.verified &&
+                account.verifiedBy != VerifiedBy.staff,
+            isAsking: state.isAskingStaff,
+            onAsk: saving
+                ? null
+                : () => ref.read(bankAccountProvider.notifier).askStaff(),
+          ),
+          if (failure != null) ...[
+            const Gap.sm(),
+            AppBanner(
+              tone: StatusTone.danger,
+              message: _failureText(l10n, failure),
+            ),
+          ],
           const Gap.sm(),
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextAction(
               label: l10n.bankChangeAccount,
-              onPressed: () => setState(() => _changing = true),
+              onPressed: saving ? null : () => setState(() => _changing = true),
             ),
           ),
         ],
@@ -237,6 +265,14 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
               tone: StatusTone.danger,
               message: _failureText(l10n, failure),
             ),
+            if (failure.code == ApiErrorCode.providerCheckInProgress)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextAction(
+                  label: l10n.actionTryAgain,
+                  onPressed: saving ? null : _save,
+                ),
+              ),
           ],
           const Gap.lg(),
         ],

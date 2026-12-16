@@ -188,10 +188,15 @@ void main() {
     await _shoot(tester, '10_explore');
     await _push(tester, c, Routes.parkingLot('01M4JQSZSNAVTVCMS8A7AJ0WJ9'));
     await _shoot(tester, '11_facility');
+    h.http.stubs['/vehicles'] = {
+      'data': [vehicleJson()],
+    };
     h.http
       ..respond(200, quoteJson())
       ..respond(200, availabilityJson());
-    await tester.tap(find.widgetWithText(PrimaryButton, 'Choose time'));
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Book'));
+    await _shoot(tester, '15b_choose_vehicle');
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Continue'));
     await _shoot(tester, '16_choose_time');
     await tester.tap(find.widgetWithText(PrimaryButton, 'Continue'));
     await _shoot(tester, '17_review');

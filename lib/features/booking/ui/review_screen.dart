@@ -1,3 +1,4 @@
+import 'package:app/app/branch_reset.dart';
 import 'package:app/app/routes.dart';
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
@@ -10,11 +11,11 @@ import 'package:app/core/widgets/app_banner.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_card.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
+import 'package:app/core/widgets/submit_error_banner.dart';
 import 'package:app/features/booking/data/models/payment_mode.dart';
 import 'package:app/features/booking/state/booking_draft.dart';
 import 'package:app/features/booking/state/create_booking_notifier.dart';
 import 'package:app/features/booking/ui/price_breakdown.dart';
-import 'package:app/features/booking/ui/vehicle_picker_section.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,8 +39,22 @@ class ReviewScreen extends ConsumerWidget {
         ApiErrorCode.validationFailed => l10n.errInvalidWindow,
         ApiErrorCode.vehicleTypeNotSupported => l10n.errVehicleNotSupported,
         ApiErrorCode.parkingLotNotBookable => l10n.errNotBookable,
+        ApiErrorCode.vehicleNotVerified => l10n.errVehicleNotVerifiedBooking,
+        ApiErrorCode.tooManyUnpaidBookings => switch (_unpaidCount(failure)) {
+          final count? => l10n.errTooManyUnpaidBookings(count),
+          null => l10n.errTooManyUnpaidBookingsNoCount,
+        },
         _ => l10n.describe(failure),
       };
+
+  /// How many bookings wait for payment, when the API says.
+  static int? _unpaidCount(ApiException failure) {
+    final details = failure.details;
+    for (final key in const ['unpaid_count', 'count', 'limit']) {
+      if (details?[key] case final num count) return count.toInt();
+    }
+    return null;
+  }
 
   /// Failures that mean the choice itself must change, not be retried.
   static bool _needsNewChoice(ApiException failure) => switch (failure.code) {
@@ -47,9 +62,72 @@ class ReviewScreen extends ConsumerWidget {
     ApiErrorCode.parkingSpaceUnavailable ||
     ApiErrorCode.quoteExpired ||
     ApiErrorCode.outsideOperatingHours ||
-    ApiErrorCode.invalidBookingWindow => true,
+    ApiErrorCode.invalidBookingWindow ||
+    ApiErrorCode.vehicleAlreadyBooked => true,
     _ => false,
   };
+
+  /// The next step for a refusal about the chosen vehicle: confirm how it
+  /// is yours (then book again), or go back and choose another vehicle.
+  TextAction? _vehicleAction(
+    BuildContext context,
+    WidgetRef ref,
+    ApiException failure,
+  ) {
+    final l10n = context.l10n;
+    switch (failure.code) {
+      case ApiErrorCode.vehicleRelationshipRequired:
+        return TextAction(
+          label: l10n.reviewConfirmVehicle,
+          onPressed: () async {
+            await context.push<Object?>(
+              Routes.vehicleConfirm(draft.vehicle.id),
+            );
+            ref.invalidate(bookingVehiclesProvider);
+          },
+        );
+      case ApiErrorCode.vehicleNotVerified ||
+          ApiErrorCode.vehicleNotFound ||
+          ApiErrorCode.vehicleBlocked ||
+          ApiErrorCode.vehicleLinkSuspended ||
+          ApiErrorCode.vehicleRcNotVerified ||
+          ApiErrorCode.vehicleTypeNotSupported ||
+          ApiErrorCode.vehicleTypeMismatch ||
+          ApiErrorCode.vehicleTooLargeForSpace ||
+          ApiErrorCode.vehicleAlreadyBooked:
+        return TextAction(
+          label: l10n.reviewChangeVehicle,
+          onPressed: () {
+            ref.invalidate(bookingVehiclesProvider);
+            context.go(Routes.chooseVehicle(draft.lot.id));
+          },
+        );
+      default:
+        return null;
+    }
+  }
+
+  /// Every next step for [failure], in order.
+  List<Widget> _actions(
+    BuildContext context,
+    WidgetRef ref,
+    ApiException failure,
+  ) {
+    final l10n = context.l10n;
+    return [
+      ?_vehicleAction(context, ref, failure),
+      if (failure.code == ApiErrorCode.tooManyUnpaidBookings)
+        TextAction(
+          label: l10n.reviewOpenBookings,
+          onPressed: () => context.go(Routes.bookings),
+        ),
+      if (_needsNewChoice(failure))
+        TextAction(
+          label: l10n.actionBackToTime,
+          onPressed: () => context.pop(),
+        ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -65,9 +143,21 @@ class ReviewScreen extends ConsumerWidget {
     ref.listen(provider, (previous, next) {
       final created = next.created;
       if (created != null && previous?.created == null) {
-        // Moves to the booking in the Bookings tab, so going back does not
-        // return to this form.
+        // Moves to the booking in the Bookings tab (back goes to the
+        // Bookings list, never to this form), and marks the Explore tab to
+        // open at Home next time instead of on this finished form.
+        final stale = ref.read(staleBranchesProvider);
+        ref.read(staleBranchesProvider.notifier).state = {
+          ...stale,
+          exploreBranch,
+        };
         context.go(Routes.booking(created.id));
+      }
+      // The API needs to know how the vehicle is the customer's: ask now,
+      // then they book again.
+      if (next.failure?.code == ApiErrorCode.vehicleRelationshipRequired &&
+          previous?.failure != next.failure) {
+        _vehicleAction(context, ref, next.failure!)?.onPressed?.call();
       }
     });
 
@@ -83,7 +173,10 @@ class ReviewScreen extends ConsumerWidget {
               children: [
                 Text(draft.lot.name, style: text.h3),
                 const Gap.md(),
-                _Row(l10n.reviewVehicle, draft.vehicleTypeName),
+                _Row(
+                  l10n.reviewVehicle,
+                  '${draft.vehicle.registrationNumber} · ${draft.vehicleTypeName}',
+                ),
                 const Gap.sm(),
                 _Row(
                   l10n.reviewArrive,
@@ -105,7 +198,6 @@ class ReviewScreen extends ConsumerWidget {
               ],
             ),
           ),
-          VehiclePickerSection(draft: draft),
           const Gap.md(),
           PriceBreakdown(
             lines: quote.lines,
@@ -138,28 +230,28 @@ class ReviewScreen extends ConsumerWidget {
             ),
             null => l10n.reviewCancelNote,
           }, style: text.bodySmall.copyWith(color: colors.textSecondary)),
-          if (failure != null) ...[
-            const Gap.md(),
-            AppBanner(
-              tone: StatusTone.danger,
-              message: _failureText(l10n, failure),
-            ),
-            if (_needsNewChoice(failure))
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextAction(
-                  label: l10n.actionBackToTime,
-                  onPressed: () => context.pop(),
-                ),
-              ),
-          ],
           const Gap.lg(),
         ],
       ),
-      bottom: PrimaryButton(
-        label: l10n.reviewBook,
-        isLoading: state.isSubmitting,
-        onPressed: notifier.submit,
+      // A refusal shows directly above the button that was pressed, so
+      // it is never below the fold.
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (failure != null) ...[
+            SubmitErrorBanner(
+              message: _failureText(l10n, failure),
+              actions: _actions(context, ref, failure),
+            ),
+            const Gap.sm(),
+          ],
+          PrimaryButton(
+            label: l10n.reviewBook,
+            isLoading: state.isSubmitting,
+            onPressed: notifier.submit,
+          ),
+        ],
       ),
     );
   }

@@ -13,10 +13,13 @@ import 'package:app/features/booking/data/models/quote.dart';
 import 'package:app/features/owner/data/models/owner_document.dart';
 import 'package:app/features/owner/data/models/owner_earnings.dart';
 import 'package:app/features/owner/data/models/owner_parking_lot.dart';
+import 'package:app/features/owner/data/models/owner_payout.dart';
 import 'package:app/features/parking_lot/data/models/facility_review.dart';
 import 'package:app/features/parking_lot/data/models/parking_lot.dart';
 import 'package:app/features/parking_lot/data/models/parking_lot_summary.dart';
 import 'package:app/features/payment/data/models/booking_payment.dart';
+import 'package:app/features/search/data/models/parking_lot_marker.dart';
+import 'package:app/features/vehicles/data/models/vehicle.dart';
 import 'package:decimal/decimal.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,11 +76,41 @@ void main() {
     skip: skip,
   );
 
+  test('map markers parse, and a box too wide is refused', () async {
+    final r = await client().get<dynamic>(
+      '/parking-lots/map',
+      queryParameters: {
+        'north': 13.00,
+        'south': 12.94,
+        'east': 77.63,
+        'west': 77.57,
+      },
+    );
+    final markers = list(r).map(ParkingLotMarker.fromJson).toList();
+    expect(markers.any((m) => m.id == lotId), isTrue);
+    final meta = (r.data as Map<String, dynamic>)['meta'] as Map;
+    expect(meta['max_markers'], isA<int>());
+    expect(meta['truncated'], isA<bool>());
+
+    final wide = await client().get<dynamic>(
+      '/parking-lots/map',
+      queryParameters: {'north': 14, 'south': 12, 'east': 79, 'west': 77},
+      options: Options(validateStatus: (_) => true),
+    );
+    expect(wide.statusCode, 422);
+  }, skip: skip);
+
   test('facility detail and its reviews parse', () async {
     final lot = ParkingLot.fromJson(
       data(await client().get<dynamic>('/parking-lots/$lotId')),
     );
     expect(lot.id, lotId);
+    // Gates and amenities with their photos, each with a usable URL.
+    expect(lot.gates.every((g) => g.name.isNotEmpty), isTrue);
+    expect(
+      lot.amenities.every((a) => a.photos.every((p) => p.url.isNotEmpty)),
+      isTrue,
+    );
     final reviews = list(
       await client().get<dynamic>('/parking-lots/$lotId/ratings'),
     ).map(FacilityReview.fromJson).toList();
@@ -107,6 +140,13 @@ void main() {
   test('the customer profile, bookings and a payment parse', () async {
     final c = client('LIVE_CUSTOMER_TOKEN_FILE');
     final me = User.fromJson(data(await c.get<dynamic>('/me')));
+    // Vehicles carry how far each is trusted.
+    final vehicles = list(
+      await c.get<dynamic>('/vehicles'),
+    ).map(Vehicle.fromJson).toList();
+    for (final v in vehicles) {
+      expect(v.relationship, isNot(VehicleRelationship.unknown));
+    }
     expect(me.name, 'E2E Customer');
     final bookings = list(
       await c.get<dynamic>('/bookings'),
@@ -133,6 +173,8 @@ void main() {
         await o.get<dynamic>('/owner/parking-lots'),
       ).map(OwnerParkingLot.fromJson).toList();
       expect(lots.any((l) => l.lot.id == lotId), isTrue);
+      // Each facility says where its guided set-up stands.
+      expect(lots.every((l) => l.setupProgress.required.isNotEmpty), isTrue);
       final docs = list(
         await o.get<dynamic>('/owner/application/documents'),
       ).map(OwnerDocument.fromJson).toList();
@@ -150,6 +192,11 @@ void main() {
         data(await o.get<dynamic>('/owner/earnings')),
       );
       expect(earnings, isNotNull);
+      // Withdrawal history: destination, promise, UTR and report window.
+      final payouts = list(
+        await o.get<dynamic>('/owner/payouts'),
+      ).map(OwnerPayout.fromJson).toList();
+      expect(payouts.every((p) => p.status != PayoutStatus.unknown), isTrue);
     },
     skip: skip,
   );

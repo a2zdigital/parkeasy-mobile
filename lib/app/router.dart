@@ -14,23 +14,36 @@ import 'package:app/features/booking/state/booking_draft.dart';
 import 'package:app/features/booking/ui/booking_details_screen.dart';
 import 'package:app/features/booking/ui/bookings_screen.dart';
 import 'package:app/features/booking/ui/choose_time_screen.dart';
+import 'package:app/features/booking/ui/choose_vehicle_screen.dart';
+import 'package:app/features/booking/ui/get_there_screen.dart';
 import 'package:app/features/booking/ui/review_screen.dart';
-import 'package:app/features/gate/ui/gate_screen.dart';
+import 'package:app/features/gate/state/gate_mode.dart';
+import 'package:app/features/gate/ui/gate_arriving_screen.dart';
+import 'package:app/features/gate/ui/gate_home_screen.dart';
+import 'package:app/features/gate/ui/gate_inside_screen.dart';
+import 'package:app/features/gate/ui/gate_profile_screen.dart';
 import 'package:app/features/notifications/ui/activity_screen.dart';
+import 'package:app/features/owner/data/models/owner_onboarding.dart';
+import 'package:app/features/owner/ui/amenities_step_screen.dart';
 import 'package:app/features/owner/ui/bank_account_screen.dart';
 import 'package:app/features/owner/ui/facility_form_screen.dart';
+import 'package:app/features/owner/ui/facility_gates_screen.dart';
 import 'package:app/features/owner/ui/facility_screen.dart';
+import 'package:app/features/owner/ui/facility_setup_screen.dart';
 import 'package:app/features/owner/ui/hours_form_screen.dart';
-import 'package:app/features/owner/ui/owner_application_screen.dart';
 import 'package:app/features/owner/ui/owner_booking_screen.dart';
 import 'package:app/features/owner/ui/owner_bookings_screen.dart';
 import 'package:app/features/owner/ui/owner_check_in_screen.dart';
+import 'package:app/features/owner/ui/owner_details_screen.dart';
 import 'package:app/features/owner/ui/owner_documents_screen.dart';
 import 'package:app/features/owner/ui/owner_earnings_screen.dart';
 import 'package:app/features/owner/ui/owner_facilities_screen.dart';
 import 'package:app/features/owner/ui/owner_gst_screen.dart';
+import 'package:app/features/owner/ui/owner_waiting_screen.dart';
+import 'package:app/features/owner/ui/payout_screen.dart';
 import 'package:app/features/owner/ui/pool_form_screen.dart';
 import 'package:app/features/owner/ui/pool_spaces_screen.dart';
+import 'package:app/features/owner/ui/upi_id_screen.dart';
 import 'package:app/features/parking_lot/ui/parking_lot_screen.dart';
 import 'package:app/features/payment/ui/payment_screen.dart';
 import 'package:app/features/profile/ui/complete_profile_screen.dart';
@@ -43,9 +56,12 @@ import 'package:app/features/support/ui/help_screen.dart';
 import 'package:app/features/support/ui/legal_screen.dart';
 import 'package:app/features/support/ui/new_ticket_screen.dart';
 import 'package:app/features/support/ui/ticket_screen.dart';
+import 'package:app/features/vehicles/data/models/vehicle.dart';
 import 'package:app/features/vehicles/ui/add_vehicle_screen.dart';
 import 'package:app/features/vehicles/ui/my_vehicles_screen.dart';
+import 'package:app/features/vehicles/ui/vehicle_trust.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -73,23 +89,40 @@ final routerProvider = Provider<GoRouter>((ref) {
     })
     ..onDispose(sessionChanged.dispose);
 
+  // Whether an attendant opens into gate mode, read live in the redirect:
+  // found out after sign-in (their facilities) and changed by "Use the
+  // customer app". The router is asked again only once it is known, so a
+  // navigation in flight is never re-run from a stale location.
+  final gateModeChanged = ValueNotifier<int>(0);
+  ref
+    ..listen(gateModeProvider, (previous, next) {
+      if (next != null && next != previous) gateModeChanged.value++;
+    })
+    ..onDispose(gateModeChanged.dispose);
+
   // Where a guest was going when sign-in was needed; used once.
   String? returnTo;
 
   final router = GoRouter(
     initialLocation: Routes.startUp,
-    refreshListenable: sessionChanged,
+    refreshListenable: Listenable.merge([sessionChanged, gateModeChanged]),
     redirect: (context, state) {
       final session = sessionChanged.value;
       final location = state.matchedLocation;
-      final target = Routes.redirect(session, location, returnTo: returnTo);
+      final gateMode = ref.read(gateModeProvider);
+      final target = Routes.redirect(
+        session,
+        location,
+        returnTo: returnTo,
+        gateMode: gateMode,
+      );
       if (session is SignedOut &&
           target == Routes.launch &&
           Routes.isReturnable(location)) {
         // A guest tried to book or open something personal: remember it.
         returnTo = location;
       } else if (session is SignedIn &&
-          (target == returnTo || session.user.isOwner)) {
+          (target == returnTo || session.user.isOwner || (gateMode ?? false))) {
         returnTo = null;
       }
       return target;
@@ -123,7 +156,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         // The phone number travels in memory, never in the location.
         redirect: (context, state) =>
             state.extra is CodeSent ? null : Routes.phone,
-        builder: (context, state) => OtpScreen(sent: state.extra! as CodeSent),
+        // A refresh while leaving (signed in, gate mode being found out)
+        // can rebuild the page without its extra for one frame.
+        builder: (context, state) => switch (state.extra) {
+          final CodeSent sent => OtpScreen(sent: sent),
+          _ => const SizedBox.shrink(),
+        },
       ),
       GoRoute(
         path: Routes.privacyPolicy,
@@ -155,9 +193,25 @@ final routerProvider = Provider<GoRouter>((ref) {
                         ParkingLotScreen(id: state.pathParameters['id']!),
                     routes: [
                       GoRoute(
+                        path: 'vehicle',
+                        builder: (context, state) => ChooseVehicleScreen(
+                          lotId: state.pathParameters['id']!,
+                        ),
+                      ),
+                      GoRoute(
                         path: 'time',
+                        // The vehicle is chosen first; without it, choose it.
+                        redirect: (context, state) =>
+                            state.extra is Vehicle ||
+                                state.extra is BookingDraft
+                            ? null
+                            : Routes.chooseVehicle(state.pathParameters['id']!),
                         builder: (context, state) => ChooseTimeScreen(
                           lotId: state.pathParameters['id']!,
+                          vehicle: switch (state.extra) {
+                            final BookingDraft draft => draft.vehicle,
+                            final extra => extra! as Vehicle,
+                          },
                         ),
                         routes: [
                           GoRoute(
@@ -166,7 +220,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                             redirect: (context, state) =>
                                 state.extra is BookingDraft
                                 ? null
-                                : Routes.chooseTime(
+                                : Routes.chooseVehicle(
                                     state.pathParameters['id']!,
                                   ),
                             builder: (context, state) => ReviewScreen(
@@ -223,10 +277,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                     builder: (context, state) => const EditProfileScreen(),
                   ),
                   GoRoute(
-                    path: 'gate',
-                    builder: (context, state) => const GateScreen(),
-                  ),
-                  GoRoute(
                     path: 'details',
                     builder: (context, state) => const MyDetailsScreen(),
                   ),
@@ -251,6 +301,69 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
+      // Gate mode, for gate attendants (Routes.isGateRoute).
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            AttendantShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.gate,
+                builder: (context, state) => const GateHomeScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.gateInside,
+                builder: (context, state) => const GateInsideScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.gateArriving,
+                builder: (context, state) => const GateArrivingScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.gateProfile,
+                builder: (context, state) => const GateProfileScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'help',
+                    builder: (context, state) => const HelpScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'new',
+                        builder: (context, state) => const NewTicketScreen(),
+                      ),
+                      GoRoute(
+                        path: ':ticketId',
+                        builder: (context, state) =>
+                            TicketScreen(id: state.pathParameters['ticketId']!),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+      // Full screen over the tabs: the map to a booking's facility, opened
+      // from the booking and from the card on Explore.
+      GoRoute(
+        path: '/get-there/:id',
+        builder: (context, state) =>
+            GetThereScreen(bookingId: state.pathParameters['id']!),
+      ),
       // Outside the tabs: opened from Profile and from booking review.
       GoRoute(
         path: Routes.vehicles,
@@ -260,17 +373,40 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: 'add',
             builder: (context, state) => const AddVehicleScreen(),
           ),
+          GoRoute(
+            path: 'your-name',
+            builder: (context, state) => const EditProfileScreen(),
+          ),
+          GoRoute(
+            path: ':id/confirm',
+            builder: (context, state) =>
+                VehicleConfirmScreen(vehicleId: state.pathParameters['id']!),
+          ),
         ],
       ),
       GoRoute(
         path: Routes.owner,
         builder: (context, state) =>
-            const BrandChrome(child: OwnerApplicationScreen()),
+            const BrandChrome(child: OwnerDetailsScreen()),
+      ),
+      GoRoute(
+        path: Routes.ownerWaiting,
+        builder: (context, state) => BrandChrome(
+          child: OwnerWaitingScreen(
+            results: state.extra is List<OnboardingFieldResult>
+                ? state.extra! as List<OnboardingFieldResult>
+                : const [],
+          ),
+        ),
       ),
       // Outside the owner tabs, so an applicant can give it too.
       GoRoute(
         path: Routes.ownerBankAccount,
         builder: (context, state) => const BankAccountScreen(),
+      ),
+      GoRoute(
+        path: Routes.ownerUpiId,
+        builder: (context, state) => const UpiIdScreen(),
       ),
       GoRoute(
         path: Routes.ownerGst,
@@ -327,6 +463,50 @@ final routerProvider = Provider<GoRouter>((ref) {
                         ),
                       ),
                       GoRoute(
+                        path: 'setup',
+                        builder: (context, state) => FacilitySetupScreen(
+                          id: state.pathParameters['id']!,
+                          continueNext:
+                              state.uri.queryParameters['next'] == '1',
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'photos',
+                        builder: (context, state) => FacilityPhotosScreen(
+                          id: state.pathParameters['id']!,
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'amenities',
+                        builder: (context, state) => AmenitiesStepScreen(
+                          id: state.pathParameters['id']!,
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'rates',
+                        builder: (context, state) => FacilityRatesScreen(
+                          id: state.pathParameters['id']!,
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'gates',
+                        builder: (context, state) => FacilityGatesScreen(
+                          id: state.pathParameters['id']!,
+                        ),
+                        routes: [
+                          GoRoute(
+                            path: ':gateId',
+                            builder: (context, state) {
+                              final gateId = state.pathParameters['gateId'];
+                              return GateFormScreen(
+                                facilityId: state.pathParameters['id']!,
+                                gateId: gateId == 'new' ? null : gateId,
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                      GoRoute(
                         path: 'hours',
                         builder: (context, state) => HoursFormScreen(
                           facilityId: state.pathParameters['id']!,
@@ -362,6 +542,13 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: Routes.ownerEarnings,
                 builder: (context, state) => const OwnerEarningsScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'payouts/:id',
+                    builder: (context, state) =>
+                        PayoutScreen(id: state.pathParameters['id']!),
+                  ),
+                ],
               ),
             ],
           ),

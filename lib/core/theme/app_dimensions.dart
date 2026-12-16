@@ -13,6 +13,15 @@ abstract final class AppSpace {
 
 /// Fixed sizes of the layout.
 abstract final class AppSize {
+  /// The number-plate scanner's guide: its share of the screen width and
+  /// its width to height. Wide enough for a one-line plate, tall enough for
+  /// a two-line one.
+  static const double plateGuideWidthFactor = 0.86;
+  static const double plateGuideAspect = 2.6;
+
+  /// Room kept free at the bottom of Explore's list and map while the
+  /// active booking card is pinned over them, so it hides nothing.
+  static const double activeBookingCardReserve = 148;
   static const double screenPadding = 20;
   static const double screenPaddingCompact = 16;
 
@@ -61,6 +70,15 @@ abstract final class AppSize {
 
   static const double touchTarget = 48;
   static const double primaryButtonHeight = 52;
+
+  /// The gate's big scan actions: easy to hit with a glove, one-handed.
+  static const double gateActionHeight = 72;
+
+  /// The widest the gate's facility chip grows in the top bar.
+  static const double gateFacilityChipMaxWidth = 160;
+
+  /// The success or failure mark on the gate's result card.
+  static const double gateResultIcon = 56;
   static const double controlHeight = 48;
   static const double inputHeight = 52;
   static const double icon = 24;
@@ -103,6 +121,14 @@ abstract final class AppSize {
 
   /// The pin on the location picker's map.
   static const double mapPin = 48;
+
+  /// A price pin on the Explore map: its height and its text size. The
+  /// pin is drawn as a picture, so these are in logical pixels.
+  static const double mapMarkerHeight = 30;
+  static const double mapMarkerText = 13;
+
+  /// The colour dot in the map legend.
+  static const double legendDot = 10;
   static const double borderWidth = 1;
   static const double focusBorderWidth = 2;
 }
@@ -157,6 +183,10 @@ abstract final class AppMotion {
   static const Duration fast = Duration(milliseconds: 100);
   static const Duration base = Duration(milliseconds: 200);
   static const Duration slow = Duration(milliseconds: 300);
+
+  /// After a check-in or check-out, how long the result stays before the
+  /// gate is ready for the next car.
+  static const Duration gateReady = Duration(milliseconds: 1500);
 
   /// The delay between items of a list that arrive one after another.
   static const Duration stagger = Duration(milliseconds: 40);

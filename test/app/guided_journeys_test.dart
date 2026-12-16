@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fakes.dart';
 import '../support/harness.dart';
+import '../support/owner_onboarding.dart';
 
 /// Screens that used to end in a status with no next step now offer one
 /// (Product & Engineering Improvement Proposal, guided journeys).
@@ -55,93 +56,83 @@ void main() {
     );
     await start(tester, h);
 
+    // The owner-details form, with the reason first.
     expect(
       find.text('What to fix: The PAN name does not match the business.'),
       findsOneWidget,
     );
-    h.http.respond(201, ownerJson(status: 'pending'));
-    await tester.tap(find.text('Apply again'));
-    await tester.pumpAndSettle();
+    await fillOwnerDetails(tester);
+    h.http.respond(200, onboardingJson());
+    // Sent again, the application is back with the reviewers.
+    h.http.stubs['/owner/application'] = ownerJson(status: 'pending');
+    await sendOwnerDetails(tester);
 
-    final apply = writes(h).single;
-    expect(apply.path, '/owner/application');
-    expect(find.text('Application under review'), findsOneWidget);
+    expect(writes(h).single.path, '/owner/onboarding');
+    expect(find.text("We're confirming your details"), findsOneWidget);
   });
 
-  testWidgets('a pending application shows what happens next', (tester) async {
-    tester.view.physicalSize = const Size(1170, 4000);
-    addTearDown(tester.view.resetPhysicalSize);
+  testWidgets('a pending application shows where it stands', (tester) async {
     final h = Harness(token: validToken());
     h.tokens.registrationIntent = 'owner';
     h.http.stubs['/owner/application'] = ownerJson(status: 'pending');
     await start(tester, h);
 
-    // A checklist: the PAN, then the bank account; nothing else required.
-    expect(find.text('Finish setting up'), findsOneWidget);
-    expect(find.text('1. PAN'), findsOneWidget);
-    expect(find.text('2. Bank account'), findsOneWidget);
-    expect(find.text('Check PAN'), findsOneWidget);
-    expect(find.text('Add bank account'), findsOneWidget);
-    // Aadhaar and GST are folded away as optional.
-    expect(find.text('Optional — you can skip these'), findsOneWidget);
-    expect(find.text('Aadhaar card'), findsNothing);
+    // The details, to change, and the way to the status.
+    expect(find.text('Your details'), findsOneWidget);
+    expect(find.textContaining('We have your details'), findsOneWidget);
+    await tester.tap(find.text('See where it stands'));
+    await tester.pumpAndSettle();
+
+    expect(find.text("We're confirming your details"), findsOneWidget);
     final waiting = tester.widget<PrimaryButton>(
-      find.widgetWithText(PrimaryButton, 'Finish the steps above'),
+      find.widgetWithText(PrimaryButton, 'Waiting for approval…'),
     );
     expect(waiting.onPressed, isNull);
+    expect(find.text('Change my details'), findsOneWidget);
   });
 
-  testWidgets('once approved automatically, the owner area opens by itself', (
+  testWidgets('once approved in the background, Add facility opens by itself', (
     tester,
   ) async {
-    Map<String, dynamic> card(String id, String number) => {
-      'id': id,
-      'type': 'identity',
-      'file_name': '$id.jpg',
-      'mime_type': 'image/jpeg',
-      'size_bytes': 2048,
-      'created_at': '2026-11-02T04:00:00Z',
-      'document_number': number,
-      'identity_verification': {'status': 'verified'},
-    };
     final h = Harness(token: validToken());
     h.tokens.registrationIntent = 'owner';
     h.http.stubs['/owner/application'] = ownerJson(status: 'pending');
-    h.http.stubs['/owner/application/documents'] = {
-      'data': [card('d1', 'XXXX XXXX 2346'), card('d2', 'XXXXXX234F')],
-    };
-    h.http.stubs['/owner/bank-account'] = {
-      'data': {
-        'id': 'b1',
-        'account_holder_name': 'Asha Rao',
-        'account_number_masked': 'XXXXXX6789',
-        'ifsc': 'HDFC0001234',
-        'status': 'verified',
-        'name_at_bank': 'ASHA RAO',
-        'checked_at': '2026-11-02T04:00:00Z',
-      },
-    };
     h.http.stubs['/owner/bookings'] = pageJson(const []);
+    h.http.stubs['/owner/parking-lots'] = pageJson(const []);
+    h.http.stubs['/owner/parking-lot-options'] = optionsJson();
+    h.http.stubs['/places/states'] = {
+      'data': ['Karnataka'],
+    };
     await start(tester, h);
-    expect(find.text('Application under review'), findsOneWidget);
-    // Both steps done: the masked PAN is recognised, and the app waits.
-    expect(find.text('Waiting for approval…'), findsOneWidget);
+    await fillOwnerDetails(tester);
+    h.http.respond(200, onboardingJson());
+    await sendOwnerDetails(tester);
 
-    // Still waiting: stays on the application.
-    await tester.pump(const Duration(seconds: 10));
+    // Accepted, being confirmed: the checks so far, and a wait that never
+    // lets the owner reach a facility screen that would refuse them.
+    expect(find.text("We're confirming your details"), findsOneWidget);
+    expect(find.text('Your PAN is confirmed.'), findsOneWidget);
+    expect(
+      find.text('Your bank account is saved. A person will confirm it.'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
-    expect(find.text('Application under review'), findsOneWidget);
+    expect(find.text("We're confirming your details"), findsOneWidget);
+    expect(
+      h.http.requests.where((r) => r.path.startsWith('/owner/parking-lots')),
+      isEmpty,
+    );
 
     h.http.stubs['/owner/application'] = ownerJson();
     h.http.stubs['/me'] = {
       'data': userJson(roles: ['customer', 'owner']),
     };
-    await tester.pump(const Duration(seconds: 10));
+    await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
 
-    expect(find.text('Application under review'), findsNothing);
-    expect(find.text('Earnings'), findsWidgets);
-    expect(find.text('Explore'), findsNothing);
+    expect(find.text("We're confirming your details"), findsNothing);
+    expect(find.text('New facility'), findsOneWidget);
   });
 
   testWidgets('a draft facility shows what it needs to go live', (
@@ -222,6 +213,6 @@ void main() {
     await tester.tap(find.text('Book this parking again'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Choose time'), findsWidgets);
+    expect(find.widgetWithText(PrimaryButton, 'Book'), findsWidgets);
   });
 }

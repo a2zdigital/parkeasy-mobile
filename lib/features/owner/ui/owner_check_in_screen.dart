@@ -45,6 +45,10 @@ class OwnerCheckInScreen extends ConsumerStatefulWidget {
 class _OwnerCheckInScreenState extends ConsumerState<OwnerCheckInScreen> {
   final _code = TextEditingController();
   final _number = TextEditingController();
+
+  /// At check-in by code: the plate, optional, checked against the
+  /// booking's vehicle.
+  final _plate = TextEditingController();
   bool _byVehicle = false;
   bool _plateRead = false;
   bool _busy = false;
@@ -55,6 +59,7 @@ class _OwnerCheckInScreenState extends ConsumerState<OwnerCheckInScreen> {
   void dispose() {
     _code.dispose();
     _number.dispose();
+    _plate.dispose();
     super.dispose();
   }
 
@@ -68,7 +73,7 @@ class _OwnerCheckInScreenState extends ConsumerState<OwnerCheckInScreen> {
         _plateRead = false;
         _error = context.l10n.gatePlateNotRead;
       } else {
-        _number.text = candidates.first;
+        (_byVehicle ? _number : _plate).text = candidates.first;
         _plateRead = true;
         _error = null;
       }
@@ -92,8 +97,11 @@ class _OwnerCheckInScreenState extends ConsumerState<OwnerCheckInScreen> {
     if (_busy) return;
     final l10n = context.l10n;
     final GateCredential credential;
+    // At check-in, the plate typed or scanned beside the code.
+    final plate = PlateNumbers.normalise(_plate.text);
+    final confirming = !_checkingOut && plate.isNotEmpty ? plate : null;
     if (pass != null) {
-      credential = GateCredential.code(pass);
+      credential = GateCredential.code(pass, vehicleNumber: confirming);
     } else if (_byVehicle) {
       final number = PlateNumbers.normalise(_number.text);
       if (number.isEmpty) {
@@ -107,7 +115,7 @@ class _OwnerCheckInScreenState extends ConsumerState<OwnerCheckInScreen> {
         setState(() => _error = l10n.ownerCheckInEmpty);
         return;
       }
-      credential = GateCredential.code(code);
+      credential = GateCredential.code(code, vehicleNumber: confirming);
     }
 
     setState(() {
@@ -171,8 +179,9 @@ class _OwnerCheckInScreenState extends ConsumerState<OwnerCheckInScreen> {
       setState(() {
         _busy = false;
         _error = switch (failure.code) {
-          ApiErrorCode.validationFailed when credential.isVehicle =>
+          ApiErrorCode.validationFailed when credential.vehicleNumber != null =>
             l10n.errVehicleNumberInvalid,
+          ApiErrorCode.vehiclePlateMismatch => l10n.errVehiclePlateMismatch,
           ApiErrorCode.checkInCodeNotFound => l10n.errCheckInCodeNotFound,
           ApiErrorCode.checkOutCodeNotFound => l10n.errCheckOutCodeNotFound,
           ApiErrorCode.gatePassExpired => l10n.errGatePassExpired,
@@ -231,6 +240,7 @@ class _OwnerCheckInScreenState extends ConsumerState<OwnerCheckInScreen> {
             selected: _byVehicle,
             onChanged: (byVehicle) => setState(() {
               _byVehicle = byVehicle;
+              _plateRead = false;
               _error = null;
             }),
           ),
@@ -287,6 +297,36 @@ class _OwnerCheckInScreenState extends ConsumerState<OwnerCheckInScreen> {
               ],
               onSubmitted: (_) => _submit(),
             ),
+            if (!_checkingOut) ...[
+              const Gap.md(),
+              AppTextField(
+                label: l10n.gateConfirmPlateLabel,
+                hintText: l10n.gateVehicleHint,
+                helperText: _plateRead
+                    ? l10n.gatePlateRead
+                    : l10n.gateConfirmPlateHelp,
+                controller: _plate,
+                enabled: !_busy,
+                textCapitalization: TextCapitalization.characters,
+                textInputAction: TextInputAction.done,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9 \-]')),
+                  LengthLimitingTextInputFormatter(16),
+                ],
+                onChanged: (_) {
+                  if (_plateRead) setState(() => _plateRead = false);
+                },
+                onSubmitted: (_) => _submit(),
+              ),
+              if (plateReader != null)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextAction(
+                    label: l10n.gateScanPlate,
+                    onPressed: _busy ? null : () => _scanPlate(plateReader),
+                  ),
+                ),
+            ],
           ],
           if (error != null) ...[
             const Gap.sm(),

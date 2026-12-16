@@ -16,6 +16,7 @@ enum ApiErrorCode {
   idempotencyKeyRequired('IDEMPOTENCY_KEY_REQUIRED'),
   idempotencyKeyReused('IDEMPOTENCY_KEY_REUSED'),
   requestInProgress('REQUEST_IN_PROGRESS'),
+  providerCheckInProgress('PROVIDER_CHECK_IN_PROGRESS'),
   rateLimited('RATE_LIMITED'),
   appUpdateRequired('APP_UPDATE_REQUIRED'),
   apiVersionRetired('API_VERSION_RETIRED'),
@@ -40,6 +41,8 @@ enum ApiErrorCode {
   inventoryPoolExists('INVENTORY_POOL_EXISTS'),
   parkingLotLocationLocked('PARKING_LOT_LOCATION_LOCKED'),
   invalidRateCombination('INVALID_RATE_COMBINATION'),
+  photoTooFarFromFacility('PHOTO_TOO_FAR_FROM_FACILITY'),
+  photoTooOld('PHOTO_TOO_OLD'),
 
   // Availability and quote
   parkingLotNotBookable('PARKING_LOT_NOT_BOOKABLE'),
@@ -50,6 +53,7 @@ enum ApiErrorCode {
   // Booking
   slotUnavailable('SLOT_UNAVAILABLE'),
   quoteExpired('QUOTE_EXPIRED'),
+  tooManyUnpaidBookings('TOO_MANY_UNPAID_BOOKINGS'),
   approvalRequired('APPROVAL_REQUIRED'),
   approvalExpired('APPROVAL_EXPIRED'),
   bookingExpired('BOOKING_EXPIRED'),
@@ -92,6 +96,13 @@ enum ApiErrorCode {
 
   // Finance
   bankAccountCheckLimitReached('BANK_ACCOUNT_CHECK_LIMIT_REACHED'),
+  payoutDestinationNotVerified('PAYOUT_DESTINATION_NOT_VERIFIED'),
+  payoutExceedsBalance('PAYOUT_EXCEEDS_BALANCE'),
+  payoutAlreadyOpen('PAYOUT_ALREADY_OPEN'),
+  payoutNotReceivedWindowClosed('PAYOUT_NOT_RECEIVED_WINDOW_CLOSED'),
+  upiIdNotFound('UPI_ID_NOT_FOUND'),
+  bankAccountNotFound('BANK_ACCOUNT_NOT_FOUND'),
+  ownerCheckReviewNotAllowed('OWNER_CHECK_REVIEW_NOT_ALLOWED'),
 
   // Vehicle
   vehicleNumberInvalid('VEHICLE_NUMBER_INVALID'),
@@ -110,6 +121,17 @@ enum ApiErrorCode {
   vehicleNotVerified('VEHICLE_NOT_VERIFIED'),
   vehicleBookingNotFound('VEHICLE_BOOKING_NOT_FOUND'),
   vehicleHasSeveralBookings('VEHICLE_HAS_SEVERAL_BOOKINGS'),
+  vehicleRelationshipFixed('VEHICLE_RELATIONSHIP_FIXED'),
+  vehicleOwnerAlreadyChecked('VEHICLE_OWNER_ALREADY_CHECKED'),
+  misuseReportNotAllowed('MISUSE_REPORT_NOT_ALLOWED'),
+  vehicleNoOtherAccounts('VEHICLE_NO_OTHER_ACCOUNTS'),
+  vehicleLinkRemoved('VEHICLE_LINK_REMOVED'),
+  vehicleBlocked('VEHICLE_BLOCKED'),
+  vehicleLinkSuspended('VEHICLE_LINK_SUSPENDED'),
+  vehicleRcNotVerified('VEHICLE_RC_NOT_VERIFIED'),
+  vehicleRelationshipRequired('VEHICLE_RELATIONSHIP_REQUIRED'),
+  vehicleAlreadyBooked('VEHICLE_ALREADY_BOOKED'),
+  vehiclePlateMismatch('VEHICLE_PLATE_MISMATCH'),
 
   // Raised by the app, not the API
   network(null),

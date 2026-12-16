@@ -1,11 +1,20 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- "Use my location" in Explore: asked only when tapped, foreground only. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
-    <!-- Owners scan the customer's check-in QR code. -->
+    <!-- Owners scan the customer's check-in QR code and read number plates
+         live with the camera package. -->
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <!-- The camera package (CameraX) declares these; the plate reader records
+         no audio or video and saves nothing, and a phone without a camera
+         can still install the app (typing the number always works). -->
+    <uses-feature android:name="android.hardware.camera.any" android:required="false"
+        tools:replace="android:required"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove"/>
     <!-- Android 13+: push notifications need the user's permission. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
@@ -95,6 +104,12 @@
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="credpay"/>
+        </intent>
+        <!-- Lets "Directions" check that Google Maps can start turn-by-turn
+             navigation (lib/core/maps/directions.dart). -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="google.navigation"/>
         </intent>
     </queries>
 </manifest>

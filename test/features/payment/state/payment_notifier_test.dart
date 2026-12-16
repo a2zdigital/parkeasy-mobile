@@ -2,7 +2,6 @@ import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/config/app_config.dart';
 import 'package:app/core/payment/checkout_launcher.dart';
 import 'package:app/core/providers.dart';
-import 'package:app/features/booking/state/create_booking_notifier.dart';
 import 'package:app/features/payment/data/models/checkout_details.dart';
 import 'package:app/features/payment/data/models/payment_order.dart';
 import 'package:app/features/payment/state/payment_notifier.dart';
@@ -395,7 +394,7 @@ void main() {
     );
   });
 
-  group('with Cashfree', () {
+  group('with Cashfree or Razorpay', () {
     const verify = '/bookings/$bookingId/payment/verify';
 
     test('opens Cashfree with the session the API sent', () async {
@@ -407,7 +406,7 @@ void main() {
         );
       await open();
 
-      final request = checkout.opened.single;
+      final request = checkout.opened.single as CashfreeCheckoutRequest;
       expect(request.orderId, 'order_abc');
       expect(request.paymentSessionId, 'session_test_abc');
       expect(request.environment, CashfreeEnvironment.sandbox);
@@ -442,20 +441,76 @@ void main() {
       expect(state().stage, PaymentStage.failed);
     });
 
-    test('an old Razorpay order is "can\'t pay here", not a crash', () async {
-      final order = orderJson(provider: 'razorpay')
-        ..['checkout'] = {
-          'provider': 'razorpay',
-          'key_id': 'rzp_test_public',
-          'order_id': 'order_abc',
-          'amount_minor': 8000,
-          'currency': 'INR',
-        };
+    test('a Razorpay order opens Razorpay with its key and order', () async {
+      harness.http
+        ..respond(201, {'data': orderJson(provider: 'razorpay')})
+        ..respond(
+          200,
+          paymentJson(orderStatus: 'succeeded', bookingStatus: 'confirmed'),
+        );
+      await open();
+
+      final request = checkout.opened.single;
+      expect(request, isA<RazorpayCheckoutRequest>());
+      request as RazorpayCheckoutRequest;
+      expect(request.keyId, 'rzp_test_public');
+      expect(request.orderId, 'order_abc');
+      expect(request.amountMinor, 8000);
+      expect(request.currency, 'INR');
+      expect(request.name, 'Parking Co');
+      expect(state().stage, PaymentStage.succeeded);
+    });
+
+    test('a Razorpay order without a key is "can\'t pay here"', () async {
+      final order = orderJson(provider: 'razorpay');
+      (order['checkout'] as Map<String, dynamic>).remove('key_id');
       harness.http.respond(201, {'data': order});
       await open();
 
       expect(state().stage, PaymentStage.unavailable);
       expect(checkout.opened, isEmpty);
+    });
+
+    test('Razorpay success sends its signed receipt to verify', () async {
+      checkout.receipt = const CheckoutReceipt(
+        orderId: 'order_abc',
+        paymentId: 'pay_abc',
+        signature: 'sig_abc',
+      );
+      harness.http
+        ..respond(201, {'data': orderJson(provider: 'razorpay')})
+        ..respond(
+          200,
+          paymentJson(orderStatus: 'succeeded', bookingStatus: 'confirmed'),
+        );
+      await open();
+
+      expect(to('/bookings/$bookingId/payment/verify').single.data, {
+        'razorpay_order_id': 'order_abc',
+        'razorpay_payment_id': 'pay_abc',
+        'razorpay_signature': 'sig_abc',
+      });
+      expect(state().stage, PaymentStage.succeeded);
+    });
+
+    test('a Razorpay signature the API refuses is a clear error', () async {
+      checkout.receipt = const CheckoutReceipt(
+        orderId: 'order_abc',
+        paymentId: 'pay_abc',
+        signature: 'forged',
+      );
+      harness.http
+        ..respond(201, {'data': orderJson(provider: 'razorpay')})
+        ..respond(422, {
+          'error': {
+            'code': 'PAYMENT_SIGNATURE_INVALID',
+            'message': 'Signature mismatch.',
+          },
+        });
+      await open();
+
+      expect(state().stage, PaymentStage.refused);
+      expect(state().failure?.code, ApiErrorCode.paymentSignatureInvalid);
     });
 
     test('an unknown provider is "can\'t pay here", nothing opens', () async {
@@ -524,15 +579,27 @@ void main() {
         CheckoutDetails.of(
           order({
             'provider': 'razorpay',
-            'key_id': 'rzp_test_public',
             'order_id': 'o',
             'amount_minor': 8000,
             'currency': 'INR',
           }),
         ),
         isNull,
-        reason: 'Razorpay is no longer supported',
+        reason: 'A Razorpay order needs its public key ID',
       );
+      final razorpay = CheckoutDetails.of(
+        order({
+          'provider': 'razorpay',
+          'key_id': 'rzp_test_public',
+          'order_id': 'o',
+          'amount_minor': 8000,
+          'currency': 'INR',
+          'name': 'Parking Co',
+        }),
+      );
+      expect(razorpay?.keyId, 'rzp_test_public');
+      expect(razorpay?.amountMinor, 8000);
+      expect(razorpay?.name, 'Parking Co');
       expect(
         CheckoutDetails.of(
           order({

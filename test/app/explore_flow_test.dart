@@ -39,6 +39,9 @@ void main() {
       ),
     ]);
     h.http.stubs[lotPath] = lotJson();
+    h.http.stubs['/vehicles'] = {
+      'data': [vehicleJson()],
+    };
     await signedIn(tester, h);
 
     // The list: distance, price, and the flags that matter before opening.
@@ -76,7 +79,9 @@ void main() {
     h.http
       ..respond(200, quoteJson())
       ..respond(200, availabilityJson(left: 1));
-    await tester.tap(find.widgetWithText(PrimaryButton, 'Choose time'));
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Book'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Continue'));
     await tester.pumpAndSettle();
 
     // Times are on the facility's clock: 10:00 AM IST, not the test's UTC.
@@ -426,6 +431,9 @@ void main() {
     final h = Harness(token: validToken());
     h.http.stubs['/parking-lots'] = searchJson([summaryJson()]);
     h.http.stubs[lotPath] = lotJson();
+    h.http.stubs['/vehicles'] = {
+      'data': [vehicleJson()],
+    };
     await signedIn(tester, h);
     await tester.tap(find.text('MG Road Metro Parking'));
     await tester.pumpAndSettle();
@@ -433,7 +441,9 @@ void main() {
     h.http.respond(422, {
       'error': {'code': 'OUTSIDE_OPERATING_HOURS', 'message': 'Closed.'},
     });
-    await tester.tap(find.widgetWithText(PrimaryButton, 'Choose time'));
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Book'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Continue'));
     await tester.pumpAndSettle();
 
     expect(

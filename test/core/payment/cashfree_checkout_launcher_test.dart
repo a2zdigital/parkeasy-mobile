@@ -6,10 +6,10 @@ class _FakeSdk implements CashfreeSdk {
   _FakeSdk(this.event);
 
   final CashfreeSdkEvent? event;
-  final List<CheckoutRequest> opened = [];
+  final List<CashfreeCheckoutRequest> opened = [];
 
   @override
-  Future<CashfreeSdkEvent> open(CheckoutRequest request) async {
+  Future<CashfreeSdkEvent> open(CashfreeCheckoutRequest request) async {
     opened.add(request);
     final next = event;
     if (next == null) throw StateError('SDK refused');
@@ -18,7 +18,7 @@ class _FakeSdk implements CashfreeSdk {
 }
 
 void main() {
-  const request = CheckoutRequest(
+  const request = CashfreeCheckoutRequest(
     orderId: 'order_abc',
     paymentSessionId: 'session_test_abc',
     environment: CashfreeEnvironment.sandbox,
