@@ -64,6 +64,12 @@ abstract class LocationService {
   /// What the phone's permission allows now. Never shows a prompt.
   Future<LocationAccess> access();
 
+  /// The phone's position as it moves, for the "Get there" map: a new one
+  /// only after moving [distanceFilterMetres]. Never asks for permission;
+  /// call [current] first. Listen only while the screen is visible and
+  /// cancel when it is not, so the GPS is off otherwise.
+  Stream<DevicePosition> watch({int distanceFilterMetres = 20});
+
   /// Opens this app's page in the phone's settings.
   Future<void> openSettings();
 }
@@ -136,6 +142,18 @@ class GeolocatorLocationService implements LocationService {
       throw const LocationException(LocationFailure.unavailable);
     }
   }
+
+  @override
+  Stream<DevicePosition> watch({int distanceFilterMetres = 20}) =>
+      Geolocator.getPositionStream(
+        locationSettings: LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: distanceFilterMetres,
+        ),
+      ).map(
+        (position) =>
+            (latitude: position.latitude, longitude: position.longitude),
+      );
 
   @override
   Future<void> openSettings() async {

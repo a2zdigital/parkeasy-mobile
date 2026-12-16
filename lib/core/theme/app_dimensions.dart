@@ -13,6 +13,15 @@ abstract final class AppSpace {
 
 /// Fixed sizes of the layout.
 abstract final class AppSize {
+  /// The number-plate scanner's guide: its share of the screen width and
+  /// its width to height. Wide enough for a one-line plate, tall enough for
+  /// a two-line one.
+  static const double plateGuideWidthFactor = 0.86;
+  static const double plateGuideAspect = 2.6;
+
+  /// Room kept free at the bottom of Explore's list and map while the
+  /// active booking card is pinned over them, so it hides nothing.
+  static const double activeBookingCardReserve = 148;
   static const double screenPadding = 20;
   static const double screenPaddingCompact = 16;
 

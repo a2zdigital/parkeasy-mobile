@@ -7,8 +7,10 @@ import 'package:app/core/config/app_config.dart';
 import 'package:app/core/files/located_photo.dart';
 import 'package:app/core/files/picked_file.dart';
 import 'package:app/core/location/location_service.dart';
+import 'package:app/core/maps/directions.dart';
 import 'package:app/core/maps/location_picker.dart';
 import 'package:app/core/maps/marker_map.dart';
+import 'package:app/core/maps/route_map.dart';
 import 'package:app/core/payment/checkout_launcher.dart';
 import 'package:app/core/platform/external_link_opener.dart';
 import 'package:app/core/platform/secure_screen.dart';
@@ -187,7 +189,30 @@ class FakeHttpAdapter implements HttpClientAdapter {
     }
   }
 
+  /// The bookings the active-booking card on Explore finds, by API status.
+  /// Its requests (a small `per_page`) never take an answer queued or
+  /// stubbed for the Bookings tab.
+  List<Map<String, dynamic>> activeBookings = [];
+
   Future<ResponseBody> _answer(RequestOptions options) async {
+    if (options.method == 'GET' &&
+        options.path == '/bookings' &&
+        options.queryParameters.containsKey('per_page')) {
+      final status = options.queryParameters['filter[status]'];
+      return ResponseBody.fromString(
+        jsonEncode({
+          'data': [
+            for (final booking in activeBookings)
+              if (booking['status'] == status) booking,
+          ],
+          'meta': {'per_page': 10, 'next_cursor': null, 'has_more': false},
+        }),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
     final forPath = _byPath[options.path];
     if (forPath != null && forPath.isNotEmpty) {
       final answer = forPath.removeAt(0);
@@ -478,6 +503,20 @@ class FakeLocationService implements LocationService {
   @override
   Future<LocationAccess> access() async => permission;
 
+  /// The moving position: add to it to move the phone. Listened to only
+  /// while the "Get there" map is open.
+  final StreamController<DevicePosition> moves =
+      StreamController<DevicePosition>.broadcast();
+  int? lastDistanceFilter;
+
+  Future<void> close() => moves.close();
+
+  @override
+  Stream<DevicePosition> watch({int distanceFilterMetres = 20}) {
+    lastDistanceFilter = distanceFilterMetres;
+    return moves.stream;
+  }
+
   @override
   Future<void> openSettings() async => settingsOpened++;
 }
@@ -623,6 +662,9 @@ class FakeMarkerMapView implements MarkerMapView {
 
   MapPoint? lastCenter;
   List<MapPin> lastPins = const [];
+
+  /// The room kept free at the bottom in the last build.
+  double lastBottomPadding = 0;
   ValueChanged<MapBox>? _onIdle;
 
   /// The map stops on [box].
@@ -637,8 +679,10 @@ class FakeMarkerMapView implements MarkerMapView {
     required ValueChanged<MapBox> onIdle,
     required ValueChanged<String> onPinTap,
     required VoidCallback onMapTap,
+    double bottomPadding = 0,
   }) {
     lastCenter = center;
+    lastBottomPadding = bottomPadding;
     lastPins = pins;
     _onIdle = onIdle;
     return GestureDetector(
@@ -657,6 +701,42 @@ class FakeMarkerMapView implements MarkerMapView {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Turn-by-turn navigation: records where it was sent.
+class FakeDirections implements DirectionsLauncher {
+  bool opens = true;
+  final List<({MapPoint to, bool twoWheeler})> sent = [];
+
+  @override
+  Future<bool> navigate(MapPoint to, {required bool twoWheeler}) async {
+    sent.add((to: to, twoWheeler: twoWheeler));
+    return opens;
+  }
+}
+
+/// The "Get there" map: a plain surface listing what it would draw.
+class FakeRouteMapView implements RouteMapView {
+  static const surface = ValueKey('fake-route-map');
+
+  List<RoutePlace> lastPlaces = const [];
+  MapPoint? lastMe;
+  MapPoint? lastDestination;
+
+  @override
+  Widget build({
+    required List<RoutePlace> places,
+    required MapPoint destination,
+    required MapPoint? me,
+  }) {
+    lastPlaces = places;
+    lastMe = me;
+    lastDestination = destination;
+    return Column(
+      key: surface,
+      children: [for (final place in places) Text('pin ${place.title}')],
     );
   }
 }

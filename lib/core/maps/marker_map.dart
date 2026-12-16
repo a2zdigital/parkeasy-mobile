@@ -44,6 +44,7 @@ abstract interface class MarkerMapView {
     required ValueChanged<MapBox> onIdle,
     required ValueChanged<String> onPinTap,
     required VoidCallback onMapTap,
+    double bottomPadding = 0,
   });
 }
 
@@ -63,6 +64,7 @@ class GoogleMarkerMapView implements MarkerMapView {
     required ValueChanged<MapBox> onIdle,
     required ValueChanged<String> onPinTap,
     required VoidCallback onMapTap,
+    double bottomPadding = 0,
   }) => _GoogleMarkerMap(
     center: center,
     zoom: zoom,
@@ -71,6 +73,7 @@ class GoogleMarkerMapView implements MarkerMapView {
     onIdle: onIdle,
     onPinTap: onPinTap,
     onMapTap: onMapTap,
+    bottomPadding: bottomPadding,
   );
 }
 
@@ -83,8 +86,11 @@ class _GoogleMarkerMap extends StatefulWidget {
     required this.onIdle,
     required this.onPinTap,
     required this.onMapTap,
+    this.bottomPadding = 0,
   });
 
+  /// Keeps the map's own controls and logo clear of what covers its bottom.
+  final double bottomPadding;
   final MapPoint center;
   final double zoom;
   final List<MapPin> pins;
@@ -177,6 +183,7 @@ class _GoogleMarkerMapState extends State<_GoogleMarkerMap> {
       zoom: widget.zoom,
     ),
     markers: _markers,
+    padding: EdgeInsets.only(bottom: widget.bottomPadding),
     rotateGesturesEnabled: false,
     tiltGesturesEnabled: false,
     myLocationButtonEnabled: false,

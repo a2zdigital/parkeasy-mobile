@@ -1,3 +1,4 @@
+import 'package:app/app/branch_reset.dart';
 import 'package:app/app/routes.dart';
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
@@ -142,8 +143,14 @@ class ReviewScreen extends ConsumerWidget {
     ref.listen(provider, (previous, next) {
       final created = next.created;
       if (created != null && previous?.created == null) {
-        // Moves to the booking in the Bookings tab, so going back does not
-        // return to this form.
+        // Moves to the booking in the Bookings tab (back goes to the
+        // Bookings list, never to this form), and marks the Explore tab to
+        // open at Home next time instead of on this finished form.
+        final stale = ref.read(staleBranchesProvider);
+        ref.read(staleBranchesProvider.notifier).state = {
+          ...stale,
+          exploreBranch,
+        };
         context.go(Routes.booking(created.id));
       }
       // The API needs to know how the vehicle is the customer's: ask now,

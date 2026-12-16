@@ -15,6 +15,7 @@ import 'package:app/features/booking/ui/booking_details_screen.dart';
 import 'package:app/features/booking/ui/bookings_screen.dart';
 import 'package:app/features/booking/ui/choose_time_screen.dart';
 import 'package:app/features/booking/ui/choose_vehicle_screen.dart';
+import 'package:app/features/booking/ui/get_there_screen.dart';
 import 'package:app/features/booking/ui/review_screen.dart';
 import 'package:app/features/gate/ui/gate_screen.dart';
 import 'package:app/features/notifications/ui/activity_screen.dart';
@@ -276,6 +277,13 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
+      ),
+      // Full screen over the tabs: the map to a booking's facility, opened
+      // from the booking and from the card on Explore.
+      GoRoute(
+        path: '/get-there/:id',
+        builder: (context, state) =>
+            GetThereScreen(bookingId: state.pathParameters['id']!),
       ),
       // Outside the tabs: opened from Profile and from booking review.
       GoRoute(

@@ -11,6 +11,7 @@ import 'package:app/core/widgets/app_list_row.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/brand_chrome.dart';
 import 'package:app/core/widgets/state_views.dart';
+import 'package:app/features/booking/ui/directions_action.dart';
 import 'package:app/features/booking/ui/rate_booking_card.dart';
 import 'package:app/features/parking_lot/data/models/booking_mode.dart';
 import 'package:app/features/parking_lot/data/models/inventory_pool.dart';
@@ -55,6 +56,15 @@ class ParkingLotScreen extends ConsumerWidget {
       ),
       data: (lot) => AppScaffold(
         title: '',
+        // Turn-by-turn to the entry gate, or the facility's pin.
+        actions: [
+          IconButton(
+            tooltip: l10n.directionsAction,
+            icon: const Icon(Icons.directions_outlined),
+            onPressed: () =>
+                navigateToLot(context, ref, lot, vehicleType: null),
+          ),
+        ],
         hero: PageHero(
           title: lot.name,
           subtitle: '${lot.addressLine}, ${lot.city} ${lot.postalCode}',

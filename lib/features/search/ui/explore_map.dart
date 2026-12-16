@@ -49,7 +49,16 @@ String markerLabel(AppLocalizations l10n, ParkingLotMarker marker) =>
 /// Explore's map: the facilities in view as priced pins, coloured by free
 /// spaces, a legend, what the search found, and the card of a tapped pin.
 class ExploreMap extends ConsumerWidget {
-  const ExploreMap({this.onUseMyLocation, this.locating = false, super.key});
+  const ExploreMap({
+    this.onUseMyLocation,
+    this.locating = false,
+    this.bottomInset = 0,
+    super.key,
+  });
+
+  /// Room covered at the bottom (the active booking card), kept clear of
+  /// the pin card, the location button and the map's own controls.
+  final double bottomInset;
 
   /// "Use my location" on the map: centres it on the phone, asking for the
   /// permission when needed. Hidden when null.
@@ -99,6 +108,7 @@ class ExploreMap extends ConsumerWidget {
                 onIdle: notifier.cameraIdle,
                 onPinTap: notifier.select,
                 onMapTap: notifier.clearSelection,
+                bottomPadding: bottomInset,
               ),
           PositionedDirectional(
             top: AppSpace.sm,
@@ -118,7 +128,7 @@ class ExploreMap extends ConsumerWidget {
           if (selected == null && onUseMyLocation != null)
             PositionedDirectional(
               end: AppSpace.sm,
-              bottom: AppSpace.sm,
+              bottom: AppSpace.sm + bottomInset,
               child: _UseMyLocation(
                 locating: locating,
                 onPressed: onUseMyLocation!,
@@ -128,7 +138,7 @@ class ExploreMap extends ConsumerWidget {
             PositionedDirectional(
               start: AppSpace.sm,
               end: AppSpace.sm,
-              bottom: AppSpace.sm,
+              bottom: AppSpace.sm + bottomInset,
               child: MarkerCard(
                 marker: selected,
                 onClose: notifier.clearSelection,

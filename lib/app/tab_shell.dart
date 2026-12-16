@@ -1,3 +1,6 @@
+import 'package:app/app/branch_reset.dart';
+import 'package:app/core/platform/app_exit.dart';
+import 'package:app/core/providers.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/widgets/brand_chrome.dart';
@@ -21,7 +24,13 @@ class TabItem {
 
 /// The frame of an area of the app: a bottom bar whose destinations each
 /// keep their own history.
-class TabShell extends StatelessWidget {
+///
+/// System back on the first screen of a tab: from any tab but the first
+/// it goes to the first (Home); there, the first press says "Press back
+/// again to exit" and a second within [exitWindow] leaves the app. Pages
+/// inside a tab, sheets and dialogs close first, as go_router pops them
+/// before this page; iOS swipe-back inside a tab is untouched.
+class TabShell extends ConsumerStatefulWidget {
   const TabShell({
     required this.navigationShell,
     required this.items,
@@ -37,63 +46,113 @@ class TabShell extends StatelessWidget {
   /// elsewhere reloads here.
   final void Function(int index)? onSelected;
 
+  static const Duration exitWindow = Duration(seconds: 2);
+
+  @override
+  ConsumerState<TabShell> createState() => _TabShellState();
+}
+
+class _TabShellState extends ConsumerState<TabShell> {
+  DateTime? _lastBack;
+
+  /// Opens tab [index]: at its first screen when it is the current one or
+  /// its history ended in a finished flow.
+  void _goBranch(int index) {
+    final shell = widget.navigationShell;
+    final stale = ref.read(staleBranchesProvider);
+    final reset = index == shell.currentIndex || stale.contains(index);
+    if (stale.contains(index)) {
+      ref.read(staleBranchesProvider.notifier).state = {...stale}
+        ..remove(index);
+    }
+    shell.goBranch(index, initialLocation: reset);
+  }
+
+  void _onBack() {
+    if (widget.navigationShell.currentIndex != 0) {
+      _lastBack = null;
+      _goBranch(0);
+      return;
+    }
+    final now = ref.read(clockProvider)();
+    final last = _lastBack;
+    if (last != null && now.difference(last) <= TabShell.exitWindow) {
+      _lastBack = null;
+      ref.read(appExitProvider)();
+      return;
+    }
+    _lastBack = now;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.pressBackAgainToExit),
+          duration: TabShell.exitWindow,
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final text = context.text;
+    final navigationShell = widget.navigationShell;
 
-    return Scaffold(
-      body: navigationShell,
-      bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: colors.border)),
-        ),
-        child: NavigationBarTheme(
-          data: NavigationBarThemeData(
-            backgroundColor: colors.surface,
-            surfaceTintColor: colors.surface,
-            indicatorColor: colors.primaryContainer,
-            height: AppSize.tabBarHeight,
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            indicatorShape: const StadiumBorder(),
-            labelTextStyle: WidgetStateProperty.resolveWith(
-              (states) => text.label.copyWith(
-                color: states.contains(WidgetState.selected)
-                    ? colors.primary
-                    : colors.textSecondary,
-              ),
-            ),
-            iconTheme: WidgetStateProperty.resolveWith(
-              (states) => IconThemeData(
-                color: states.contains(WidgetState.selected)
-                    ? colors.primary
-                    : colors.textSecondary,
-              ),
-            ),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _onBack();
+      },
+      child: Scaffold(
+        body: navigationShell,
+        bottomNavigationBar: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: colors.border)),
           ),
-          child: NavigationBar(
-            selectedIndex: navigationShell.currentIndex,
-            // Pressing the current tab returns to its first screen.
-            onDestinationSelected: (index) {
-              onSelected?.call(index);
-              navigationShell.goBranch(
-                index,
-                initialLocation: index == navigationShell.currentIndex,
-              );
-            },
-            destinations: [
-              for (final item in items)
-                NavigationDestination(
-                  icon: Badge(
-                    isLabelVisible: (item.badge ?? 0) > 0,
-                    backgroundColor: colors.danger.solid,
-                    textColor: colors.onPrimary,
-                    label: Text('${item.badge}'),
-                    child: Icon(item.icon),
-                  ),
-                  label: item.label,
+          child: NavigationBarTheme(
+            data: NavigationBarThemeData(
+              backgroundColor: colors.surface,
+              surfaceTintColor: colors.surface,
+              indicatorColor: colors.primaryContainer,
+              height: AppSize.tabBarHeight,
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              indicatorShape: const StadiumBorder(),
+              labelTextStyle: WidgetStateProperty.resolveWith(
+                (states) => text.label.copyWith(
+                  color: states.contains(WidgetState.selected)
+                      ? colors.primary
+                      : colors.textSecondary,
                 ),
-            ],
+              ),
+              iconTheme: WidgetStateProperty.resolveWith(
+                (states) => IconThemeData(
+                  color: states.contains(WidgetState.selected)
+                      ? colors.primary
+                      : colors.textSecondary,
+                ),
+              ),
+            ),
+            child: NavigationBar(
+              selectedIndex: navigationShell.currentIndex,
+              // Pressing the current tab returns to its first screen.
+              onDestinationSelected: (index) {
+                widget.onSelected?.call(index);
+                _goBranch(index);
+              },
+              destinations: [
+                for (final item in widget.items)
+                  NavigationDestination(
+                    icon: Badge(
+                      isLabelVisible: (item.badge ?? 0) > 0,
+                      backgroundColor: colors.danger.solid,
+                      textColor: colors.onPrimary,
+                      label: Text('${item.badge}'),
+                      child: Icon(item.icon),
+                    ),
+                    label: item.label,
+                  ),
+              ],
+            ),
           ),
         ),
       ),

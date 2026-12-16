@@ -3,8 +3,11 @@ import 'package:app/core/auth/token_store.dart';
 import 'package:app/core/files/located_photo.dart';
 import 'package:app/core/files/picked_file.dart';
 import 'package:app/core/location/location_service.dart';
+import 'package:app/core/maps/directions.dart';
 import 'package:app/core/maps/location_picker.dart';
 import 'package:app/core/maps/marker_map.dart';
+import 'package:app/core/maps/route_map.dart';
+import 'package:app/core/platform/app_exit.dart';
 import 'package:app/core/platform/external_link_opener.dart';
 import 'package:app/core/platform/secure_screen.dart';
 import 'package:app/core/providers.dart';
@@ -72,6 +75,11 @@ class Harness {
   final FakeLinkOpener links;
 
   final FakeMapView maps = FakeMapView();
+  final FakeRouteMapView routeMap = FakeRouteMapView();
+  final FakeDirections directions = FakeDirections();
+
+  /// How many times the app asked to close itself (double back).
+  int exits = 0;
   final FakeMarkerMapView markerMap = FakeMarkerMapView();
 
   /// Whether this build has a Google Maps key. Set before the app starts.
@@ -119,6 +127,9 @@ class Harness {
     // says otherwise.
     mapViewProvider.overrideWithValue(maps),
     markerMapViewProvider.overrideWithValue(markerMap),
+    routeMapViewProvider.overrideWithValue(routeMap),
+    directionsLauncherProvider.overrideWithValue(directions),
+    appExitProvider.overrideWithValue(() => exits++),
     exploreOnMapProvider.overrideWith((ref) => exploreOnMap),
     // The map searches as soon as it stops, without the pause.
     mapSearchDebounceProvider.overrideWithValue(Duration.zero),

@@ -1,10 +1,6 @@
-import 'dart:io';
-
-import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
+import 'package:app/core/scanning/plate_scan_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
-import 'package:image_picker/image_picker.dart';
 
 /// Reads an Indian number plate with the camera, on the device, and
 /// returns the registration numbers it could be, most likely first.
@@ -23,45 +19,51 @@ final plateReaderProvider = Provider<PlateReader?>(
   (ref) => const CameraPlateReader(),
 );
 
-/// Takes one photo with the phone's camera (image_picker) and reads the
-/// text on it with Google ML Kit, on the device: nothing leaves the phone.
-/// The photo is deleted as soon as it is read. Approved by the technical
-/// lead on 4 December 2026.
+/// Reads the plate live: a full-screen camera viewfinder ([PlateScanScreen])
+/// reads each frame with Google ML Kit on the device, nothing leaves the
+/// phone and no picture is saved. Approved by the technical lead on
+/// 4 December 2026 (ML Kit) and 16 December 2026 (the camera package).
 class CameraPlateReader implements PlateReader {
   const CameraPlateReader();
 
   @override
   Future<List<String>?> read(BuildContext context) async {
-    final XFile? photo;
-    try {
-      photo = await ImagePicker().pickImage(
-        source: ImageSource.camera,
-        maxWidth: 1600,
-        imageQuality: 85,
-        requestFullMetadata: false,
-      );
-    } on PlatformException {
-      // No camera, or the person refused it.
-      return null;
-    }
-    if (photo == null) return null;
+    final plate = await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<String>(builder: (_) => const PlateScanScreen()));
+    return plate == null ? null : [plate];
+  }
+}
 
-    final recognizer = TextRecognizer();
-    try {
-      final recognised = await recognizer.processImage(
-        InputImage.fromFilePath(photo.path),
-      );
-      return PlateNumbers.candidates(recognised.text);
-    } on PlatformException {
+/// Accepts a plate only once the same number has been read in [required]
+/// frames in a row, so one misread frame is never used.
+class PlateStabilizer {
+  PlateStabilizer({this.required = 3});
+
+  final int required;
+  String? _last;
+  int _count = 0;
+
+  /// Takes one frame's candidates (most likely first) and returns the plate
+  /// once it is stable, otherwise null. A frame with no plate breaks the run.
+  String? add(List<String> candidates) {
+    final plate = candidates.firstOrNull;
+    if (plate == null) {
+      reset();
       return null;
-    } finally {
-      await recognizer.close();
-      try {
-        await File(photo.path).delete();
-      } on FileSystemException {
-        // Already gone; the picker keeps nothing else.
-      }
     }
+    if (plate == _last) {
+      _count++;
+    } else {
+      _last = plate;
+      _count = 1;
+    }
+    return _count >= required ? plate : null;
+  }
+
+  void reset() {
+    _last = null;
+    _count = 0;
   }
 }
 
@@ -135,6 +137,20 @@ abstract final class PlateNumbers {
         if (!found.any((other) => other != number && other.contains(number)))
           number,
     ];
+  }
+
+  /// [number] spaced as it is printed: `KA 01 AB 1234`, `22 BH 1234 AB`.
+  static String display(String number) {
+    final match =
+        RegExp(r'^(\d{2})(BH)(\d{4})([A-Z]{1,2})$').firstMatch(number) ??
+        RegExp(
+          r'^([A-Z]{2})(\d{1,2})([A-Z]{0,3})(\d{1,4})$',
+        ).firstMatch(number);
+    if (match == null) return number;
+    return [
+      for (var i = 1; i <= match.groupCount; i++)
+        if (match[i]!.isNotEmpty) match[i]!,
+    ].join(' ');
   }
 
   static String _digits(String text) =>

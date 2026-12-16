@@ -54,6 +54,9 @@ abstract final class Routes {
   /// One of the customer's bookings.
   static String booking(String id) => '$bookings/$id';
 
+  /// The way to a booking's facility on a map, full screen over the tabs.
+  static String getThere(String id) => '/get-there/$id';
+
   /// Paying for a booking online.
   static String pay(String id) => '${booking(id)}/pay';
 

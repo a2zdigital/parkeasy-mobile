@@ -66,11 +66,14 @@ dependencies:
   # in lib/core/platform. Approved by the technical lead on 3 December 2026.
   url_launcher: ^6.3.2
   # Reading a number plate at the gate, only behind CameraPlateReader in
-  # lib/core/scanning: image_picker takes one photo with the phone's camera,
-  # ML Kit reads its text on the device. 0.16.0 is the newest release for
-  # this Flutter (3.35); it needs iOS 15.5. Approved by the technical lead on
-  # 4 December 2026.
+  # lib/core/scanning: the camera package streams the live preview and ML
+  # Kit reads its text on the device. ML Kit 0.16.0 is the newest release
+  # for this Flutter (3.35); it needs iOS 15.5. Approved by the technical
+  # lead on 4 December 2026. camera 0.12.0+1 is the newest release for this
+  # Flutter; approved by the technical lead on 16 December 2026.
+  # image_picker takes the located facility photos (lib/core/files).
   google_mlkit_text_recognition: 0.16.0
+  camera: ^0.12.0+1
   image_picker: ^1.2.2
   # The facility pin map, only behind MapView in lib/core/maps. 2.14.2 is
   # the newest release for this Flutter (3.35). Its client key is injected at

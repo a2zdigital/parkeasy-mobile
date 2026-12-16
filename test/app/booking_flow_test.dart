@@ -322,7 +322,12 @@ void main() {
     await tester.pumpAndSettle();
 
     final initialBookingRequests = h.http.requests
-        .where((request) => request.path == '/bookings')
+        .where(
+          (request) =>
+              request.path == '/bookings' &&
+              // Not the active-booking card on Explore.
+              !request.queryParameters.containsKey('per_page'),
+        )
         .length;
     expect(initialBookingRequests, 3);
 
@@ -332,7 +337,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      h.http.requests.where((request) => request.path == '/bookings').length,
+      h.http.requests
+          .where(
+            (request) =>
+                request.path == '/bookings' &&
+                // Not the active-booking card on Explore.
+                !request.queryParameters.containsKey('per_page'),
+          )
+          .length,
       6,
     );
   });

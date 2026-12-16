@@ -82,7 +82,7 @@ What QR and OTP check-in need, in order:
 | A rate cannot be removed once set, only changed | The API has no call to remove a rate |
 | No facility photos | The API has no image upload |
 | Owner earnings entries show times in India's zone | An entry carries no facility |
-| "Scan number plate" is checked by hand only | `CameraPlateReader` takes a photo and reads it with ML Kit on the device. The plate-number rules are tested; the camera and text recognition themselves cannot run in tests, so they are checked on a phone |
+| "Scan number plate" is checked by hand only | `CameraPlateReader` opens a live viewfinder that reads frames with ML Kit on the device. The plate-number rules, the three-reads-in-a-row rule and the scanner's states are tested with a fake camera; the camera and text recognition themselves cannot run in tests, so they are checked on a phone |
 | The bookings a vehicle number matches are listed in India's time zone | The list the API sends carries no time zone |
 
 ## Later versions
