@@ -81,6 +81,15 @@ abstract class Booking with _$Booking {
 
     /// What the person at the gate noted about a walk-in, if anything.
     String? walkInNote,
+
+    /// The customer's first name, only for the person at the gate (the
+    /// gate's lists and previews); null elsewhere and for walk-ins.
+    String? customerFirstName,
+
+    /// In the gate's lists: what to collect if the car left now (the
+    /// on-site charge plus any overstay); null when nothing is owed or,
+    /// for a walk-in, until it is priced at check-out.
+    @MoneyAmountConverter() Decimal? amountDue,
     required BookingLotRef parkingLot,
     required String vehicleType,
 
@@ -141,6 +150,12 @@ abstract class Booking with _$Booking {
       _$BookingFromJson(json);
 
   Money get total => Money(totalAmount, currency);
+
+  /// [amountDue] as money; null when the gate has nothing to collect.
+  Money? get due => switch (amountDue) {
+    final amount? => Money(amount, currency),
+    null => null,
+  };
 
   /// Parked at the gate without the app; paid at the facility on exit.
   bool get isWalkIn => source == BookingSource.walkIn;

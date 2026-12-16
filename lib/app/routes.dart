@@ -21,8 +21,18 @@ abstract final class Routes {
   /// Everything the person has given the app, read-only.
   static const String profileDetails = '$profile/details';
 
-  /// The gate, for someone an owner made an attendant.
-  static const String gate = '$profile/gate';
+  /// Gate mode: the attendant's own area, for someone an owner made a gate
+  /// attendant (and who is not an owner). Its tabs: the gate itself (scan,
+  /// check in and out), the vehicles inside, the bookings arriving, and a
+  /// short profile.
+  static const String gate = '/gate/scan';
+  static const String gateInside = '/gate/inside';
+  static const String gateArriving = '/gate/arriving';
+  static const String gateProfile = '/gate/profile';
+  static const String gateProfileHelp = '$gateProfile/help';
+
+  /// A location in gate mode.
+  static bool isGateRoute(String location) => location.startsWith('/gate/');
 
   /// The customer's vehicles, and adding one. Adding closes with the saved
   /// vehicle, so the screen that opened it can choose it.
@@ -176,10 +186,17 @@ abstract final class Routes {
   ///
   /// A pure function of its inputs, so the whole access policy of the app
   /// is tested without building a widget.
+  ///
+  /// [gateMode] says whether a signed-in person who is not an owner opens
+  /// into gate mode: true for an attendant (unless they chose the customer
+  /// app), false otherwise, and null while it is still being found out
+  /// (the app then waits on the start-up screen rather than flash the
+  /// customer area).
   static String? redirect(
     SessionState session,
     String location, {
     String? returnTo,
+    bool? gateMode = false,
   }) {
     switch (session) {
       case SessionUnknown() || SessionRestoreFailed():
@@ -214,6 +231,15 @@ abstract final class Routes {
           return _isApplicantPage(location) ? null : owner;
         }
 
+        // Gate mode: the attendant's own area and nothing of the
+        // customer's (no Explore, booking or Activity).
+        if (gateMode ?? false) {
+          return isGateRoute(location) ? null : gate;
+        }
+        if (isGateRoute(location)) {
+          return gateMode == null ? startUp : explore;
+        }
+
         // The application page itself is open to anyone signed in (anyone
         // may apply, and an applicant comes back to see it); the owner
         // modules behind it need the owner role.
@@ -224,6 +250,11 @@ abstract final class Routes {
             location == startUp ||
             location == completeProfile ||
             _signedOut.contains(location);
+        // Not known yet whether this is an attendant: wait where the app
+        // starts instead of opening the customer area.
+        if (gateMode == null && (isOutside || returnTo != null)) {
+          return location == startUp ? null : startUp;
+        }
         // Back to what a guest was doing when sign-in was needed; the
         // router forgets it once used.
         if (returnTo != null &&

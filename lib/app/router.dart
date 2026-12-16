@@ -17,7 +17,11 @@ import 'package:app/features/booking/ui/choose_time_screen.dart';
 import 'package:app/features/booking/ui/choose_vehicle_screen.dart';
 import 'package:app/features/booking/ui/get_there_screen.dart';
 import 'package:app/features/booking/ui/review_screen.dart';
-import 'package:app/features/gate/ui/gate_screen.dart';
+import 'package:app/features/gate/state/gate_mode.dart';
+import 'package:app/features/gate/ui/gate_arriving_screen.dart';
+import 'package:app/features/gate/ui/gate_home_screen.dart';
+import 'package:app/features/gate/ui/gate_inside_screen.dart';
+import 'package:app/features/gate/ui/gate_profile_screen.dart';
 import 'package:app/features/notifications/ui/activity_screen.dart';
 import 'package:app/features/owner/data/models/owner_onboarding.dart';
 import 'package:app/features/owner/ui/amenities_step_screen.dart';
@@ -57,6 +61,7 @@ import 'package:app/features/vehicles/ui/add_vehicle_screen.dart';
 import 'package:app/features/vehicles/ui/my_vehicles_screen.dart';
 import 'package:app/features/vehicles/ui/vehicle_trust.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -84,23 +89,40 @@ final routerProvider = Provider<GoRouter>((ref) {
     })
     ..onDispose(sessionChanged.dispose);
 
+  // Whether an attendant opens into gate mode, read live in the redirect:
+  // found out after sign-in (their facilities) and changed by "Use the
+  // customer app". The router is asked again only once it is known, so a
+  // navigation in flight is never re-run from a stale location.
+  final gateModeChanged = ValueNotifier<int>(0);
+  ref
+    ..listen(gateModeProvider, (previous, next) {
+      if (next != null && next != previous) gateModeChanged.value++;
+    })
+    ..onDispose(gateModeChanged.dispose);
+
   // Where a guest was going when sign-in was needed; used once.
   String? returnTo;
 
   final router = GoRouter(
     initialLocation: Routes.startUp,
-    refreshListenable: sessionChanged,
+    refreshListenable: Listenable.merge([sessionChanged, gateModeChanged]),
     redirect: (context, state) {
       final session = sessionChanged.value;
       final location = state.matchedLocation;
-      final target = Routes.redirect(session, location, returnTo: returnTo);
+      final gateMode = ref.read(gateModeProvider);
+      final target = Routes.redirect(
+        session,
+        location,
+        returnTo: returnTo,
+        gateMode: gateMode,
+      );
       if (session is SignedOut &&
           target == Routes.launch &&
           Routes.isReturnable(location)) {
         // A guest tried to book or open something personal: remember it.
         returnTo = location;
       } else if (session is SignedIn &&
-          (target == returnTo || session.user.isOwner)) {
+          (target == returnTo || session.user.isOwner || (gateMode ?? false))) {
         returnTo = null;
       }
       return target;
@@ -134,7 +156,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         // The phone number travels in memory, never in the location.
         redirect: (context, state) =>
             state.extra is CodeSent ? null : Routes.phone,
-        builder: (context, state) => OtpScreen(sent: state.extra! as CodeSent),
+        // A refresh while leaving (signed in, gate mode being found out)
+        // can rebuild the page without its extra for one frame.
+        builder: (context, state) => switch (state.extra) {
+          final CodeSent sent => OtpScreen(sent: sent),
+          _ => const SizedBox.shrink(),
+        },
       ),
       GoRoute(
         path: Routes.privacyPolicy,
@@ -250,13 +277,65 @@ final routerProvider = Provider<GoRouter>((ref) {
                     builder: (context, state) => const EditProfileScreen(),
                   ),
                   GoRoute(
-                    path: 'gate',
-                    builder: (context, state) => const GateScreen(),
-                  ),
-                  GoRoute(
                     path: 'details',
                     builder: (context, state) => const MyDetailsScreen(),
                   ),
+                  GoRoute(
+                    path: 'help',
+                    builder: (context, state) => const HelpScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'new',
+                        builder: (context, state) => const NewTicketScreen(),
+                      ),
+                      GoRoute(
+                        path: ':ticketId',
+                        builder: (context, state) =>
+                            TicketScreen(id: state.pathParameters['ticketId']!),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+      // Gate mode, for gate attendants (Routes.isGateRoute).
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            AttendantShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.gate,
+                builder: (context, state) => const GateHomeScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.gateInside,
+                builder: (context, state) => const GateInsideScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.gateArriving,
+                builder: (context, state) => const GateArrivingScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.gateProfile,
+                builder: (context, state) => const GateProfileScreen(),
+                routes: [
                   GoRoute(
                     path: 'help',
                     builder: (context, state) => const HelpScreen(),

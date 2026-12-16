@@ -106,11 +106,14 @@ void main() {
 
     expect(find.text('Explore'), findsWidgets);
     expect(harness.tokens.registrationIntent, isNull);
-    expect(harness.http.requests.map((request) => request.path).take(3), [
-      '/auth/otp/request',
-      '/auth/otp/verify',
-      '/me',
-    ]);
+    // Whether the person works a gate is asked in the background.
+    expect(
+      harness.http.requests
+          .map((request) => request.path)
+          .where((path) => path != '/gate/facilities')
+          .take(3),
+      ['/auth/otp/request', '/auth/otp/verify', '/me'],
+    );
     final profileRequest = harness.http.requests.singleWhere(
       (request) => request.path == '/me',
     );

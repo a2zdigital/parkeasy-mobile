@@ -70,6 +70,15 @@ abstract final class AppSize {
 
   static const double touchTarget = 48;
   static const double primaryButtonHeight = 52;
+
+  /// The gate's big scan actions: easy to hit with a glove, one-handed.
+  static const double gateActionHeight = 72;
+
+  /// The widest the gate's facility chip grows in the top bar.
+  static const double gateFacilityChipMaxWidth = 160;
+
+  /// The success or failure mark on the gate's result card.
+  static const double gateResultIcon = 56;
   static const double controlHeight = 48;
   static const double inputHeight = 52;
   static const double icon = 24;
@@ -174,6 +183,10 @@ abstract final class AppMotion {
   static const Duration fast = Duration(milliseconds: 100);
   static const Duration base = Duration(milliseconds: 200);
   static const Duration slow = Duration(milliseconds: 300);
+
+  /// After a check-in or check-out, how long the result stays before the
+  /// gate is ready for the next car.
+  static const Duration gateReady = Duration(milliseconds: 1500);
 
   /// The delay between items of a list that arrive one after another.
   static const Duration stagger = Duration(milliseconds: 40);

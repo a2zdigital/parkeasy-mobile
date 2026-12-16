@@ -14,6 +14,7 @@ import 'package:app/core/providers.dart';
 import 'package:app/core/push/push_messaging.dart';
 import 'package:app/core/scanning/plate_reader.dart';
 import 'package:app/core/scanning/qr_scanner.dart';
+import 'package:app/features/gate/data/gate_preferences.dart';
 import 'package:app/features/owner/state/aadhaar_digilocker_notifier.dart';
 import 'package:app/features/search/state/map_search_notifier.dart';
 import 'package:dio/dio.dart';
@@ -60,6 +61,9 @@ class Harness {
     };
     // Booking review lists the customer's vehicles; none by default.
     http.stubs['/vehicles'] = {'data': <Object?>[]};
+    // Whether the person is a gate attendant is asked at sign-in; most
+    // people are not.
+    http.stubs['/gate/facilities'] = {'data': <Object?>[]};
   }
 
   final FakeHttpAdapter http;
@@ -73,6 +77,11 @@ class Harness {
   final FakeQrScanner scanner;
   final FakeSecureScreen secureScreen;
   final FakeLinkOpener links;
+
+  /// What gate mode remembers on the phone (customer app chosen,
+  /// facility chosen).
+  final InMemoryGatePreferencesStore gatePreferences =
+      InMemoryGatePreferencesStore();
 
   final FakeMapView maps = FakeMapView();
   final FakeRouteMapView routeMap = FakeRouteMapView();
@@ -105,6 +114,7 @@ class Harness {
   late final List<Override> overrides = [
     appConfigProvider.overrideWithValue(testConfig),
     tokenStoreProvider.overrideWithValue(tokens),
+    gatePreferencesStoreProvider.overrideWithValue(gatePreferences),
     clockProvider.overrideWithValue(() => now),
     filePickerServiceProvider.overrideWithValue(files),
     cameraServiceProvider.overrideWithValue(camera),

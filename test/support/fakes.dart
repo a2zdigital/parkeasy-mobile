@@ -17,6 +17,7 @@ import 'package:app/core/platform/secure_screen.dart';
 import 'package:app/core/push/push_messaging.dart';
 import 'package:app/core/scanning/plate_reader.dart';
 import 'package:app/core/scanning/qr_scanner.dart';
+import 'package:app/features/gate/data/gate_preferences.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
@@ -739,4 +740,27 @@ class FakeRouteMapView implements RouteMapView {
       children: [for (final place in places) Text('pin ${place.title}')],
     );
   }
+}
+
+/// Gate mode's remembered choices, in memory.
+class InMemoryGatePreferencesStore implements GatePreferencesStore {
+  final Map<String, bool> prefersCustomerApp = {};
+  final Map<String, String> facilityIds = {};
+
+  @override
+  Future<bool> readPrefersCustomerApp(String userId) async =>
+      prefersCustomerApp[userId] ?? false;
+
+  @override
+  Future<void> writePrefersCustomerApp(
+    String userId, {
+    required bool value,
+  }) async => prefersCustomerApp[userId] = value;
+
+  @override
+  Future<String?> readFacilityId(String userId) async => facilityIds[userId];
+
+  @override
+  Future<void> writeFacilityId(String userId, String facilityId) async =>
+      facilityIds[userId] = facilityId;
 }

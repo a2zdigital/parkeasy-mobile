@@ -1,6 +1,7 @@
 import 'package:app/core/api/api_client.dart';
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
+import 'package:app/core/api/pagination.dart';
 import 'package:app/core/providers.dart';
 import 'package:app/features/auth/state/session_controller.dart';
 import 'package:app/features/auth/state/session_state.dart';
@@ -156,6 +157,44 @@ class GateRepository {
       ),
     ),
   );
+
+  /// Finds the booking a code, pass or vehicle number would check in, with
+  /// the customer's first name; changes nothing. The check-in window is
+  /// checked only by [checkIn].
+  Future<Booking> verifyCheckIn(GateCredential credential) async =>
+      Booking.fromJson(
+        ApiClient.object(
+          await _api.post('/gate/check-in/verify', body: credential.toJson()),
+        ),
+      );
+
+  /// The vehicles parked now at [lotId], app bookings and walk-ins,
+  /// longest parked first; [search] is part of a number plate.
+  Future<CursorPage<Booking>> parked(
+    String lotId, {
+    String? search,
+    String? cursor,
+  }) async => CursorPage.fromJson(
+    await _api.get(
+      '/gate/facilities/$lotId/parked',
+      query: {
+        if (search != null && search.isNotEmpty) 'search': search,
+        'cursor': cursor,
+      },
+    ),
+    Booking.fromJson,
+  );
+
+  /// Confirmed bookings at [lotId] starting within the next two hours (or
+  /// started and not ended), soonest first.
+  Future<CursorPage<Booking>> arriving(String lotId, {String? cursor}) async =>
+      CursorPage.fromJson(
+        await _api.get(
+          '/gate/facilities/$lotId/arriving',
+          query: {'cursor': cursor},
+        ),
+        Booking.fromJson,
+      );
 
   /// Finds the parked booking for a code or vehicle number; changes nothing.
   Future<Booking> verifyCheckOut(GateCredential credential) async =>

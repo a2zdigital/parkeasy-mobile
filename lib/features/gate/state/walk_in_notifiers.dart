@@ -5,6 +5,7 @@ import 'package:app/features/booking/data/models/booking.dart';
 import 'package:app/features/gate/data/occupancy.dart';
 import 'package:app/features/gate/data/walk_in_receipt.dart';
 import 'package:app/features/gate/data/walk_in_repository.dart';
+import 'package:app/features/gate/state/gate_lists.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// How full one facility is now. Refreshed by invalidating it: pull to
@@ -140,7 +141,8 @@ class ParkWalkInNotifier
       _keyFor = null;
       ref
         ..invalidate(occupancyProvider(arg))
-        ..invalidate(parkedWalkInsProvider(arg));
+        ..invalidate(parkedWalkInsProvider(arg))
+        ..invalidate(insideListProvider);
       state = ParkWalkInState(parked: booking);
     } on ApiException catch (failure) {
       // A refusal is final for this key; only a transient failure keeps it.
@@ -223,6 +225,7 @@ class WalkInCheckOutNotifier
   void _refreshLists() {
     ref
       ..invalidate(occupancyProvider(arg.lotId))
-      ..invalidate(parkedWalkInsProvider(arg.lotId));
+      ..invalidate(parkedWalkInsProvider(arg.lotId))
+      ..invalidate(insideListProvider);
   }
 }

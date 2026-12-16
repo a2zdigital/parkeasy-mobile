@@ -253,7 +253,7 @@ void main() {
     expect(listed.queryParameters['filter[source]'], 'walk_in');
   });
 
-  testWidgets('an attendant sees occupancy and parks walk-ins at the gate', (
+  testWidgets('an attendant parks a walk-in from the gate and sees occupancy', (
     tester,
   ) async {
     final h = Harness(token: validToken());
@@ -262,26 +262,26 @@ void main() {
         {'id': facilityId, 'name': 'MG Road Metro Parking'},
       ],
     };
+    h.http.stubs['/gate/facilities/$facilityId/parked'] = pageJson(const []);
     h.http.stubs['$lot/occupancy'] = occupancyJson(capacity: 20, parkedApp: 4);
     await start(tester, h, roles: const ['customer']);
-    await tester.tap(find.text('Profile'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Gate check-in'));
-    await tester.pumpAndSettle();
 
-    // Always one tap away, in the top bar.
-    await tester.tap(find.text('Walk-in'));
+    // Gate mode opens on the gate, with Walk-in floating over it.
+    expect(find.text('Ready for the next car'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FloatingActionButton, 'Walk-in'));
     await tester.pumpAndSettle();
     expect(inSheet(find.text('Car · 16 free')), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
-    await tester.dragUntilVisible(
-      find.text('Occupancy now'),
-      find.byType(Scrollable).first,
-      const Offset(0, -200),
-    );
-    expect(find.text('Walk-ins and occupancy'), findsOneWidget);
+    await tester.tap(find.text('Inside'));
+    await tester.pumpAndSettle();
+    expect(find.text('Occupancy now'), findsOneWidget);
     expect(find.text('16'), findsOneWidget);
+    // Walk-in is there on Inside too.
+    expect(
+      find.widgetWithText(FloatingActionButton, 'Walk-in'),
+      findsOneWidget,
+    );
   });
 }

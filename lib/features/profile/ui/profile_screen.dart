@@ -10,6 +10,7 @@ import 'package:app/features/auth/state/phone_number.dart';
 import 'package:app/features/auth/state/session_controller.dart';
 import 'package:app/features/auth/state/session_state.dart';
 import 'package:app/features/gate/data/gate_repository.dart';
+import 'package:app/features/gate/state/gate_mode.dart';
 import 'package:app/features/profile/ui/close_account_sheet.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -108,13 +109,16 @@ class ProfileScreen extends ConsumerWidget {
                     subtitle: l10n.profileVehiclesHint,
                     onTap: () => context.push(Routes.vehicles),
                   ),
-                // Only for someone an owner made a gate attendant.
+                // Only for a gate attendant who chose the customer app:
+                // the way back to gate mode.
                 if (!user.isOwner && hasGate)
                   AppListRow(
                     icon: Icons.qr_code_scanner,
-                    title: l10n.profileGate,
-                    subtitle: l10n.profileGateHint,
-                    onTap: () => context.push(Routes.gate),
+                    title: l10n.profileBackToGate,
+                    subtitle: l10n.profileBackToGateHint,
+                    onTap: () => ref
+                        .read(prefersCustomerAppProvider.notifier)
+                        .choose(customerApp: false),
                   ),
                 if (user.isOwner)
                   AppListRow(

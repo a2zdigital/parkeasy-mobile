@@ -5,6 +5,7 @@ import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/widgets/brand_chrome.dart';
 import 'package:app/features/booking/state/bookings_notifier.dart';
+import 'package:app/features/gate/state/gate_lists.dart';
 import 'package:app/features/notifications/state/notifications_notifier.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -222,6 +223,40 @@ class OwnerShell extends StatelessWidget {
             label: l10n.ownerTabEarnings,
           ),
           TabItem(icon: Icons.notifications_outlined, label: l10n.tabActivity),
+          TabItem(icon: Icons.person_outline, label: l10n.tabProfile),
+        ],
+      ),
+    );
+  }
+}
+
+/// Gate mode, for gate attendants: the gate itself, the vehicles inside,
+/// the bookings arriving, and a short profile. Its own destinations, never
+/// squeezed into the customer's or the owner's tabs.
+class AttendantShell extends ConsumerWidget {
+  const AttendantShell({required this.navigationShell, super.key});
+
+  final StatefulNavigationShell navigationShell;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+
+    return BrandChrome(
+      child: TabShell(
+        navigationShell: navigationShell,
+        // Cars come and go all the time: read the lists again on opening.
+        onSelected: (index) {
+          if (index == 1) ref.invalidate(insideListProvider);
+          if (index == 2) ref.invalidate(arrivingListProvider);
+        },
+        items: [
+          TabItem(icon: Icons.qr_code_scanner, label: l10n.attendantTabGate),
+          TabItem(
+            icon: Icons.local_parking_outlined,
+            label: l10n.attendantTabInside,
+          ),
+          TabItem(icon: Icons.schedule, label: l10n.attendantTabArriving),
           TabItem(icon: Icons.person_outline, label: l10n.tabProfile),
         ],
       ),
