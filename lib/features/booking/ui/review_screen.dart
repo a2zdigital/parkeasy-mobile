@@ -10,11 +10,11 @@ import 'package:app/core/widgets/app_banner.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_card.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
+import 'package:app/core/widgets/submit_error_banner.dart';
 import 'package:app/features/booking/data/models/payment_mode.dart';
 import 'package:app/features/booking/state/booking_draft.dart';
 import 'package:app/features/booking/state/create_booking_notifier.dart';
 import 'package:app/features/booking/ui/price_breakdown.dart';
-import 'package:app/features/booking/ui/vehicle_picker_section.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -67,45 +67,65 @@ class ReviewScreen extends ConsumerWidget {
   };
 
   /// The next step for a refusal about the chosen vehicle: confirm how it
-  /// is yours (then book again), add a vehicle, or manage vehicles. A
-  /// vehicle already booked at that time is handled with the time.
+  /// is yours (then book again), or go back and choose another vehicle.
   TextAction? _vehicleAction(
     BuildContext context,
     WidgetRef ref,
     ApiException failure,
   ) {
     final l10n = context.l10n;
-    Future<void> open(String route) async {
-      await context.push<Object?>(route);
-      ref.invalidate(bookingVehiclesProvider);
-    }
-
     switch (failure.code) {
       case ApiErrorCode.vehicleRelationshipRequired:
-        final vehicles = ref.read(bookingVehiclesProvider).valueOrNull;
-        final vehicle = ref
-            .read(createBookingProvider(draft))
-            .chosenVehicle(vehicles ?? const []);
-        if (vehicle == null) return null;
         return TextAction(
           label: l10n.reviewConfirmVehicle,
-          onPressed: () => open(Routes.vehicleConfirm(vehicle.id)),
+          onPressed: () async {
+            await context.push<Object?>(
+              Routes.vehicleConfirm(draft.vehicle.id),
+            );
+            ref.invalidate(bookingVehiclesProvider);
+          },
         );
-      case ApiErrorCode.vehicleNotVerified:
-        return TextAction(
-          label: l10n.vehiclesAdd,
-          onPressed: () => open(Routes.vehiclesAdd),
-        );
-      case ApiErrorCode.vehicleBlocked ||
+      case ApiErrorCode.vehicleNotVerified ||
+          ApiErrorCode.vehicleNotFound ||
+          ApiErrorCode.vehicleBlocked ||
           ApiErrorCode.vehicleLinkSuspended ||
-          ApiErrorCode.vehicleRcNotVerified:
+          ApiErrorCode.vehicleRcNotVerified ||
+          ApiErrorCode.vehicleTypeNotSupported ||
+          ApiErrorCode.vehicleTypeMismatch ||
+          ApiErrorCode.vehicleTooLargeForSpace ||
+          ApiErrorCode.vehicleAlreadyBooked:
         return TextAction(
-          label: l10n.reviewManageVehicles,
-          onPressed: () => open(Routes.vehicles),
+          label: l10n.reviewChangeVehicle,
+          onPressed: () {
+            ref.invalidate(bookingVehiclesProvider);
+            context.go(Routes.chooseVehicle(draft.lot.id));
+          },
         );
       default:
         return null;
     }
+  }
+
+  /// Every next step for [failure], in order.
+  List<Widget> _actions(
+    BuildContext context,
+    WidgetRef ref,
+    ApiException failure,
+  ) {
+    final l10n = context.l10n;
+    return [
+      ?_vehicleAction(context, ref, failure),
+      if (failure.code == ApiErrorCode.tooManyUnpaidBookings)
+        TextAction(
+          label: l10n.reviewOpenBookings,
+          onPressed: () => context.go(Routes.bookings),
+        ),
+      if (_needsNewChoice(failure))
+        TextAction(
+          label: l10n.actionBackToTime,
+          onPressed: () => context.pop(),
+        ),
+    ];
   }
 
   @override
@@ -146,7 +166,10 @@ class ReviewScreen extends ConsumerWidget {
               children: [
                 Text(draft.lot.name, style: text.h3),
                 const Gap.md(),
-                _Row(l10n.reviewVehicle, draft.vehicleTypeName),
+                _Row(
+                  l10n.reviewVehicle,
+                  '${draft.vehicle.registrationNumber} · ${draft.vehicleTypeName}',
+                ),
                 const Gap.sm(),
                 _Row(
                   l10n.reviewArrive,
@@ -168,7 +191,6 @@ class ReviewScreen extends ConsumerWidget {
               ],
             ),
           ),
-          VehiclePickerSection(draft: draft),
           const Gap.md(),
           PriceBreakdown(
             lines: quote.lines,
@@ -201,38 +223,28 @@ class ReviewScreen extends ConsumerWidget {
             ),
             null => l10n.reviewCancelNote,
           }, style: text.bodySmall.copyWith(color: colors.textSecondary)),
-          if (failure != null) ...[
-            const Gap.md(),
-            AppBanner(
-              tone: StatusTone.danger,
-              message: _failureText(l10n, failure),
-            ),
-            if (_vehicleAction(context, ref, failure) case final action?)
-              Align(alignment: AlignmentDirectional.centerStart, child: action),
-            if (failure.code == ApiErrorCode.tooManyUnpaidBookings)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextAction(
-                  label: l10n.reviewOpenBookings,
-                  onPressed: () => context.go(Routes.bookings),
-                ),
-              ),
-            if (_needsNewChoice(failure))
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextAction(
-                  label: l10n.actionBackToTime,
-                  onPressed: () => context.pop(),
-                ),
-              ),
-          ],
           const Gap.lg(),
         ],
       ),
-      bottom: PrimaryButton(
-        label: l10n.reviewBook,
-        isLoading: state.isSubmitting,
-        onPressed: notifier.submit,
+      // A refusal shows directly above the button that was pressed, so
+      // it is never below the fold.
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (failure != null) ...[
+            SubmitErrorBanner(
+              message: _failureText(l10n, failure),
+              actions: _actions(context, ref, failure),
+            ),
+            const Gap.sm(),
+          ],
+          PrimaryButton(
+            label: l10n.reviewBook,
+            isLoading: state.isSubmitting,
+            onPressed: notifier.submit,
+          ),
+        ],
       ),
     );
   }

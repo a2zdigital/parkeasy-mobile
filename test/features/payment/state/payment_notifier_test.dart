@@ -2,7 +2,6 @@ import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/config/app_config.dart';
 import 'package:app/core/payment/checkout_launcher.dart';
 import 'package:app/core/providers.dart';
-import 'package:app/features/booking/state/create_booking_notifier.dart';
 import 'package:app/features/payment/data/models/checkout_details.dart';
 import 'package:app/features/payment/data/models/payment_order.dart';
 import 'package:app/features/payment/state/payment_notifier.dart';

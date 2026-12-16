@@ -63,6 +63,9 @@ abstract class Vehicle with _$Vehicle {
 
     /// The customer may report that someone else added this vehicle.
     @Default(false) bool canReportMisuse,
+
+    /// The last RC owner-name check; null until one ran.
+    OwnerCheck? ownerCheck,
   }) = _Vehicle;
 
   factory Vehicle.fromJson(Map<String, dynamic> json) =>
@@ -79,6 +82,41 @@ abstract class Vehicle with _$Vehicle {
     final parts = [maker, model].nonNulls.where((p) => p.trim().isNotEmpty);
     return parts.isEmpty ? null : parts.join(' ');
   }
+}
+
+/// The result of matching the RC owner's name with the customer's name.
+@freezed
+abstract class OwnerCheck with _$OwnerCheck {
+  const factory OwnerCheck({
+    @JsonKey(unknownEnumValue: OwnerCheckResult.unknown)
+    required OwnerCheckResult result,
+
+    /// The account name the RC owner's name was compared with.
+    String? comparedWith,
+
+    /// Whether a recent RTO answer was reused or the RTO was asked.
+    @JsonKey(unknownEnumValue: OwnerCheckSource.unknown)
+    OwnerCheckSource? source,
+  }) = _OwnerCheck;
+
+  factory OwnerCheck.fromJson(Map<String, dynamic> json) =>
+      _$OwnerCheckFromJson(json);
+}
+
+enum OwnerCheckResult {
+  @JsonValue('matched')
+  matched,
+  @JsonValue('not_matched')
+  notMatched,
+  unknown,
+}
+
+enum OwnerCheckSource {
+  @JsonValue('recent_answer')
+  recentAnswer,
+  @JsonValue('rto')
+  rto,
+  unknown,
 }
 
 /// How a customer is connected to a vehicle they added.

@@ -1,3 +1,4 @@
+import 'package:app/app/routes.dart';
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -11,6 +12,8 @@ import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/app_text_field.dart';
 import 'package:app/core/widgets/state_views.dart';
 import 'package:app/core/widgets/status_chip.dart';
+import 'package:app/features/auth/state/session_controller.dart';
+import 'package:app/features/auth/state/session_state.dart';
 import 'package:app/features/vehicles/data/models/vehicle.dart';
 import 'package:app/features/vehicles/state/vehicle_trust_notifier.dart';
 import 'package:app/l10n/l10n.dart';
@@ -184,6 +187,19 @@ class VehicleConfirmPanel extends ConsumerWidget {
     final state = ref.watch(provider);
     final notifier = ref.read(provider.notifier);
     final failure = state.failure;
+    final session = ref.watch(sessionControllerProvider);
+    final profileName = session is SignedIn ? session.user.name?.trim() : null;
+    final placeholderName = isPlaceholderName(profileName);
+
+    Future<void> updateName() async {
+      await context.push<void>(Routes.vehiclesProfileName);
+      notifier.startOver();
+    }
+
+    final updateNameAction = TextAction(
+      label: l10n.vehicleUpdateName,
+      onPressed: state.isBusy ? null : updateName,
+    );
 
     final children = <Widget>[];
     switch (state.step) {
@@ -193,6 +209,21 @@ class VehicleConfirmPanel extends ConsumerWidget {
             l10n.vehicleConfirmBody(registrationNumber),
             style: text.body.copyWith(color: colors.textSecondary),
           ),
+          const Gap.sm(),
+          if (placeholderName) ...[
+            AppBanner(
+              tone: StatusTone.warning,
+              message: l10n.vehicleConfirmNamePlaceholder,
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: updateNameAction,
+            ),
+          ] else
+            Text(
+              l10n.vehicleConfirmComparesName(profileName ?? ''),
+              style: text.bodySmall.copyWith(color: colors.textSecondary),
+            ),
           const Gap.lg(),
           _Choice(
             title: l10n.vehicleConfirmMine,
@@ -221,15 +252,27 @@ class VehicleConfirmPanel extends ConsumerWidget {
             ),
           ],
         ]);
+      case ConfirmStep.notMatched:
+        final comparedWith = state.ownerCheck?.comparedWith;
+        children.addAll([
+          AppBanner(
+            tone: StatusTone.info,
+            message: state.alreadyChecked
+                ? l10n.errVehicleOwnerAlreadyChecked
+                : comparedWith != null && comparedWith.isNotEmpty
+                ? l10n.vehicleOwnerNotMatchedName(comparedWith)
+                : l10n.vehicleOwnerNotMatched,
+          ),
+          const Gap.lg(),
+          PrimaryButton(
+            label: l10n.vehicleTellUsHow,
+            onPressed: notifier.notMine,
+          ),
+          const Gap.sm(),
+          SecondaryButton(label: l10n.vehicleUpdateName, onPressed: updateName),
+        ]);
       case ConfirmStep.relationship:
         children.addAll([
-          if (state.ownerNotMatched) ...[
-            AppBanner(
-              tone: StatusTone.info,
-              message: l10n.vehicleOwnerNotMatched,
-            ),
-            const Gap.md(),
-          ],
           Semantics(
             header: true,
             child: Text(l10n.vehicleRelationshipTitle, style: text.h3),
@@ -244,14 +287,13 @@ class VehicleConfirmPanel extends ConsumerWidget {
             const Gap.sm(),
           ],
           if (state.isBusy) const LinearProgressIndicator(),
-          if (!state.ownerNotMatched)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextAction(
-                label: l10n.actionBack,
-                onPressed: state.isBusy ? null : notifier.back,
-              ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextAction(
+              label: l10n.actionBack,
+              onPressed: state.isBusy ? null : notifier.back,
             ),
+          ),
         ]);
       case ConfirmStep.done:
         children.addAll([
@@ -281,6 +323,15 @@ class VehicleConfirmPanel extends ConsumerWidget {
         if (failure != null) ...[
           const Gap.md(),
           AppBanner(tone: StatusTone.danger, message: l10n.describe(failure)),
+          if (failure.code == ApiErrorCode.providerCheckInProgress &&
+              state.step == ConfirmStep.ask)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextAction(
+                label: l10n.actionTryAgain,
+                onPressed: state.isBusy ? null : notifier.checkOwner,
+              ),
+            ),
         ],
         if (state.step != ConfirmStep.done) ...[
           const Gap.sm(),

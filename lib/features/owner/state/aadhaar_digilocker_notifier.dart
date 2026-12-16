@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
+import 'package:app/core/api/idempotent_attempt.dart';
 import 'package:app/core/platform/external_link_opener.dart';
+import 'package:app/core/providers.dart';
 import 'package:app/features/owner/data/models/digilocker_check.dart';
 import 'package:app/features/owner/data/models/digilocker_start.dart';
 import 'package:app/features/owner/data/owner_repository.dart';
@@ -124,6 +126,12 @@ class AadhaarDigilockerNotifier
   String? _verificationId;
   bool _disposed = false;
 
+  /// Starting a check is billed: one key per attempt, reused on a retry.
+  late final IdempotentAttempt _attempt = IdempotentAttempt(
+    newKey: ref.read(idempotencyKeyFactoryProvider),
+    wait: ref.read(retryDelayProvider),
+  );
+
   /// Each round of checking has a number; a newer round ends an older one.
   int _round = 0;
 
@@ -161,7 +169,10 @@ class AadhaarDigilockerNotifier
 
     final DigilockerStart reply;
     try {
-      reply = await ref.read(ownerRepositoryProvider).startAadhaarDigilocker();
+      final repository = ref.read(ownerRepositoryProvider);
+      reply = await _attempt.run(
+        (key) => repository.startAadhaarDigilocker(idempotencyKey: key),
+      );
     } on ApiException catch (failure) {
       _set(AadhaarDigilockerState(consent: state.consent, failure: failure));
       return;

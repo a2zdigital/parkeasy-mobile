@@ -265,6 +265,14 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
               tone: StatusTone.danger,
               message: _failureText(l10n, failure),
             ),
+            if (failure.code == ApiErrorCode.providerCheckInProgress)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextAction(
+                  label: l10n.actionTryAgain,
+                  onPressed: saving ? null : _save,
+                ),
+              ),
           ],
           const Gap.lg(),
         ],

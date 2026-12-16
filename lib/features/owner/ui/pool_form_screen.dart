@@ -1,14 +1,13 @@
 import 'package:app/app/routes.dart';
 import 'package:app/core/api/api_exception.dart';
-import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
-import 'package:app/core/widgets/app_banner.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_card.dart';
 import 'package:app/core/widgets/app_filter_chip.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/app_text_field.dart';
+import 'package:app/core/widgets/submit_error_banner.dart';
 import 'package:app/features/owner/state/owner_facility_notifier.dart';
 import 'package:app/features/owner/ui/facility_form_screen.dart';
 import 'package:app/features/parking_lot/data/models/allocation_mode.dart';
@@ -366,14 +365,11 @@ class _PoolFormScreenState extends ConsumerState<PoolFormScreen> {
           ),
           if (formError != null) ...[
             const Gap.sm(),
-            AppBanner(tone: StatusTone.danger, message: formError),
+            SubmitErrorBanner(message: formError),
           ],
           if (failure != null) ...[
             const Gap.sm(),
-            AppBanner(
-              tone: StatusTone.danger,
-              message: facilityFailureText(l10n, failure),
-            ),
+            SubmitErrorBanner(message: facilityFailureText(l10n, failure)),
           ],
           ...configuredList,
         ],

@@ -50,7 +50,7 @@ void main() {
     );
 
     // Booking needs an account.
-    await tester.tap(find.widgetWithText(PrimaryButton, 'Choose time'));
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Book'));
     await tester.pumpAndSettle();
     expect(find.text('Log in'), findsOneWidget);
 
@@ -63,14 +63,20 @@ void main() {
     await tester.tap(find.widgetWithText(PrimaryButton, 'Send code'));
     await tester.pumpAndSettle();
 
-    h.http
-      ..respond(200, sessionJson())
-      ..respond(200, quoteJson())
-      ..respond(200, availabilityJson());
+    h.http.stubs['/vehicles'] = {
+      'data': [vehicleJson()],
+    };
+    h.http.respond(200, sessionJson());
     await tester.enterText(find.byType(TextField), '123456');
     await tester.pumpAndSettle();
 
-    // Straight back to choosing a time at the same facility.
+    // Straight back to booking at the same facility: the vehicle first.
+    expect(find.text('Which vehicle?'), findsOneWidget);
+    h.http
+      ..respond(200, quoteJson())
+      ..respond(200, availabilityJson());
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Continue'));
+    await tester.pumpAndSettle();
     expect(find.text('Choose time'), findsWidgets);
     expect(find.widgetWithText(PrimaryButton, 'Continue'), findsOneWidget);
   });

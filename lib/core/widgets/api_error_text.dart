@@ -37,6 +37,8 @@ extension ApiErrorText on AppLocalizations {
     ApiErrorCode.vehicleBookingNotFound => errVehicleBookingNotFound,
     ApiErrorCode.vehicleHasSeveralBookings => errVehicleHasSeveralBookings,
     ApiErrorCode.vehicleRelationshipFixed => errVehicleRelationshipFixed,
+    ApiErrorCode.vehicleOwnerAlreadyChecked => errVehicleOwnerAlreadyChecked,
+    ApiErrorCode.providerCheckInProgress => errProviderCheckInProgress,
     ApiErrorCode.misuseReportNotAllowed => errMisuseReportNotAllowed,
     ApiErrorCode.vehicleNoOtherAccounts => errVehicleNoOtherAccounts,
     ApiErrorCode.vehicleLinkRemoved => errVehicleLinkRemoved,

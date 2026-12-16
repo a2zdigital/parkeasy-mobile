@@ -99,7 +99,13 @@ class _AddVehicleScreenState extends ConsumerState<AddVehicleScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Gap.md(),
-          AppBanner(tone: StatusTone.success, message: l10n.addVehicleSaved),
+          AppBanner(
+            tone: StatusTone.success,
+            // Matched with a recent RTO answer: the owner straight away.
+            message: saved.isConfirmedOwner
+                ? l10n.addVehicleSavedOwner
+                : l10n.addVehicleSaved,
+          ),
           const Gap.md(),
           VehicleCard(
             vehicle: saved,
@@ -211,13 +217,21 @@ class _AddVehicleScreenState extends ConsumerState<AddVehicleScreen> {
               tone: StatusTone.danger,
               message: _failureText(l10n, failure),
             ),
+            if (failure.code == ApiErrorCode.providerCheckInProgress)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextAction(
+                  label: l10n.actionTryAgain,
+                  onPressed: state.isChecking ? null : _submit,
+                ),
+              ),
           ],
         ],
       );
       bottom = PrimaryButton(
         label: l10n.addVehicleCheck,
         isLoading: state.isChecking,
-        onPressed: _submit,
+        onPressed: state.isChecking ? null : _submit,
       );
     }
 

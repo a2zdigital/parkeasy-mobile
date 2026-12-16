@@ -34,18 +34,30 @@ void main() {
     expect(confirm().outcome, ConfirmOutcome.owner);
   });
 
-  test('a name that does not match asks for the relationship', () async {
+  test('a name that does not match offers the relationship', () async {
     h.http.respond(200, {
       'data': vehicleJson(
         relationship: null,
         ownerNameMatched: false,
         relationshipRequired: true,
+        ownerCheck: {
+          'result': 'not_matched',
+          'compared_with': 'Asha',
+          'source': 'rto',
+        },
       ),
     });
 
     await confirming().checkOwner();
-    expect(confirm().step, ConfirmStep.relationship);
+    expect(confirm().step, ConfirmStep.notMatched);
     expect(confirm().ownerNotMatched, isTrue);
+    expect(confirm().ownerCheck?.comparedWith, 'Asha');
+
+    confirming().notMine();
+    expect(confirm().step, ConfirmStep.relationship);
+    confirming().back();
+    expect(confirm().step, ConfirmStep.notMatched);
+    confirming().notMine();
 
     h.http.respond(200, {
       'data': vehicleJson(relationship: 'family', ownerNameMatched: false),
@@ -54,6 +66,14 @@ void main() {
     expect(h.http.lastBody, {'relationship': 'family'});
     expect(confirm().step, ConfirmStep.done);
     expect(confirm().outcome, ConfirmOutcome.relationship);
+  });
+
+  test('already checked offers the same two ways, without a check', () async {
+    h.http.respond(409, apiError('VEHICLE_OWNER_ALREADY_CHECKED'));
+    await confirming().checkOwner();
+    expect(confirm().step, ConfirmStep.notMatched);
+    expect(confirm().alreadyChecked, isTrue);
+    expect(confirm().failure, isNull);
   });
 
   test('"No" chooses a relationship; a refusal can be retried', () async {

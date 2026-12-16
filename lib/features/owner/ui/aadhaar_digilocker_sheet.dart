@@ -1,3 +1,4 @@
+import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/config/app_identity.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
@@ -95,6 +96,14 @@ class _AadhaarDigilockerSheetState
         if (failure != null) ...[
           const Gap.sm(),
           AppBanner(tone: StatusTone.danger, message: l10n.describe(failure)),
+          if (failure.code == ApiErrorCode.providerCheckInProgress)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextAction(
+                label: l10n.actionTryAgain,
+                onPressed: starting ? null : notifier.start,
+              ),
+            ),
         ],
         const Gap.lg(),
         PrimaryButton(

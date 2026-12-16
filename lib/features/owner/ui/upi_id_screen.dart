@@ -219,6 +219,14 @@ class _UpiIdScreenState extends ConsumerState<UpiIdScreen> {
             onSubmitted: (_) => _save(),
           ),
           if (failureBanner != null) ...[const Gap.sm(), failureBanner],
+          if (failure?.code == ApiErrorCode.providerCheckInProgress)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextAction(
+                label: l10n.actionTryAgain,
+                onPressed: busy != null ? null : _save,
+              ),
+            ),
           if (upiId != null && busy != UpiIdAction.saving) ...[
             const Gap.sm(),
             Wrap(

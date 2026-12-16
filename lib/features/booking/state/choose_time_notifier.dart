@@ -11,8 +11,11 @@ import 'package:app/features/parking_lot/data/models/parking_lot.dart';
 import 'package:app/features/parking_lot/state/parking_lot_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// A facility, and the vehicle type of the vehicle chosen for the booking.
+typedef ChooseTimeArgs = ({String lotId, String vehicleType});
+
 final chooseTimeProvider = AsyncNotifierProvider.autoDispose
-    .family<ChooseTimeNotifier, ChooseTimeState, String>(
+    .family<ChooseTimeNotifier, ChooseTimeState, ChooseTimeArgs>(
       ChooseTimeNotifier.new,
     );
 
@@ -50,7 +53,8 @@ class ChooseTimeState {
 
   final ParkingLot lot;
 
-  /// A vehicle-type code the facility has spaces for.
+  /// The vehicle-type code of the chosen vehicle. Fixed: it comes from
+  /// the vehicle, never a separate choice.
   final String vehicleType;
 
   /// UTC instants.
@@ -59,24 +63,23 @@ class ChooseTimeState {
   final Pricing pricing;
 
   ChooseTimeState _with({
-    String? vehicleType,
     DateTime? startAt,
     DateTime? endAt,
     Pricing? pricing,
   }) => ChooseTimeState(
     lot: lot,
-    vehicleType: vehicleType ?? this.vehicleType,
+    vehicleType: vehicleType,
     startAt: startAt ?? this.startAt,
     endAt: endAt ?? this.endAt,
     pricing: pricing ?? this.pricing,
   );
 }
 
-/// The customer's choice of vehicle type and window for one facility,
+/// The customer's window for one facility and the chosen vehicle's type,
 /// with the API's price and availability for it. The app calculates
 /// neither; it asks again whenever the choice changes.
 class ChooseTimeNotifier
-    extends AutoDisposeFamilyAsyncNotifier<ChooseTimeState, String> {
+    extends AutoDisposeFamilyAsyncNotifier<ChooseTimeState, ChooseTimeArgs> {
   static const Duration defaultStay = Duration(hours: 2);
   static const Duration minimumStay = Duration(hours: 1);
 
@@ -84,13 +87,13 @@ class ChooseTimeNotifier
   int _generation = 0;
 
   @override
-  Future<ChooseTimeState> build(String arg) async {
-    final lot = await ref.watch(parkingLotProvider(arg).future);
+  Future<ChooseTimeState> build(ChooseTimeArgs arg) async {
+    final lot = await ref.watch(parkingLotProvider(arg.lotId).future);
     final start = _nextHalfHour(ref.read(clockProvider)(), lot.timezone);
 
     final initial = ChooseTimeState(
       lot: lot,
-      vehicleType: lot.pools.isEmpty ? '' : lot.pools.first.vehicleType.code,
+      vehicleType: arg.vehicleType,
       startAt: start,
       endAt: start.add(defaultStay),
       pricing: const PricingLoading(),
@@ -98,9 +101,6 @@ class ChooseTimeNotifier
     unawaited(Future.microtask(_price));
     return initial;
   }
-
-  void setVehicleType(String code) =>
-      _change((s) => s._with(vehicleType: code));
 
   /// Moves the arrival and keeps the length of the stay.
   void setStart(DateTime startAt) => _change((s) {

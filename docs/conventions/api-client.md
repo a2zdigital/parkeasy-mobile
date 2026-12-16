@@ -73,12 +73,14 @@ The customer bookings list refreshes from the API when the app returns to the fo
 
 ## Idempotency
 
-`POST /bookings` and `POST /bookings/{id}/payment-orders` need an `Idempotency-Key`.
+`POST /bookings` and `POST /bookings/{id}/payment-orders` need an `Idempotency-Key`. Paid provider checks send one too (optional on the API today, required later): `POST /vehicles`, `POST /vehicles/{id}/owner-check`, `PUT /owner/bank-account`, `PUT /owner/upi-id`, `POST /owner/upi-id/verify`, `POST /owner/gst-registrations` and `POST /owner/application/aadhaar-digilocker`. Their notifiers use `IdempotentAttempt` (`lib/core/api`), with keys from `idempotencyKeyFactoryProvider` in `lib/core/providers.dart`.
 
 1. Generate a UUID when the user presses the button.
 2. Reuse **the same key** for every retry of that press: timeout, lost network, app resumed.
 3. A new press after a definite answer gets a new key.
 4. `REQUEST_IN_PROGRESS` means the first attempt is still running: wait and retry with the same key.
+5. `PROVIDER_CHECK_IN_PROGRESS` means the same paid check is running: `IdempotentAttempt` sends it again once after 5 seconds with the same key; if it is still running, the screen shows it with "Try again", which keeps the key.
+6. A button that sends one of these requests is disabled while it is out, and its notifier ignores a second call, so a double tap sends one request.
 
 ## Retries
 

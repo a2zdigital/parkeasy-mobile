@@ -299,7 +299,7 @@ void main() {
     expect(inHeader('MG Road Metro Parking'), findsNothing);
     expect(find.text('MG Road Metro Parking'), findsOneWidget);
     expect(
-      find.widgetWithText(PrimaryButton, 'Choose time').hitTestable(),
+      find.widgetWithText(PrimaryButton, 'Book').hitTestable(),
       findsOneWidget,
     );
   });

@@ -38,7 +38,10 @@ void main() {
     h.http
       ..respond(200, quote ?? quoteJson())
       ..respond(200, availabilityJson());
-    await tester.tap(find.widgetWithText(PrimaryButton, 'Choose time'));
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Book'));
+    await tester.pumpAndSettle();
+    // The vehicle comes first; the only one is already chosen.
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Continue'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(PrimaryButton, 'Continue'));
     await tester.pumpAndSettle();

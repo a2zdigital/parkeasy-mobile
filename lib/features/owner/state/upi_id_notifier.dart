@@ -1,5 +1,7 @@
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
+import 'package:app/core/api/idempotent_attempt.dart';
+import 'package:app/core/providers.dart';
 import 'package:app/features/owner/data/models/owner_upi_id.dart';
 import 'package:app/features/owner/data/owner_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,19 +35,50 @@ class UpiIdNotifier extends AutoDisposeAsyncNotifier<UpiIdState> {
 
   static bool isValid(String upiId) => format.hasMatch(upiId.trim());
 
+  /// Saving and checking are billed: one key per attempt, reused on a
+  /// retry of the same action.
+  late final IdempotentAttempt _attempt = IdempotentAttempt(
+    newKey: ref.read(idempotencyKeyFactoryProvider),
+    wait: ref.read(retryDelayProvider),
+  );
+  Object? _sent;
+
   @override
   Future<UpiIdState> build() async =>
       UpiIdState(upiId: await ref.watch(ownerRepositoryProvider).upiId());
 
   /// True when the API saved the UPI ID, whatever the check found.
-  Future<bool> save(String upiId) => _run(
-    UpiIdAction.saving,
-    (repository) => repository.saveUpiId(upiId.trim()),
-  );
+  Future<bool> save(String upiId) {
+    final trimmed = upiId.trim();
+    return _keyed(
+      UpiIdAction.saving,
+      (UpiIdAction.saving, trimmed),
+      (repository, key) => repository.saveUpiId(trimmed, idempotencyKey: key),
+    );
+  }
 
   /// True when the API checked the UPI ID again.
-  Future<bool> verify() =>
-      _run(UpiIdAction.verifying, (repository) => repository.verifyUpiId());
+  Future<bool> verify() => _keyed(
+    UpiIdAction.verifying,
+    UpiIdAction.verifying,
+    (repository, key) => repository.verifyUpiId(idempotencyKey: key),
+  );
+
+  /// Runs a billed check with this attempt's key. [request] names what is
+  /// sent: another request gets a new key.
+  Future<bool> _keyed(
+    UpiIdAction action,
+    Object request,
+    Future<OwnerUpiId> Function(OwnerRepository repository, String key) call,
+  ) {
+    if (state.valueOrNull?.isBusy ?? true) return Future.value(false);
+    if (request != _sent) _attempt.reset();
+    _sent = request;
+    return _run(
+      action,
+      (repository) => _attempt.run((key) => call(repository, key)),
+    );
+  }
 
   /// Asks our team to check the UPI ID; true when the request was made.
   Future<bool> askStaff() => _run(

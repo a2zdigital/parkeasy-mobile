@@ -88,6 +88,10 @@ class Harness {
 
   /// How many times the DigiLocker check waited between two questions.
   int digilockerWaits = 0;
+
+  /// The waits before a request was sent again, such as the one retry
+  /// after `PROVIDER_CHECK_IN_PROGRESS`. Never in real time.
+  final List<Duration> retryWaits = [];
   DateTime now;
 
   late final List<Override> overrides = [
@@ -106,6 +110,9 @@ class Harness {
     // The DigiLocker check never waits in real time.
     digilockerPollDelayProvider.overrideWithValue(
       (_) async => digilockerWaits++,
+    ),
+    retryDelayProvider.overrideWithValue(
+      (delay) async => retryWaits.add(delay),
     ),
     // Never reach the OpenStreetMap tile servers from tests.
     // The map is drawn by a stand-in; a key is "configured" unless a test
@@ -613,8 +620,10 @@ Map<String, dynamic> vehicleJson({
   bool relationshipRequired = false,
   String linkStatus = 'active',
   bool canReportMisuse = false,
+  Map<String, Object?>? ownerCheck,
 }) => {
   'id': id,
+  'owner_check': ownerCheck,
   'rc_verified': rcVerified,
   'blocked': blocked,
   'relationship': relationship,

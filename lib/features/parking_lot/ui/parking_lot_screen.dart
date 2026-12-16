@@ -64,7 +64,7 @@ class ParkingLotScreen extends ConsumerWidget {
             ? null
             : PrimaryButton(
                 label: l10n.lotChooseTime,
-                onPressed: () => context.push(Routes.chooseTime(lot.id)),
+                onPressed: () => context.push(Routes.chooseVehicle(lot.id)),
               ),
       ),
     );

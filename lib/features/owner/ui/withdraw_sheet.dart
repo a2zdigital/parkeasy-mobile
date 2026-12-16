@@ -12,6 +12,7 @@ import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_segmented_control.dart';
 import 'package:app/core/widgets/app_text_field.dart';
 import 'package:app/core/widgets/confirm_dialog.dart';
+import 'package:app/core/widgets/submit_error_banner.dart';
 import 'package:app/features/owner/data/models/owner_bank_account.dart';
 import 'package:app/features/owner/data/models/owner_payout.dart';
 import 'package:app/features/owner/data/models/owner_upi_id.dart';
@@ -222,10 +223,7 @@ class _WithdrawSheetState extends ConsumerState<_WithdrawSheet> {
               const Gap.md(),
             ],
             if (failure != null) ...[
-              AppBanner(
-                tone: StatusTone.danger,
-                message: _failure(l10n, failure),
-              ),
+              SubmitErrorBanner(message: _failure(l10n, failure)),
               const Gap.md(),
             ],
             if (loadError != null)

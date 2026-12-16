@@ -11,6 +11,7 @@ import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/app_text_field.dart';
 import 'package:app/features/owner/data/models/gst_registration.dart';
 import 'package:app/features/owner/data/owner_repository.dart';
+import 'package:app/features/owner/state/gst_registration_notifier.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -55,6 +56,9 @@ class _GstStepState extends ConsumerState<GstStep> {
   String? _error;
   String? _gstinError;
 
+  /// The last failure was `PROVIDER_CHECK_IN_PROGRESS`: offer "Try again".
+  bool _canRetry = false;
+
   @override
   void dispose() {
     _gstin.dispose();
@@ -62,11 +66,13 @@ class _GstStepState extends ConsumerState<GstStep> {
   }
 
   Future<void> _submit() async {
+    if (_busy) return;
     final l10n = context.l10n;
     final gstin = _gstin.text.trim().toUpperCase();
     final problem = gstinProblem(gstin);
     setState(() {
       _error = null;
+      _canRetry = false;
       _gstinError = problem == null
           ? null
           : gstinProblemText(l10n, problem, gstin.length);
@@ -74,8 +80,10 @@ class _GstStepState extends ConsumerState<GstStep> {
     if (_gstinError != null) return;
     setState(() => _busy = true);
     try {
-      await ref.read(ownerRepositoryProvider).addGstRegistration(gstin: gstin);
-      if (!mounted) return;
+      final added = await ref
+          .read(addGstRegistrationProvider.notifier)
+          .add(gstin);
+      if (!mounted || added == null) return;
       _gstin.clear();
       setState(() {
         _busy = false;
@@ -88,6 +96,7 @@ class _GstStepState extends ConsumerState<GstStep> {
         _busy = false;
         _gstinError = failure.fieldErrors['gstin']?.firstOrNull;
         _error = _gstinError == null ? l10n.describe(failure) : null;
+        _canRetry = failure.code == ApiErrorCode.providerCheckInProgress;
       });
     }
   }
@@ -158,6 +167,14 @@ class _GstStepState extends ConsumerState<GstStep> {
           if (_error != null) ...[
             const Gap.sm(),
             AppBanner(tone: StatusTone.danger, message: _error!),
+            if (_canRetry)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextAction(
+                  label: l10n.actionTryAgain,
+                  onPressed: _busy ? null : _submit,
+                ),
+              ),
           ],
           const Gap.sm(),
           SecondaryButton(

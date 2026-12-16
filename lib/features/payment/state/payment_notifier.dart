@@ -8,7 +8,6 @@ import 'package:app/features/auth/state/session_state.dart';
 import 'package:app/features/booking/data/models/booking_status.dart';
 import 'package:app/features/booking/state/booking_details_notifier.dart';
 import 'package:app/features/booking/state/bookings_notifier.dart';
-import 'package:app/features/booking/state/create_booking_notifier.dart';
 import 'package:app/features/payment/data/models/booking_payment.dart';
 import 'package:app/features/payment/data/models/checkout_details.dart';
 import 'package:app/features/payment/data/models/payment_order.dart';

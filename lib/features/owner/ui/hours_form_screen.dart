@@ -1,12 +1,11 @@
 import 'package:app/core/api/api_exception.dart';
-import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/time/facility_time.dart';
-import 'package:app/core/widgets/app_banner.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_list_row.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
+import 'package:app/core/widgets/submit_error_banner.dart';
 import 'package:app/features/owner/data/models/operating_hour_input.dart';
 import 'package:app/features/owner/state/owner_facility_notifier.dart';
 import 'package:app/features/owner/ui/facility_form_screen.dart';
@@ -196,10 +195,7 @@ class _HoursFormScreenState extends ConsumerState<HoursFormScreen> {
           ),
           const Gap.md(),
           if (failure != null)
-            AppBanner(
-              tone: StatusTone.danger,
-              message: facilityFailureText(l10n, failure),
-            ),
+            SubmitErrorBanner(message: facilityFailureText(l10n, failure)),
           const Gap.lg(),
         ],
       ),

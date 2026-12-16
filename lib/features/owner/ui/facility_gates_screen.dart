@@ -3,10 +3,8 @@ import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
 import 'package:app/core/files/located_photo.dart';
 import 'package:app/core/maps/location_picker.dart';
-import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
-import 'package:app/core/widgets/app_banner.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_card.dart';
 import 'package:app/core/widgets/app_filter_chip.dart';
@@ -14,6 +12,7 @@ import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/app_text_field.dart';
 import 'package:app/core/widgets/confirm_dialog.dart';
 import 'package:app/core/widgets/state_views.dart';
+import 'package:app/core/widgets/submit_error_banner.dart';
 import 'package:app/features/owner/data/models/owner_parking_lot.dart';
 import 'package:app/features/owner/data/models/setup_progress.dart';
 import 'package:app/features/owner/state/facility_setup_notifiers.dart';
@@ -115,10 +114,7 @@ class FacilityGatesScreen extends ConsumerWidget {
             ),
             if (state.failure case final failure?) ...[
               const Gap.md(),
-              AppBanner(
-                tone: StatusTone.danger,
-                message: gateFailureText(l10n, failure),
-              ),
+              SubmitErrorBanner(message: gateFailureText(l10n, failure)),
             ],
             const Gap.md(),
             if (state.gates.isEmpty)
@@ -560,8 +556,7 @@ class _GateFormState extends ConsumerState<_GateForm> {
           ),
           if (failure != null) ...[
             const Gap.md(),
-            AppBanner(
-              tone: StatusTone.danger,
+            SubmitErrorBanner(
               message:
                   failure.code == ApiErrorCode.validationFailed &&
                       failure.message != null

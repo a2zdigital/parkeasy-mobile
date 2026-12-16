@@ -94,15 +94,17 @@ class OwnerRepository {
 
   /// Starts a DigiLocker check of the owner's Aadhaar. Sent only after the
   /// owner agreed to it; the server records the consent.
-  Future<DigilockerStart> startAadhaarDigilocker() async =>
-      DigilockerStart.fromJson(
-        ApiClient.object(
-          await _api.post(
-            '/owner/application/aadhaar-digilocker',
-            body: {'consent': true},
-          ),
-        ),
-      );
+  Future<DigilockerStart> startAadhaarDigilocker({
+    String? idempotencyKey,
+  }) async => DigilockerStart.fromJson(
+    ApiClient.object(
+      await _api.post(
+        '/owner/application/aadhaar-digilocker',
+        body: {'consent': true},
+        idempotencyKey: idempotencyKey,
+      ),
+    ),
+  );
 
   /// Where the DigiLocker check [verificationId] stands.
   Future<DigilockerCheck> aadhaarDigilockerStatus(
@@ -177,6 +179,7 @@ class OwnerRepository {
     required String accountNumber,
     required String accountNumberConfirmation,
     required String ifsc,
+    String? idempotencyKey,
   }) async => OwnerBankAccount.fromJson(
     ApiClient.object(
       await _api.put(
@@ -187,6 +190,7 @@ class OwnerRepository {
           'account_number_confirmation': accountNumberConfirmation,
           'ifsc': ifsc,
         },
+        idempotencyKey: idempotencyKey,
       ),
     ),
   );
@@ -210,15 +214,28 @@ class OwnerRepository {
 
   /// Gives or replaces the UPI ID. The API checks it live, by sending a
   /// small amount to it, before answering; the status says what it found.
-  Future<OwnerUpiId> saveUpiId(String upiId) async => OwnerUpiId.fromJson(
-    ApiClient.object(await _api.put('/owner/upi-id', body: {'upi_id': upiId})),
-  );
+  Future<OwnerUpiId> saveUpiId(String upiId, {String? idempotencyKey}) async =>
+      OwnerUpiId.fromJson(
+        ApiClient.object(
+          await _api.put(
+            '/owner/upi-id',
+            body: {'upi_id': upiId},
+            idempotencyKey: idempotencyKey,
+          ),
+        ),
+      );
 
   /// Checks the UPI ID on file again. Refused with UPI_ID_NOT_FOUND when
   /// there is none.
-  Future<OwnerUpiId> verifyUpiId() async => OwnerUpiId.fromJson(
-    ApiClient.object(await _api.post('/owner/upi-id/verify')),
-  );
+  Future<OwnerUpiId> verifyUpiId({String? idempotencyKey}) async =>
+      OwnerUpiId.fromJson(
+        ApiClient.object(
+          await _api.post(
+            '/owner/upi-id/verify',
+            idempotencyKey: idempotencyKey,
+          ),
+        ),
+      );
 
   /// Asks our team to check the UPI ID. Refused like
   /// [requestBankAccountReview], with `UPI_ID_NOT_FOUND` when there is none.
@@ -406,12 +423,18 @@ class OwnerRepository {
 
   /// Only the GSTIN is needed: the API compares the business name with the
   /// GST records itself.
-  Future<GstRegistration> addGstRegistration({required String gstin}) async =>
-      GstRegistration.fromJson(
-        ApiClient.object(
-          await _api.post('/owner/gst-registrations', body: {'gstin': gstin}),
-        ),
-      );
+  Future<GstRegistration> addGstRegistration({
+    required String gstin,
+    String? idempotencyKey,
+  }) async => GstRegistration.fromJson(
+    ApiClient.object(
+      await _api.post(
+        '/owner/gst-registrations',
+        body: {'gstin': gstin},
+        idempotencyKey: idempotencyKey,
+      ),
+    ),
+  );
 
   // Addresses --------------------------------------------------------------
 

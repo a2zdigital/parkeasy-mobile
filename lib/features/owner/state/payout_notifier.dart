@@ -1,6 +1,6 @@
 import 'package:app/core/api/api_exception.dart';
 import 'package:app/core/money/money.dart';
-import 'package:app/features/booking/state/create_booking_notifier.dart';
+import 'package:app/core/providers.dart';
 import 'package:app/features/owner/data/models/owner_payout.dart';
 import 'package:app/features/owner/data/owner_repository.dart';
 import 'package:app/features/owner/state/owner_lists.dart';

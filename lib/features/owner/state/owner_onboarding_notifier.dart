@@ -1,9 +1,9 @@
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
+import 'package:app/core/providers.dart';
 import 'package:app/core/validation/identity_numbers.dart';
 import 'package:app/features/auth/state/session_controller.dart';
 import 'package:app/features/auth/state/session_state.dart';
-import 'package:app/features/booking/state/create_booking_notifier.dart';
 import 'package:app/features/owner/data/models/gst_registration.dart';
 import 'package:app/features/owner/data/models/owner_bank_account.dart';
 import 'package:app/features/owner/data/models/owner_document.dart';

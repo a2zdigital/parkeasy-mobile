@@ -29,6 +29,10 @@ abstract final class Routes {
   static const String vehicles = '/vehicles';
   static const String vehiclesAdd = '$vehicles/add';
 
+  /// The profile name, edited from "Is this your vehicle?" so the RC owner's
+  /// name can match it. Outside the tabs, so it opens over any screen.
+  static const String vehiclesProfileName = '$vehicles/your-name';
+
   /// "Is this your vehicle?" for one vehicle; closes with true once
   /// answered. Opened from booking review.
   static String vehicleConfirm(String id) => '$vehicles/$id/confirm';
@@ -36,7 +40,12 @@ abstract final class Routes {
   /// A facility's details. The ID is the public, opaque one.
   static String parkingLot(String id) => '$explore/lots/$id';
 
-  /// Choosing a vehicle type and a window at a facility.
+  /// The first step of booking at a facility: which vehicle. Its type
+  /// decides the spaces and the price.
+  static String chooseVehicle(String id) => '${parkingLot(id)}/vehicle';
+
+  /// Choosing a window at a facility for the chosen vehicle, which travels
+  /// in memory.
   static String chooseTime(String id) => '${parkingLot(id)}/time';
 
   /// Reviewing the choice before booking. The choice travels in memory.

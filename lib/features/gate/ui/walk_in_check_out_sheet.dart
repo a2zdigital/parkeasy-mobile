@@ -1,15 +1,14 @@
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
 import 'package:app/core/money/money_format.dart';
-import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/time/facility_time.dart';
 import 'package:app/core/widgets/api_error_text.dart';
-import 'package:app/core/widgets/app_banner.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_card.dart';
 import 'package:app/core/widgets/app_segmented_control.dart';
+import 'package:app/core/widgets/submit_error_banner.dart';
 import 'package:app/features/booking/data/models/booking.dart';
 import 'package:app/features/gate/data/walk_in_receipt.dart';
 import 'package:app/features/gate/state/walk_in_notifiers.dart';
@@ -84,10 +83,7 @@ class WalkInCheckOutSheet extends ConsumerWidget {
             ),
             if (failure != null) ...[
               const Gap.md(),
-              AppBanner(
-                tone: StatusTone.danger,
-                message: _failureText(l10n, failure),
-              ),
+              SubmitErrorBanner(message: _failureText(l10n, failure)),
             ],
             const Gap.lg(),
             if (state.isStale)

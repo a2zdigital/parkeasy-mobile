@@ -14,6 +14,7 @@ import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/app_text_field.dart';
 import 'package:app/core/widgets/secure_area.dart';
 import 'package:app/core/widgets/state_views.dart';
+import 'package:app/core/widgets/submit_error_banner.dart';
 import 'package:app/features/owner/data/models/gst_registration.dart';
 import 'package:app/features/owner/data/models/owner_onboarding.dart';
 import 'package:app/features/owner/data/models/verification_status.dart';
@@ -501,7 +502,7 @@ class _FormState extends ConsumerState<_Form> {
           ),
           if (failure != null) ...[
             const Gap.md(),
-            AppBanner(tone: StatusTone.danger, message: l10n.describe(failure)),
+            SubmitErrorBanner(message: l10n.describe(failure)),
           ],
           const Gap.xl(),
         ],

@@ -1,5 +1,7 @@
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
+import 'package:app/core/api/idempotent_attempt.dart';
+import 'package:app/core/providers.dart';
 import 'package:app/features/owner/data/models/owner_bank_account.dart';
 import 'package:app/features/owner/data/owner_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,6 +33,13 @@ class BankAccountState {
 /// The bank account the owner is paid to. Saving it asks the API, which
 /// checks it with the bank network; the result is its status.
 class BankAccountNotifier extends AutoDisposeAsyncNotifier<BankAccountState> {
+  /// The bank check is billed: one key per attempt, reused on a retry.
+  late final IdempotentAttempt _attempt = IdempotentAttempt(
+    newKey: ref.read(idempotencyKeyFactoryProvider),
+    wait: ref.read(retryDelayProvider),
+  );
+  Object? _sent;
+
   @override
   Future<BankAccountState> build() async => BankAccountState(
     account: await ref.watch(ownerRepositoryProvider).bankAccount(),
@@ -49,15 +58,26 @@ class BankAccountNotifier extends AutoDisposeAsyncNotifier<BankAccountState> {
     state = AsyncData(
       BankAccountState(account: current.account, isSaving: true),
     );
+    final details = (
+      holderName.trim(),
+      accountNumber,
+      accountNumberConfirmation,
+      ifsc.trim().toUpperCase(),
+    );
+    // Different details are a different request: a new key.
+    if (details != _sent) _attempt.reset();
+    _sent = details;
     try {
-      final account = await ref
-          .read(ownerRepositoryProvider)
-          .saveBankAccount(
-            holderName: holderName.trim(),
-            accountNumber: accountNumber,
-            accountNumberConfirmation: accountNumberConfirmation,
-            ifsc: ifsc.trim().toUpperCase(),
-          );
+      final repository = ref.read(ownerRepositoryProvider);
+      final account = await _attempt.run(
+        (key) => repository.saveBankAccount(
+          holderName: details.$1,
+          accountNumber: details.$2,
+          accountNumberConfirmation: details.$3,
+          ifsc: details.$4,
+          idempotencyKey: key,
+        ),
+      );
       state = AsyncData(BankAccountState(account: account));
       return true;
     } on ApiException catch (failure) {

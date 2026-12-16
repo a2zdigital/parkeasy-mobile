@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:app/app/app.dart';
 import 'package:app/core/widgets/app_buttons.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -110,6 +113,8 @@ void main() {
       ),
       findsOneWidget,
     );
+    await tester.tap(find.text('Tell us how you use it'));
+    await tester.pumpAndSettle();
 
     h.http.respond(200, {
       'data': vehicleJson(relationship: 'family', ownerNameMatched: false),
@@ -234,6 +239,240 @@ void main() {
     );
   });
 
+  group('the RC owner-name check', () {
+    Future<Harness> atQuestion(
+      WidgetTester tester, {
+      String? name = 'Asha',
+    }) async {
+      final h = Harness(
+        token: validToken(),
+        now: DateTime.utc(2026, 11, 2, 4, 17),
+      );
+      h.http.stubs['/parking-lots'] = searchJson([summaryJson()]);
+      h.http.stubs[lotPath] = lotJson();
+      h.http.respond(200, {'data': userJson(name: name)});
+      await tester.pumpWidget(
+        ProviderScope(overrides: h.overrides, child: const App()),
+      );
+      await tester.pumpAndSettle();
+      h.http.stubs['/vehicles'] = {
+        'data': [asking()],
+      };
+      await openVehicles(tester);
+      await tester.tap(find.widgetWithText(TextAction, 'Confirm'));
+      await tester.pumpAndSettle();
+      return h;
+    }
+
+    List<RequestOptions> ownerChecks(Harness h) => [
+      for (final r in h.http.requests)
+        if (r.path == '/vehicles/$vehicleId/owner-check') r,
+    ];
+
+    testWidgets('shows the profile name it compares with', (tester) async {
+      await atQuestion(tester);
+      expect(
+        find.text(
+          "We compare the owner's name on the RC with your profile name: 'Asha'.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Update your name'), findsNothing);
+    });
+
+    testWidgets('a placeholder profile name is suggested to be updated', (
+      tester,
+    ) async {
+      await atQuestion(tester, name: 'Customer');
+      expect(
+        find.text(
+          "Your profile doesn't have your real name yet. Update it to match the RC before you check, or the names won't match.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Update your name'), findsOneWidget);
+    });
+
+    testWidgets('a match says so', (tester) async {
+      final h = await atQuestion(tester);
+      h.http.respond(200, {
+        'data': vehicleJson(
+          ownerCheck: {
+            'result': 'matched',
+            'compared_with': 'Asha',
+            'source': 'rto',
+          },
+        ),
+      });
+      await tester.tap(find.text("Yes, it's mine"));
+      await tester.pumpAndSettle();
+      expect(
+        find.text("Confirmed: you're the registered owner."),
+        findsOneWidget,
+      );
+      expect(ownerChecks(h).single.headers['Idempotency-Key'], isNotEmpty);
+    });
+
+    testWidgets('no match names the account name and offers both ways', (
+      tester,
+    ) async {
+      final h = await atQuestion(tester);
+      h.http.respond(200, {
+        'data': {
+          ...asking(),
+          'owner_check': {
+            'result': 'not_matched',
+            'compared_with': 'Asha',
+            'source': 'recent_answer',
+          },
+        },
+      });
+      await tester.tap(find.text("Yes, it's mine"));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          "The registration owner's name doesn't match your account name ('Asha'). If it's yours, update your profile name to match the RC, or tell us how you use this vehicle.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Update your name'), findsOneWidget);
+      await tester.tap(find.text('Tell us how you use it'));
+      await tester.pumpAndSettle();
+      expect(find.text('Family'), findsOneWidget);
+    });
+
+    testWidgets('already checked offers the name and the relationship', (
+      tester,
+    ) async {
+      final h = await atQuestion(tester);
+      h.http.respond(409, apiError('VEHICLE_OWNER_ALREADY_CHECKED'));
+      await tester.tap(find.text("Yes, it's mine"));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          "We've already checked this vehicle's owner. The registration owner's name doesn't match your account name.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Update your name'), findsOneWidget);
+      expect(find.text('Tell us how you use it'), findsOneWidget);
+
+      await tester.tap(find.text('Update your name'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'Asha'), findsOneWidget);
+    });
+
+    testWidgets('a check in progress is retried once with the same key', (
+      tester,
+    ) async {
+      final h = await atQuestion(tester);
+      h.http
+        ..respond(409, apiError('PROVIDER_CHECK_IN_PROGRESS'))
+        ..respond(200, {'data': vehicleJson()});
+      await tester.tap(find.text("Yes, it's mine"));
+      await tester.pumpAndSettle();
+
+      final sent = ownerChecks(h);
+      expect(sent, hasLength(2));
+      expect(
+        sent[1].headers['Idempotency-Key'],
+        sent[0].headers['Idempotency-Key'],
+      );
+      expect(h.retryWaits, [const Duration(seconds: 5)]);
+      expect(
+        find.text("Confirmed: you're the registered owner."),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('still in progress shows "Try again", which keeps the key', (
+      tester,
+    ) async {
+      final h = await atQuestion(tester);
+      h.http
+        ..respond(409, apiError('PROVIDER_CHECK_IN_PROGRESS'))
+        ..respond(409, apiError('PROVIDER_CHECK_IN_PROGRESS'));
+      await tester.tap(find.text("Yes, it's mine"));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'A check is already in progress. Try again in a few seconds.',
+        ),
+        findsOneWidget,
+      );
+
+      h.http.respond(200, {'data': vehicleJson()});
+      await tester.tap(find.widgetWithText(TextAction, 'Try again'));
+      await tester.pumpAndSettle();
+      final keys = {
+        for (final r in ownerChecks(h)) r.headers['Idempotency-Key'],
+      };
+      expect(ownerChecks(h), hasLength(3));
+      expect(keys, hasLength(1));
+      expect(
+        find.text("Confirmed: you're the registered owner."),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a lost answer is retried with the same key', (tester) async {
+      final h = await atQuestion(tester);
+      h.http.respond(503, apiError('SERVICE_UNAVAILABLE'));
+      await tester.tap(find.text("Yes, it's mine"));
+      await tester.pumpAndSettle();
+      h.http.respond(409, apiError('VEHICLE_OWNER_ALREADY_CHECKED'));
+      await tester.tap(find.text("Yes, it's mine"));
+      await tester.pumpAndSettle();
+      final sent = ownerChecks(h);
+      expect(
+        sent[1].headers['Idempotency-Key'],
+        sent[0].headers['Idempotency-Key'],
+      );
+    });
+
+    testWidgets('a double tap sends one request', (tester) async {
+      final h = await atQuestion(tester);
+      final release = Completer<void>();
+      h.http.respondLater(200, {'data': vehicleJson()}, release: release);
+      await tester.tap(find.text("Yes, it's mine"));
+      await tester.pump();
+      await tester.tap(find.text("Yes, it's mine"), warnIfMissed: false);
+      await tester.pump();
+      release.complete();
+      await tester.pumpAndSettle();
+      expect(ownerChecks(h), hasLength(1));
+    });
+  });
+
+  testWidgets('a vehicle matched on add is the owner without the question', (
+    tester,
+  ) async {
+    final h = await start(tester);
+    await openVehicles(tester);
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Add a vehicle'));
+    await tester.pumpAndSettle();
+
+    h.http.respond(201, {
+      'data': vehicleJson(
+        ownerCheck: {
+          'result': 'matched',
+          'compared_with': 'Asha',
+          'source': 'recent_answer',
+        },
+      ),
+    });
+    await tester.enterText(find.byType(TextField).first, 'KA01AB1234');
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Check and add'));
+    await tester.pumpAndSettle();
+    expect(find.text('Is this your vehicle?'), findsNothing);
+    expect(
+      find.text("Vehicle added. Confirmed: you're the registered owner."),
+      findsOneWidget,
+    );
+    final add = h.http.requests.lastWhere((r) => r.method == 'POST');
+    expect(add.headers['Idempotency-Key'], isNotEmpty);
+  });
+
   group('booking refusals about the vehicle', () {
     Future<Harness> atReview(WidgetTester tester, Object vehicle) async {
       final h = await start(tester);
@@ -245,7 +484,9 @@ void main() {
       h.http
         ..respond(200, quoteJson())
         ..respond(200, availabilityJson());
-      await tester.tap(find.widgetWithText(PrimaryButton, 'Choose time'));
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Book'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Continue'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(PrimaryButton, 'Continue'));
       await tester.pumpAndSettle();
@@ -264,7 +505,8 @@ void main() {
     testWidgets('relationship required opens the question, then books', (
       tester,
     ) async {
-      final h = await atReview(tester, asking());
+      // The vehicle step allowed it; the API asks anyway.
+      final h = await atReview(tester, vehicleJson());
       h.http.stubs['/vehicles/$vehicleId'] = {'data': asking()};
       await book(tester, h, 'VEHICLE_RELATIONSHIP_REQUIRED');
 
@@ -297,7 +539,7 @@ void main() {
       );
     });
 
-    testWidgets('blocked, paused and unverified vehicles point to vehicles', (
+    testWidgets('blocked, paused and unverified refusals go back to the vehicle', (
       tester,
     ) async {
       final h = await atReview(tester, vehicleJson());
@@ -308,10 +550,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(
-        find.widgetWithText(TextAction, 'Manage vehicles'),
-        findsOneWidget,
-      );
+      expect(find.widgetWithText(TextAction, 'Change vehicle'), findsOneWidget);
 
       await book(tester, h, 'VEHICLE_LINK_SUSPENDED');
       expect(
@@ -328,11 +567,9 @@ void main() {
         ),
         findsOneWidget,
       );
-      final manage = find.widgetWithText(TextAction, 'Manage vehicles');
-      await tester.ensureVisible(manage);
-      await tester.tap(manage);
+      await tester.tap(find.widgetWithText(TextAction, 'Change vehicle'));
       await tester.pumpAndSettle();
-      expect(find.text('My vehicles'), findsWidgets);
+      expect(find.text('Which vehicle?'), findsOneWidget);
     });
 
     testWidgets('a vehicle already booked then offers another time', (

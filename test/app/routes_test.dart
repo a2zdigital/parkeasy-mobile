@@ -81,6 +81,7 @@ void main() {
     for (final location in [
       Routes.startUp,
       Routes.completeProfile,
+      Routes.chooseVehicle('01M4JQSZSNAVTVCMS8A7AJ0WJ9'),
       Routes.chooseTime('01M4JQSZSNAVTVCMS8A7AJ0WJ9'),
       Routes.review('01M4JQSZSNAVTVCMS8A7AJ0WJ9'),
       Routes.bookings,

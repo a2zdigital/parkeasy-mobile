@@ -14,6 +14,7 @@ import 'package:app/features/booking/state/booking_draft.dart';
 import 'package:app/features/booking/ui/booking_details_screen.dart';
 import 'package:app/features/booking/ui/bookings_screen.dart';
 import 'package:app/features/booking/ui/choose_time_screen.dart';
+import 'package:app/features/booking/ui/choose_vehicle_screen.dart';
 import 'package:app/features/booking/ui/review_screen.dart';
 import 'package:app/features/gate/ui/gate_screen.dart';
 import 'package:app/features/notifications/ui/activity_screen.dart';
@@ -50,6 +51,7 @@ import 'package:app/features/support/ui/help_screen.dart';
 import 'package:app/features/support/ui/legal_screen.dart';
 import 'package:app/features/support/ui/new_ticket_screen.dart';
 import 'package:app/features/support/ui/ticket_screen.dart';
+import 'package:app/features/vehicles/data/models/vehicle.dart';
 import 'package:app/features/vehicles/ui/add_vehicle_screen.dart';
 import 'package:app/features/vehicles/ui/my_vehicles_screen.dart';
 import 'package:app/features/vehicles/ui/vehicle_trust.dart';
@@ -163,9 +165,25 @@ final routerProvider = Provider<GoRouter>((ref) {
                         ParkingLotScreen(id: state.pathParameters['id']!),
                     routes: [
                       GoRoute(
+                        path: 'vehicle',
+                        builder: (context, state) => ChooseVehicleScreen(
+                          lotId: state.pathParameters['id']!,
+                        ),
+                      ),
+                      GoRoute(
                         path: 'time',
+                        // The vehicle is chosen first; without it, choose it.
+                        redirect: (context, state) =>
+                            state.extra is Vehicle ||
+                                state.extra is BookingDraft
+                            ? null
+                            : Routes.chooseVehicle(state.pathParameters['id']!),
                         builder: (context, state) => ChooseTimeScreen(
                           lotId: state.pathParameters['id']!,
+                          vehicle: switch (state.extra) {
+                            final BookingDraft draft => draft.vehicle,
+                            final extra => extra! as Vehicle,
+                          },
                         ),
                         routes: [
                           GoRoute(
@@ -174,7 +192,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                             redirect: (context, state) =>
                                 state.extra is BookingDraft
                                 ? null
-                                : Routes.chooseTime(
+                                : Routes.chooseVehicle(
                                     state.pathParameters['id']!,
                                   ),
                             builder: (context, state) => ReviewScreen(
@@ -267,6 +285,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'add',
             builder: (context, state) => const AddVehicleScreen(),
+          ),
+          GoRoute(
+            path: 'your-name',
+            builder: (context, state) => const EditProfileScreen(),
           ),
           GoRoute(
             path: ':id/confirm',

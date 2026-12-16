@@ -10,6 +10,7 @@ import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_card.dart';
 import 'package:app/core/widgets/app_filter_chip.dart';
 import 'package:app/core/widgets/app_text_field.dart';
+import 'package:app/core/widgets/submit_error_banner.dart';
 import 'package:app/features/booking/data/models/booking.dart';
 import 'package:app/features/gate/state/walk_in_notifiers.dart';
 import 'package:app/l10n/l10n.dart';
@@ -210,10 +211,7 @@ class _ParkWalkInSheetState extends ConsumerState<ParkWalkInSheet> {
           ),
           if (failure != null) ...[
             const Gap.md(),
-            AppBanner(
-              tone: StatusTone.danger,
-              message: _failureText(l10n, failure),
-            ),
+            SubmitErrorBanner(message: _failureText(l10n, failure)),
           ],
           const Gap.lg(),
           PrimaryButton(

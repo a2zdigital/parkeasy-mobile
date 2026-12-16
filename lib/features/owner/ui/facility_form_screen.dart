@@ -15,6 +15,7 @@ import 'package:app/core/widgets/app_filter_chip.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/app_text_field.dart';
 import 'package:app/core/widgets/state_views.dart';
+import 'package:app/core/widgets/submit_error_banner.dart';
 import 'package:app/features/owner/data/models/approval_status.dart';
 import 'package:app/features/owner/data/models/control_type.dart';
 import 'package:app/features/owner/data/models/owner_parking_lot.dart';
@@ -785,10 +786,7 @@ class _FormState extends ConsumerState<_Form> {
           ],
           if (failure != null) ...[
             const Gap.md(),
-            AppBanner(
-              tone: StatusTone.danger,
-              message: facilityFailureText(l10n, failure),
-            ),
+            SubmitErrorBanner(message: facilityFailureText(l10n, failure)),
           ],
           const Gap.xl(),
         ],

@@ -1,4 +1,5 @@
 import 'package:app/core/api/api_client.dart';
+import 'package:app/core/api/idempotency_key.dart';
 import 'package:app/core/auth/auth_events.dart';
 import 'package:app/core/auth/token_store.dart';
 import 'package:app/core/config/app_config.dart';
@@ -47,4 +48,15 @@ final checkoutLauncherProvider = Provider<CheckoutLauncher>(
     cashfree: CashfreeCheckoutLauncher(),
     razorpay: RazorpayCheckoutLauncher(),
   ),
+);
+
+/// Waits before a request is sent again, such as the one retry after
+/// `PROVIDER_CHECK_IN_PROGRESS`. Overridden in tests so they do not wait.
+final retryDelayProvider = Provider<Future<void> Function(Duration)>(
+  (ref) => Future<void>.delayed,
+);
+
+/// Makes idempotency keys. Overridden in tests to make them predictable.
+final idempotencyKeyFactoryProvider = Provider<String Function()>(
+  (ref) => newIdempotencyKey,
 );

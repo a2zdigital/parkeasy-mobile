@@ -213,6 +213,6 @@ void main() {
     await tester.tap(find.text('Book this parking again'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Choose time'), findsWidgets);
+    expect(find.widgetWithText(PrimaryButton, 'Book'), findsWidgets);
   });
 }
