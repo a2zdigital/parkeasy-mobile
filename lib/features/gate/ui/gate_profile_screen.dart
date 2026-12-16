@@ -84,14 +84,24 @@ class GateProfileScreen extends ConsumerWidget {
                 title: l10n.profileHelp,
                 onTap: () => context.push(Routes.gateProfileHelp),
               ),
-              AppListRow(
-                icon: Icons.explore_outlined,
-                title: l10n.gateProfileUseCustomerApp,
-                subtitle: l10n.gateProfileUseCustomerAppHint,
-                onTap: () => ref
-                    .read(prefersCustomerAppProvider.notifier)
-                    .choose(customerApp: true),
-              ),
+              if (session.user.isOwner)
+                AppListRow(
+                  icon: Icons.storefront_outlined,
+                  title: l10n.gateProfileUseOwnerApp,
+                  subtitle: l10n.gateProfileUseOwnerAppHint,
+                  onTap: () => ref
+                      .read(ownerGateModeProvider.notifier)
+                      .choose(gate: false),
+                )
+              else
+                AppListRow(
+                  icon: Icons.explore_outlined,
+                  title: l10n.gateProfileUseCustomerApp,
+                  subtitle: l10n.gateProfileUseCustomerAppHint,
+                  onTap: () => ref
+                      .read(prefersCustomerAppProvider.notifier)
+                      .choose(customerApp: true),
+                ),
             ],
           ),
           const Gap.lg(),

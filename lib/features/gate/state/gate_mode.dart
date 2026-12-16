@@ -41,13 +41,45 @@ class PrefersCustomerAppNotifier extends AutoDisposeAsyncNotifier<bool> {
   }
 }
 
-/// Whether the signed-in person opens into gate mode: not an owner, has at
-/// least one gate facility, and has not chosen the customer app. Null
-/// while that is still being found out, so the app can wait on its start
-/// screen instead of flashing the customer area.
+/// Whether this owner switched to gate mode on this phone. False (the
+/// owner app) until they choose.
+final ownerGateModeProvider =
+    AsyncNotifierProvider.autoDispose<OwnerGateModeNotifier, bool>(
+      OwnerGateModeNotifier.new,
+    );
+
+class OwnerGateModeNotifier extends AutoDisposeAsyncNotifier<bool> {
+  @override
+  Future<bool> build() async {
+    final userId = ref.watch(_userIdProvider);
+    if (userId == null) return false;
+    return ref.watch(gatePreferencesStoreProvider).readOwnerGateMode(userId);
+  }
+
+  /// Switches between gate mode and the owner app, and remembers it.
+  Future<void> choose({required bool gate}) async {
+    final userId = ref.read(_userIdProvider);
+    if (userId == null) return;
+    state = AsyncData(gate);
+    await ref
+        .read(gatePreferencesStoreProvider)
+        .writeOwnerGateMode(userId, value: gate);
+  }
+}
+
+/// Whether the signed-in person is in gate mode. An attendant (has at
+/// least one gate facility) opens into it unless they chose the customer
+/// app; null while that is still being found out, so the app can wait on
+/// its start screen instead of flashing the customer area. An owner is in
+/// it only after switching to it, and is never kept waiting.
 final gateModeProvider = Provider.autoDispose<bool?>((ref) {
   final session = ref.watch(sessionControllerProvider);
-  if (session is! SignedIn || session.user.isOwner) return false;
+  if (session is! SignedIn) return false;
+  if (session.user.isOwner) {
+    final chosen = ref.watch(ownerGateModeProvider).valueOrNull ?? false;
+    if (!chosen) return false;
+    return ref.watch(gateFacilitiesProvider).valueOrNull?.isNotEmpty ?? false;
+  }
   final facilities = ref.watch(gateFacilitiesProvider);
   if (!facilities.hasValue) return null;
   if (facilities.requireValue.isEmpty) return false;

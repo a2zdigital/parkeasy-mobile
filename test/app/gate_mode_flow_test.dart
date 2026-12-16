@@ -11,7 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/fakes.dart';
 import '../support/harness.dart';
 
-/// Gate mode: a gate attendant (not an owner) opens into their own area:
+/// Gate mode: a gate attendant opens into their own area (an owner
+/// switches to it from Profile):
 /// the gate, the vehicles inside, the bookings arriving and a short
 /// profile, with nothing of the customer's.
 void main() {
@@ -136,6 +137,41 @@ void main() {
 
       expect(find.text('Ready for the next car'), findsOneWidget);
       expect(h.gatePreferences.prefersCustomerApp[userId], isFalse);
+    });
+
+    testWidgets('an owner switches to gate mode and back, remembered', (
+      tester,
+    ) async {
+      final h = attendant();
+      h.http.stubs['/owner/bookings'] = pageJson(const []);
+      await start(tester, h, roles: ['customer', 'owner']);
+
+      await tester.tap(find.text('Profile').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gate mode'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ready for the next car'), findsOneWidget);
+      expect(find.text('Facilities'), findsNothing);
+      expect(h.gatePreferences.ownerGateMode[userId], isTrue);
+
+      await tester.tap(find.text('Profile').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Use the customer app'), findsNothing);
+      await tester.tap(find.text('Back to the owner app'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Facilities'), findsWidgets);
+      expect(find.text('Ready for the next car'), findsNothing);
+      expect(h.gatePreferences.ownerGateMode[userId], isFalse);
+    });
+
+    testWidgets('an owner who chose gate mode opens there', (tester) async {
+      final h = attendant();
+      h.gatePreferences.ownerGateMode[userId] = true;
+      await start(tester, h, roles: ['customer', 'owner']);
+
+      expect(find.text('Ready for the next car'), findsOneWidget);
     });
 
     testWidgets('an attendant who chose the customer app opens there', (

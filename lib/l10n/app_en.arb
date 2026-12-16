@@ -2339,5 +2339,9 @@
   "gateProfileUseCustomerApp": "Use the customer app",
   "gateProfileUseCustomerAppHint": "Book parking for yourself. You can come back to gate mode from Profile.",
   "profileBackToGate": "Back to gate mode",
-  "profileBackToGateHint": "Check vehicles in and out"
+  "profileBackToGateHint": "Check vehicles in and out",
+  "profileGateMode": "Gate mode",
+  "profileGateModeHint": "Scan, check in and check out at your facility. Switch back from its Profile.",
+  "gateProfileUseOwnerApp": "Back to the owner app",
+  "gateProfileUseOwnerAppHint": "Bookings, facilities and earnings"
 }

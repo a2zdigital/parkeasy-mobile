@@ -746,6 +746,15 @@ class FakeRouteMapView implements RouteMapView {
 class InMemoryGatePreferencesStore implements GatePreferencesStore {
   final Map<String, bool> prefersCustomerApp = {};
   final Map<String, String> facilityIds = {};
+  final Map<String, bool> ownerGateMode = {};
+
+  @override
+  Future<bool> readOwnerGateMode(String userId) async =>
+      ownerGateMode[userId] ?? false;
+
+  @override
+  Future<void> writeOwnerGateMode(String userId, {required bool value}) async =>
+      ownerGateMode[userId] = value;
 
   @override
   Future<bool> readPrefersCustomerApp(String userId) async =>

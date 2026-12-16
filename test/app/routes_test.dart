@@ -196,66 +196,72 @@ void main() {
     expect(Routes.redirect(owner, Routes.startUp), Routes.ownerBookings);
   });
 
-  test('gate mode: attendants get only the gate area, others never', () {
-    final owner = SignedIn(
-      User.fromJson(userJson(roles: const ['customer', 'owner'])),
-    );
-    const gateTabs = [
-      Routes.gate,
-      Routes.gateInside,
-      Routes.gateArriving,
-      Routes.gateProfile,
-      Routes.gateProfileHelp,
-    ];
-
-    // An attendant in gate mode: the gate tabs, and nothing customer.
-    for (final location in gateTabs) {
-      expect(
-        Routes.redirect(complete, location, gateMode: true),
-        isNull,
-        reason: location,
+  test(
+    'gate mode: attendants and owners who chose it get only the gate area',
+    () {
+      final owner = SignedIn(
+        User.fromJson(userJson(roles: const ['customer', 'owner'])),
       );
-    }
-    for (final location in [
-      Routes.startUp,
-      Routes.code,
-      Routes.explore,
-      Routes.bookings,
-      Routes.activity,
-      Routes.profile,
-      Routes.vehicles,
-      Routes.ownerBookings,
-    ]) {
-      expect(
-        Routes.redirect(complete, location, gateMode: true),
+      const gateTabs = [
         Routes.gate,
-        reason: location,
-      );
-    }
-    // A customer (or an attendant who chose the customer app).
-    for (final location in gateTabs) {
-      expect(
-        Routes.redirect(complete, location),
+        Routes.gateInside,
+        Routes.gateArriving,
+        Routes.gateProfile,
+        Routes.gateProfileHelp,
+      ];
+
+      // An attendant in gate mode: the gate tabs, and nothing customer.
+      for (final location in gateTabs) {
+        expect(
+          Routes.redirect(complete, location, gateMode: true),
+          isNull,
+          reason: location,
+        );
+      }
+      for (final location in [
+        Routes.startUp,
+        Routes.code,
         Routes.explore,
-        reason: location,
+        Routes.bookings,
+        Routes.activity,
+        Routes.profile,
+        Routes.vehicles,
+        Routes.ownerBookings,
+      ]) {
+        expect(
+          Routes.redirect(complete, location, gateMode: true),
+          Routes.gate,
+          reason: location,
+        );
+      }
+      // A customer (or an attendant who chose the customer app).
+      for (final location in gateTabs) {
+        expect(
+          Routes.redirect(complete, location),
+          Routes.explore,
+          reason: location,
+        );
+      }
+      // An owner who switched to gate mode gets only the gate area; out of
+      // it, the gate's pages go back to the owner area.
+      expect(Routes.redirect(owner, Routes.gate, gateMode: true), isNull);
+      expect(
+        Routes.redirect(owner, Routes.ownerBookings, gateMode: true),
+        Routes.gate,
       );
-    }
-    // An owner keeps the owner area even if gate mode were on.
-    expect(
-      Routes.redirect(owner, Routes.gate, gateMode: true),
-      Routes.ownerBookings,
-    );
-    // Not known yet: wait on start-up rather than flash Explore.
-    expect(Routes.redirect(complete, Routes.startUp, gateMode: null), isNull);
-    expect(
-      Routes.redirect(complete, Routes.code, gateMode: null),
-      Routes.startUp,
-    );
-    expect(
-      Routes.redirect(complete, Routes.gate, gateMode: null),
-      Routes.startUp,
-    );
-  });
+      expect(Routes.redirect(owner, Routes.gate), Routes.ownerBookings);
+      // Not known yet: wait on start-up rather than flash Explore.
+      expect(Routes.redirect(complete, Routes.startUp, gateMode: null), isNull);
+      expect(
+        Routes.redirect(complete, Routes.code, gateMode: null),
+        Routes.startUp,
+      );
+      expect(
+        Routes.redirect(complete, Routes.gate, gateMode: null),
+        Routes.startUp,
+      );
+    },
+  );
 
   test('pending owner intent opens application but never owner modules', () {
     final pending = SignedIn(

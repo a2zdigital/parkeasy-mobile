@@ -187,9 +187,9 @@ abstract final class Routes {
   /// A pure function of its inputs, so the whole access policy of the app
   /// is tested without building a widget.
   ///
-  /// [gateMode] says whether a signed-in person who is not an owner opens
-  /// into gate mode: true for an attendant (unless they chose the customer
-  /// app), false otherwise, and null while it is still being found out
+  /// [gateMode] says whether a signed-in person is in gate mode: true for
+  /// an attendant (unless they chose the customer app) and for an owner who
+  /// switched to it, false otherwise, and null while it is still being found out
   /// (the app then waits on the start-up screen rather than flash the
   /// customer area).
   static String? redirect(
@@ -216,6 +216,11 @@ abstract final class Routes {
         }
 
         if (user.isOwner) {
+          // Gate mode, switched on from Profile: only the gate's screens.
+          if (gateMode ?? false) {
+            return isGateRoute(location) ? null : gate;
+          }
+          if (isGateRoute(location)) return ownerBookings;
           if (location == owner) return ownerBookings;
           // Approved while waiting: straight on to the first facility.
           if (location == ownerWaiting) return ownerFacilityNew;
