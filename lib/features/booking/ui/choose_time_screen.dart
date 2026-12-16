@@ -15,8 +15,10 @@ import 'package:app/core/widgets/state_views.dart';
 import 'package:app/core/widgets/status_chip.dart';
 import 'package:app/features/booking/state/booking_draft.dart';
 import 'package:app/features/booking/state/choose_time_notifier.dart';
+import 'package:app/features/booking/state/create_booking_notifier.dart';
 import 'package:app/features/booking/ui/bay_picker.dart';
 import 'package:app/features/booking/ui/price_breakdown.dart';
+import 'package:app/features/vehicles/data/models/vehicle.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,6 +68,10 @@ class ChooseTimeScreen extends ConsumerWidget {
             .firstOrNull;
         // Continue is offered only for a window the API priced and has
         // space for; otherwise the screen explains why not.
+        // Known to have no vehicle at all; while the list loads, or if it
+        // fails, review decides.
+        final needsVehicle =
+            ref.watch(bookingVehiclesProvider).valueOrNull?.isEmpty ?? false;
         final draft = pricing is Priced && pricing.availability.isAvailable
             ? BookingDraft(
                 lot: state.lot,
@@ -88,6 +94,36 @@ class ChooseTimeScreen extends ConsumerWidget {
           ),
           bottom: draft == null
               ? null
+              : needsVehicle
+              // A booking needs a verified vehicle: add one first, then on
+              // to review, so the customer never meets the refusal there.
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppBanner(
+                      tone: StatusTone.info,
+                      icon: Icons.directions_car_outlined,
+                      message: l10n.timeNeedsVehicle,
+                    ),
+                    const Gap.sm(),
+                    PrimaryButton(
+                      label: l10n.timeAddVehicleFirst,
+                      onPressed: () async {
+                        final added = await context.push<Vehicle>(
+                          Routes.vehiclesAdd,
+                        );
+                        ref.invalidate(bookingVehiclesProvider);
+                        if (added != null && context.mounted) {
+                          await context.push(
+                            Routes.review(lotId),
+                            extra: draft,
+                          );
+                        }
+                      },
+                    ),
+                  ],
+                )
               : PrimaryButton(
                   label: l10n.timeContinue,
                   onPressed: () =>

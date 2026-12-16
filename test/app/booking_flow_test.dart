@@ -23,6 +23,10 @@ void main() {
     );
     h.http.stubs['/parking-lots'] = searchJson([summaryJson()]);
     h.http.stubs[lotPath] = lot ?? lotJson();
+    // A booking needs a vehicle: this customer has one.
+    h.http.stubs['/vehicles'] = {
+      'data': [vehicleJson()],
+    };
     h.http.respond(200, {'data': userJson()});
     await tester.pumpWidget(
       ProviderScope(overrides: h.overrides, child: const App()),
@@ -246,6 +250,35 @@ void main() {
     expect(find.text('Review and book'), findsOneWidget);
     expect(find.text('Change time'), findsOneWidget);
   });
+
+  for (final (details, message) in [
+    (
+      {'unpaid_count': 3},
+      'You have 3 bookings waiting for payment. Pay or cancel one first.',
+    ),
+    (null, 'You have bookings waiting for payment. Pay or cancel one first.'),
+  ]) {
+    testWidgets('too many unpaid bookings points to Bookings ($details)', (
+      tester,
+    ) async {
+      final h = await atReview(tester, quote: instantOnsiteQuote());
+
+      h.http.respond(
+        409,
+        apiError('TOO_MANY_UNPAID_BOOKINGS', details: details),
+      );
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Book parking'));
+      await tester.pumpAndSettle();
+      expect(find.text(message), findsOneWidget);
+
+      h.http.stubs['/bookings'] = bookingsJson(const []);
+      await tester.ensureVisible(find.text('Go to Bookings'));
+      await tester.tap(find.text('Go to Bookings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Review and book'), findsNothing);
+      expect(h.http.requests.where((r) => r.path == '/bookings'), isNotEmpty);
+    });
+  }
 
   testWidgets('the bookings tab lists bookings, or invites the first one', (
     tester,

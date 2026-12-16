@@ -200,6 +200,7 @@ void main() {
       bool canSubmit = false,
       List<Map<String, Object?>> gates = const [],
       String status = 'draft',
+      List<String> required = const ['details', 'hours', 'rates', 'gates'],
     }) {
       final json = facilityJson(status: status, withPool: true);
       final data = json['data'] as Map<String, dynamic>;
@@ -217,7 +218,7 @@ void main() {
           ])
             step: steps[step] ?? false,
         },
-        'required': ['details', 'hours', 'rates', 'gates'],
+        'required': required,
         'can_submit': canSubmit,
       };
       return json;
@@ -365,6 +366,109 @@ void main() {
       });
       expect(find.text('Main gate'), findsOneWidget);
       expect(find.text('Entry'), findsOneWidget);
+    });
+
+    Future<void> saveHours(WidgetTester tester) async {
+      await tester.tap(find.text('7. Opening hours'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open 24 hours every day'));
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Save'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('saving a step goes straight on to the next one to do', (
+      tester,
+    ) async {
+      final h = await atSetup(
+        tester,
+        withProgress(steps: {'details': true, 'rates': true}),
+      );
+
+      h.http.respond(200, {'data': <String, Object?>{}});
+      h.http.stubs[lot] = withProgress(
+        steps: {'details': true, 'rates': true, 'hours': true},
+      );
+      await saveHours(tester);
+
+      expect(writes(h).single.path, '$lot/operating-hours');
+      // Not back on the hours, nor the hub: on to Gates, the next to do.
+      expect(find.text('No gates yet'), findsOneWidget);
+      expect(find.text('Monday'), findsNothing);
+
+      // Back is the set-up, where it stands now.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Set up your facility'), findsOneWidget);
+      expect(find.text('3 of 4 required steps done'), findsOneWidget);
+    });
+
+    testWidgets('after the last required step, Review and submit is in view', (
+      tester,
+    ) async {
+      final h = await atSetup(
+        tester,
+        withProgress(steps: {'details': true, 'rates': true, 'gates': true}),
+      );
+
+      h.http.respond(200, {'data': <String, Object?>{}});
+      h.http.stubs[lot] = withProgress(
+        steps: {'details': true, 'rates': true, 'gates': true, 'hours': true},
+        canSubmit: true,
+      );
+      await saveHours(tester);
+
+      expect(find.text('Set up your facility'), findsOneWidget);
+      expect(
+        find.widgetWithText(PrimaryButton, 'Submit for approval'),
+        findsOneWidget,
+      );
+      // The summary comes before the steps, not below them.
+      final review = tester.getTopLeft(find.text('Review and submit')).dy;
+      final firstStep = tester.getTopLeft(find.text('1. Details and address'));
+      expect(review, lessThan(firstStep.dy));
+    });
+
+    testWidgets('photos are required: three taken, then on to the next step', (
+      tester,
+    ) async {
+      const required = ['details', 'photos', 'hours', 'rates', 'gates'];
+      final h = await atSetup(
+        tester,
+        withProgress(
+          steps: {'details': true, 'rates': true, 'gates': true},
+          required: required,
+        ),
+      );
+      expect(find.text('Required'), findsNWidgets(5));
+      expect(find.textContaining('Still needed: Photos'), findsOne);
+
+      await tester.tap(find.text('3. Photos'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('entrance, the parking area and the signboard'),
+        findsWidgets,
+      );
+      expect(find.widgetWithText(PrimaryButton, 'Back to set-up'), findsOne);
+
+      // The third photo makes the step done: Continue goes on.
+      final done = withProgress(
+        steps: {'details': true, 'rates': true, 'gates': true, 'photos': true},
+        required: required,
+      );
+      (done['data'] as Map<String, dynamic>)['photos'] = [
+        for (final id in ['p1', 'p2', 'p3'])
+          {'id': id, 'url': 'https://files.test/$id.jpg'},
+      ];
+      h.http.respond(201, done);
+      h.http.stubs[lot] = done;
+      await tester.ensureVisible(find.text('Take a photo'));
+      await tester.tap(find.text('Take a photo'));
+      await tester.pumpAndSettle();
+      expect(writes(h).single.path, '$lot/photos');
+
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Monday'), findsOneWidget, reason: 'opening hours');
     });
   });
 }

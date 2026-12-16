@@ -87,24 +87,42 @@ class _FacilityLoader extends ConsumerWidget {
 /// it done, the required ones marked, any step one tap away, and a review
 /// with Submit once the API says the facility can be submitted. Each step
 /// saves on its own, so the owner can leave and come back.
+///
+/// A step that saves goes straight on to the next step still to do; after
+/// the last required one the owner lands back here, on Review and submit.
+/// Back from any step returns here.
 class FacilitySetupScreen extends StatelessWidget {
-  const FacilitySetupScreen({required this.id, super.key});
+  const FacilitySetupScreen({
+    required this.id,
+    this.continueNext = false,
+    super.key,
+  });
 
   final String id;
+
+  /// Open the first step still to do as soon as the hub is shown, as after
+  /// creating the facility.
+  final bool continueNext;
 
   @override
   Widget build(BuildContext context) => _FacilityLoader(
     id: id,
     title: context.l10n.setupTitle,
-    data: (state) => _SetupHub(id: id, state: state),
+    data: (state) =>
+        _SetupHub(id: id, state: state, continueNext: continueNext),
   );
 }
 
 class _SetupHub extends ConsumerStatefulWidget {
-  const _SetupHub({required this.id, required this.state});
+  const _SetupHub({
+    required this.id,
+    required this.state,
+    required this.continueNext,
+  });
 
   final String id;
   final OwnerFacilityState state;
+  final bool continueNext;
 
   @override
   ConsumerState<_SetupHub> createState() => _SetupHubState();
@@ -114,36 +132,81 @@ class _SetupHubState extends ConsumerState<_SetupHub> {
   bool _pinning = false;
   ApiException? _pinFailure;
 
-  Future<void> _open(SetupStep step) async {
-    final id = widget.id;
-    switch (step) {
-      case SetupStep.details:
-        await context.push(Routes.ownerFacilityEdit(id));
-      case SetupStep.location:
-        await _pin();
-      case SetupStep.photos:
-        await context.push(Routes.ownerFacilityPhotos(id));
-      case SetupStep.amenities:
-        await context.push(Routes.ownerFacilityAmenities(id));
-      case SetupStep.gates:
-        await context.push(Routes.ownerFacilityGates(id));
-      case SetupStep.rates:
-        await context.push(Routes.ownerFacilityRates(id));
-      case SetupStep.hours:
-        await context.push(Routes.ownerFacilityHours(id));
+  @override
+  void initState() {
+    super.initState();
+    if (widget.continueNext) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final state = widget.state;
+        final progress = state.facility.setupProgress;
+        final next = progress.next;
+        if (state.canEdit && !progress.canSubmit && next != null) {
+          _open(next);
+        }
+      });
     }
   }
 
+  /// Opens [step]. When the step reports it saved (its screen closes with
+  /// true), the next step still to do opens at once.
+  Future<void> _open(SetupStep step) async {
+    final id = widget.id;
+    final String route;
+    switch (step) {
+      case SetupStep.location:
+        // No screen of its own: the map, then on.
+        return _pinAndAdvance();
+      case SetupStep.details:
+        route = Routes.ownerFacilityEdit(id);
+      case SetupStep.photos:
+        route = Routes.ownerFacilityPhotos(id);
+      case SetupStep.amenities:
+        route = Routes.ownerFacilityAmenities(id);
+      case SetupStep.gates:
+        route = Routes.ownerFacilityGates(id);
+      case SetupStep.rates:
+        route = Routes.ownerFacilityRates(id);
+      case SetupStep.hours:
+        route = Routes.ownerFacilityHours(id);
+    }
+    final saved = await context.push<bool>(route);
+    if (saved == true && mounted) await _advance(step);
+  }
+
+  Future<void> _pinAndAdvance() async {
+    final pinned = await _pin();
+    if (pinned && mounted) await _advance(SetupStep.location);
+  }
+
+  /// Goes on from [done] to the next step still to do, as the API now
+  /// counts them. Stays here, on Review and submit, when the facility can
+  /// be submitted or nothing else is left.
+  Future<void> _advance(SetupStep done) async {
+    final provider = ownerFacilityProvider(widget.id);
+    final OwnerFacilityState fresh;
+    try {
+      fresh = await ref.read(provider.future);
+    } on Object {
+      return;
+    }
+    if (!mounted || !fresh.canEdit) return;
+    final progress = fresh.facility.setupProgress;
+    final next = progress.next;
+    if (progress.canSubmit || next == null || next == done) return;
+    await _open(next);
+  }
+
   /// The Location step: the map opens on the facility's pin, and the
-  /// confirmed point is saved at once.
-  Future<void> _pin() async {
+  /// confirmed point is saved at once. True when it was saved.
+  Future<bool> _pin() async {
     final lot = widget.state.facility.lot;
     final picked = await pickLocationOnMap(
       context,
       start: (latitude: lot.latitude, longitude: lot.longitude),
       startIsKnown: true,
     );
-    if (picked == null || !mounted) return;
+    if (picked == null || !mounted) return false;
     setState(() {
       _pinning = true;
       _pinFailure = null;
@@ -158,8 +221,10 @@ class _SetupHubState extends ConsumerState<_SetupHub> {
               longitude: double.parse(picked.longitude.toStringAsFixed(6)),
             ),
           );
+      return true;
     } on ApiException catch (failure) {
       if (mounted) setState(() => _pinFailure = failure);
+      return false;
     } finally {
       if (mounted) setState(() => _pinning = false);
     }
@@ -249,6 +314,13 @@ class _SetupHubState extends ConsumerState<_SetupHub> {
                 message: facilityFailureText(l10n, failure),
               ),
             ],
+            // Ready: what will be sent comes first, above the steps, so
+            // Review and submit is seen without scrolling (Submit itself is
+            // pinned below).
+            if (canSubmit && !finished) ...[
+              SectionHeader(l10n.setupStepReview),
+              _Review(facility: facility),
+            ],
             const Gap.lg(),
             if (required.isNotEmpty) ...[
               Text(
@@ -290,8 +362,10 @@ class _SetupHubState extends ConsumerState<_SetupHub> {
                 ],
               ),
             ),
-            SectionHeader(l10n.setupStepReview),
-            _Review(facility: facility),
+            if (!canSubmit || finished) ...[
+              SectionHeader(l10n.setupStepReview),
+              _Review(facility: facility),
+            ],
             if (!finished && !canSubmit) ...[
               const Gap.sm(),
               Text(
@@ -505,10 +579,7 @@ class FacilityPhotosScreen extends StatelessWidget {
             const Gap.xl(),
           ],
         ),
-        bottom: PrimaryButton(
-          label: l10n.setupBackToSteps,
-          onPressed: () => context.pop(),
-        ),
+        bottom: SetupStepExitButton(facilityId: id, step: SetupStep.photos),
       ),
     );
   }
@@ -592,12 +663,39 @@ class FacilityRatesScreen extends StatelessWidget {
               const Gap.xl(),
             ],
           ),
-          bottom: PrimaryButton(
-            label: l10n.setupBackToSteps,
-            onPressed: () => context.pop(),
-          ),
+          bottom: SetupStepExitButton(facilityId: id, step: SetupStep.rates),
         );
       },
     );
+  }
+}
+
+/// The way out of a set-up step that collects several things (photos,
+/// gates, rates): once the API counts the step done, Continue goes on to
+/// the next step still to do; until then, back to the set-up.
+class SetupStepExitButton extends ConsumerWidget {
+  const SetupStepExitButton({
+    required this.facilityId,
+    required this.step,
+    super.key,
+  });
+
+  final String facilityId;
+  final SetupStep step;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final state = ref.watch(ownerFacilityProvider(facilityId)).valueOrNull;
+    final done = state?.facility.setupProgress.isDone(step) ?? false;
+    return done
+        ? PrimaryButton(
+            label: l10n.setupNextStep,
+            onPressed: () => context.pop(true),
+          )
+        : PrimaryButton(
+            label: l10n.setupBackToSteps,
+            onPressed: () => context.pop(),
+          );
   }
 }

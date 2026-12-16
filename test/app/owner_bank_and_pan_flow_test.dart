@@ -155,6 +155,92 @@ void main() {
     expect(find.widgetWithText(PrimaryButton, 'Continue'), findsOneWidget);
   });
 
+  testWidgets('an unavailable check retries by itself, or staff are asked', (
+    tester,
+  ) async {
+    final h = await atBankAccount(
+      tester,
+      account: {
+        ...accountJson('unavailable', nameAtBank: null),
+        'retry_attempts': 2,
+        'next_retry_at': '2026-11-02T06:30:00Z',
+        'last_check_error': 'Provider timeout',
+      },
+    );
+    expect(
+      find.text("We'll retry automatically (next try at Mon 2 Nov, 12:00 PM)."),
+      findsOneWidget,
+    );
+
+    h.http.respond(200, {
+      'data': {
+        ...accountJson('unavailable', nameAtBank: null),
+        'manual_review': {
+          'id': 'r1',
+          'status': 'pending',
+          'requested_by': 'owner',
+          'requested_at': '2026-11-02T04:10:00Z',
+          'decided_at': null,
+          'reason': null,
+        },
+      },
+    });
+    await tester.ensureVisible(find.text('Ask staff to verify'));
+    await tester.tap(find.text('Ask staff to verify'));
+    await tester.pumpAndSettle();
+
+    expect(writes(h).single.method, 'POST');
+    expect(writes(h).single.path, '/owner/bank-account/manual-review');
+    expect(find.textContaining('Our team is checking it'), findsOneWidget);
+    expect(find.text('Ask staff to verify'), findsNothing);
+  });
+
+  testWidgets('staff verification and a rejection are shown', (tester) async {
+    await atBankAccount(
+      tester,
+      account: {
+        ...accountJson('unavailable', nameAtBank: null),
+        'manual_review': {
+          'id': 'r1',
+          'status': 'rejected',
+          'requested_at': '2026-11-02T04:10:00Z',
+          'decided_at': '2026-11-02T05:10:00Z',
+          'reason': 'The passbook name differs.',
+        },
+      },
+    );
+    expect(
+      find.text("Our team couldn't confirm it: The passbook name differs."),
+      findsOneWidget,
+    );
+    expect(find.text('Ask staff to check again'), findsOneWidget);
+  });
+
+  testWidgets('an account our team verified says so', (tester) async {
+    await atBankAccount(
+      tester,
+      account: {
+        ...accountJson('verified'),
+        'verified_by': 'staff',
+        'usable_for_payouts': true,
+      },
+    );
+    expect(find.text('Verified by our team'), findsOneWidget);
+    expect(find.text('Ask staff to verify'), findsNothing);
+  });
+
+  testWidgets('a review that is not allowed is explained', (tester) async {
+    final h = await atBankAccount(
+      tester,
+      account: accountJson('unavailable', nameAtBank: null),
+    );
+    h.http.respond(409, apiError('OWNER_CHECK_REVIEW_NOT_ALLOWED'));
+    await tester.ensureVisible(find.text('Ask staff to verify'));
+    await tester.tap(find.text('Ask staff to verify'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("Our team can't be asked"), findsOneWidget);
+  });
+
   testWidgets('too many accounts checked today is explained', (tester) async {
     final h = await atBankAccount(tester);
     await fillForm(tester);

@@ -181,35 +181,31 @@ void main() {
     expect(find.text('Maruti Swift, White'), findsOneWidget);
   });
 
-  testWidgets('without a vehicle the customer is asked to add one', (
+  testWidgets('without a vehicle the customer adds one before review', (
     tester,
   ) async {
     final h = await start(tester);
-    await atReview(tester, h);
+    await tester.tap(find.text('MG Road Metro Parking'));
+    await tester.pumpAndSettle();
+    h.http
+      ..respond(200, quoteJson())
+      ..respond(200, availabilityJson());
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Choose time'));
+    await tester.pumpAndSettle();
 
+    // Never sent to review only to be refused there.
     expect(
       find.text(
-        'Add your vehicle so the gate can find your booking by its number.',
+        'Bookings need a verified vehicle. Add yours first; it takes a minute.',
       ),
       findsOneWidget,
     );
-
-    // An administrator may require a vehicle: the refusal says what to do.
-    h.http.respond(422, apiError('VEHICLE_NOT_VERIFIED'));
-    await tester.tap(find.widgetWithText(PrimaryButton, 'Book parking'));
-    await tester.pumpAndSettle();
-    final create = h.http.requests.lastWhere((r) => r.method == 'POST');
-    expect((create.data as Map).containsKey('vehicle_id'), isFalse);
-    expect(
-      find.text(
-        'This booking needs a verified vehicle. Choose one of your vehicles or add one.',
-      ),
-      findsOneWidget,
+    expect(find.widgetWithText(PrimaryButton, 'Continue'), findsNothing);
+    await tester.tap(
+      find.widgetWithText(PrimaryButton, 'Add your vehicle to continue'),
     );
-
-    // Adding one from here chooses it.
-    await tester.tap(find.widgetWithText(SecondaryButton, 'Add a vehicle'));
     await tester.pumpAndSettle();
+
     h.http.respond(201, {'data': vehicleJson(id: 'v-new')});
     h.http.stubs['/vehicles'] = {
       'data': [vehicleJson(id: 'v-new')],
@@ -220,12 +216,33 @@ void main() {
     await tester.tap(find.widgetWithText(PrimaryButton, 'Done'));
     await tester.pumpAndSettle();
 
+    // Straight on to review, with the new vehicle chosen.
     expect(find.text('Review and book'), findsOneWidget);
     h.http.respond(201, {'data': bookingJson()});
     h.http.stubs['/bookings/$bookingId'] = {'data': bookingJson()};
     await tester.tap(find.widgetWithText(PrimaryButton, 'Book parking'));
     await tester.pumpAndSettle();
-    final second = h.http.requests.lastWhere((r) => r.method == 'POST');
-    expect((second.data as Map)['vehicle_id'], 'v-new');
+    final create = h.http.requests.lastWhere((r) => r.method == 'POST');
+    expect((create.data as Map)['vehicle_id'], 'v-new');
+  });
+
+  testWidgets('a vehicle the API does not accept is explained at review', (
+    tester,
+  ) async {
+    final h = await start(tester);
+    h.http.stubs['/vehicles'] = {
+      'data': [vehicleJson()],
+    };
+    await atReview(tester, h);
+
+    h.http.respond(422, apiError('VEHICLE_NOT_VERIFIED'));
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Book parking'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'This booking needs a verified vehicle. Choose one of your vehicles or add one.',
+      ),
+      findsOneWidget,
+    );
   });
 }

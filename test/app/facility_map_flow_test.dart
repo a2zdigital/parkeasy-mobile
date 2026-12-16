@@ -149,7 +149,10 @@ void main() {
     final created = writes(h).single.data as Map;
     expect(created['latitude'], 12.9756);
     expect(created['longitude'], 77.605);
-    // On to the guided set-up, where the Location step refines the pin.
+    // On to the guided set-up (its first step to do opens at once; back
+    // returns to it), where the Location step refines the pin.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     expect(find.text('Set up your facility'), findsOneWidget);
     expect(find.text('2. Location on the map'), findsOneWidget);
   });

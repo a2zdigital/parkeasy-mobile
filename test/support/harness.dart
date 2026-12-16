@@ -1,5 +1,6 @@
 import 'package:app/core/api/api_client.dart';
 import 'package:app/core/auth/token_store.dart';
+import 'package:app/core/files/located_photo.dart';
 import 'package:app/core/files/picked_file.dart';
 import 'package:app/core/location/location_service.dart';
 import 'package:app/core/maps/location_picker.dart';
@@ -61,6 +62,9 @@ class Harness {
   final FakeHttpAdapter http;
   final InMemoryTokenStore tokens;
   final FakeFilePicker files;
+
+  /// The camera for facility, gate and amenity photos.
+  final FakeCameraService camera = FakeCameraService();
   final FakeLocationService location;
   final FakePushMessaging push;
   final FakeQrScanner scanner;
@@ -91,6 +95,7 @@ class Harness {
     tokenStoreProvider.overrideWithValue(tokens),
     clockProvider.overrideWithValue(() => now),
     filePickerServiceProvider.overrideWithValue(files),
+    cameraServiceProvider.overrideWithValue(camera),
     locationServiceProvider.overrideWithValue(location),
     pushMessagingProvider.overrideWithValue(push),
     qrScannerProvider.overrideWithValue(scanner),
@@ -668,3 +673,37 @@ Map<String, dynamic> mapJson(
   'data': markers,
   'meta': {'count': markers.length, 'truncated': truncated, 'max_markers': 200},
 };
+
+const walkInId = '01M4JQZ0WALK1N000000000W01';
+
+/// A walk-in parked at the gate, as the API sends it: no customer, paid at
+/// the facility, amounts zero until it leaves.
+Map<String, dynamic> walkInJson({
+  String id = walkInId,
+  String status = 'parked',
+  String plate = 'KA01AB1234',
+  String? note = 'Keys with the attendant',
+  String checkedInAt = '2026-11-02T03:15:00Z',
+  String? checkedOutAt,
+  String total = '0.00',
+}) {
+  final booking = bookingJson(
+    id: id,
+    status: status,
+    reference: 'WI-${plate.substring(plate.length - 4)}',
+    checkedInAt: checkedInAt,
+    checkedOutAt: checkedOutAt,
+    startAt: checkedInAt,
+  );
+  return {
+    ...booking,
+    'source': 'walk_in',
+    'payment_mode': 'on_site',
+    'walk_in_note': note,
+    'customer': null,
+    'vehicle': {'registration_number': plate},
+    'base_amount': total,
+    'total_amount': total,
+    'price_lines': <Object?>[],
+  };
+}

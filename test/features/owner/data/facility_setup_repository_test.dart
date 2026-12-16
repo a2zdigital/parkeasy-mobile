@@ -127,7 +127,7 @@ void main() {
       expect(harness.http.last.path, '$lot/gates/g1');
     });
 
-    test('a gate with a photo is sent as multipart', () async {
+    test('a gate with a photo is sent as multipart, with its stamp', () async {
       harness.http.respond(201, {
         'data': {...gate, 'photo_url': 'https://files.test/g1'},
       });
@@ -137,7 +137,7 @@ void main() {
         type: GateType.exit,
         latitude: 12.9726,
         longitude: 77.5956,
-        photo: pickedFile('gate.jpg'),
+        photo: locatedPhoto('gate.jpg'),
       );
       final form = harness.http.last.data as FormData;
       expect(Map.fromEntries(form.fields), {
@@ -145,13 +145,18 @@ void main() {
         'type': 'exit',
         'latitude': '12.9726',
         'longitude': '77.5956',
+        ...locatedPhotoFields('photo_'),
       });
       expect(form.files.single.key, 'photo');
       expect(added.photoUrl, 'https://files.test/g1');
 
       harness.http.respond(200, {'data': gate});
-      await repository().setGatePhoto(facilityId, 'g1', pickedFile('g.jpg'));
+      await repository().setGatePhoto(facilityId, 'g1', locatedPhoto('g.jpg'));
       expect(harness.http.last.path, '$lot/gates/g1/photo');
+      expect(
+        Map.fromEntries((harness.http.last.data as FormData).fields),
+        locatedPhotoFields(),
+      );
       harness.http.respond(204, null);
       await repository().removeGatePhoto(facilityId, 'g1');
       expect(harness.http.last.method, 'DELETE');
@@ -193,10 +198,12 @@ void main() {
     final added = await repository().addAmenityPhoto(
       facilityId,
       'cctv',
-      pickedFile('cctv.jpg'),
+      locatedPhoto('cctv.jpg'),
     );
     expect(harness.http.last.path, path);
-    expect((harness.http.last.data as FormData).files.single.key, 'photo');
+    final form = harness.http.last.data as FormData;
+    expect(form.files.single.key, 'photo');
+    expect(Map.fromEntries(form.fields), locatedPhotoFields());
     expect(added.url, 'https://files.test/p1');
 
     harness.http.respond(204, null);

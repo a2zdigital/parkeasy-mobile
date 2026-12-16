@@ -39,8 +39,21 @@ class ReviewScreen extends ConsumerWidget {
         ApiErrorCode.vehicleTypeNotSupported => l10n.errVehicleNotSupported,
         ApiErrorCode.parkingLotNotBookable => l10n.errNotBookable,
         ApiErrorCode.vehicleNotVerified => l10n.errVehicleNotVerifiedBooking,
+        ApiErrorCode.tooManyUnpaidBookings => switch (_unpaidCount(failure)) {
+          final count? => l10n.errTooManyUnpaidBookings(count),
+          null => l10n.errTooManyUnpaidBookingsNoCount,
+        },
         _ => l10n.describe(failure),
       };
+
+  /// How many bookings wait for payment, when the API says.
+  static int? _unpaidCount(ApiException failure) {
+    final details = failure.details;
+    for (final key in const ['unpaid_count', 'count', 'limit']) {
+      if (details?[key] case final num count) return count.toInt();
+    }
+    return null;
+  }
 
   /// Failures that mean the choice itself must change, not be retried.
   static bool _needsNewChoice(ApiException failure) => switch (failure.code) {
@@ -196,6 +209,14 @@ class ReviewScreen extends ConsumerWidget {
             ),
             if (_vehicleAction(context, ref, failure) case final action?)
               Align(alignment: AlignmentDirectional.centerStart, child: action),
+            if (failure.code == ApiErrorCode.tooManyUnpaidBookings)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextAction(
+                  label: l10n.reviewOpenBookings,
+                  onPressed: () => context.go(Routes.bookings),
+                ),
+              ),
             if (_needsNewChoice(failure))
               Align(
                 alignment: AlignmentDirectional.centerStart,

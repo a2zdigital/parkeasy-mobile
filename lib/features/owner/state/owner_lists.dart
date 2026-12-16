@@ -1,6 +1,7 @@
 import 'package:app/core/api/pagination.dart';
 import 'package:app/core/state/cursor_list.dart';
 import 'package:app/features/booking/data/models/booking.dart';
+import 'package:app/features/booking/data/models/booking_source.dart';
 import 'package:app/features/booking/data/models/booking_status.dart';
 import 'package:app/features/owner/data/models/earning_entry.dart';
 import 'package:app/features/owner/data/models/owner_earnings.dart';
@@ -13,6 +14,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// All bookings are shown initially so automatically approved bookings are
 /// visible even when the owner has not selected a status filter.
 final ownerBookingFilterProvider = StateProvider.autoDispose<BookingStatus?>(
+  (ref) => null,
+);
+
+/// Where the listed bookings came from: the app, walk-ins, or (null) both.
+final ownerBookingSourceProvider = StateProvider.autoDispose<BookingSource?>(
   (ref) => null,
 );
 
@@ -33,6 +39,7 @@ class OwnerBookingsNotifier extends CursorListNotifier<Booking> {
   void watchInputs() {
     ref
       ..watch(ownerBookingFilterProvider)
+      ..watch(ownerBookingSourceProvider)
       ..watch(ownerBookingReferenceProvider);
   }
 
@@ -46,6 +53,9 @@ class OwnerBookingsNotifier extends CursorListNotifier<Booking> {
               ? ref.read(ownerBookingFilterProvider)
               : null,
           reference: reference,
+          source: reference == null
+              ? ref.read(ownerBookingSourceProvider)
+              : null,
           cursor: cursor,
         );
   }

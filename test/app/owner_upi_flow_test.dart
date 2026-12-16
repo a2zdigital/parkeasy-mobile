@@ -87,6 +87,42 @@ void main() {
     expect(find.text('Not checked yet'), findsOneWidget);
   });
 
+  testWidgets('an unchecked UPI ID can be skipped, or staff asked', (
+    tester,
+  ) async {
+    final h = owner();
+    h.http.stubs['/owner/upi-id'] = {
+      'data': {
+        ...upiJson(status: 'unavailable'),
+        'next_retry_at': '2026-11-02T06:30:00Z',
+      },
+    };
+    await start(tester, h);
+    await openUpiId(tester);
+
+    // UPI is optional: the way on says so.
+    expect(
+      find.widgetWithText(PrimaryButton, 'Continue without UPI'),
+      findsOneWidget,
+    );
+    expect(find.textContaining("We'll retry automatically"), findsOneWidget);
+
+    h.http.respond(200, {
+      'data': {
+        ...upiJson(status: 'unavailable'),
+        'manual_review': {'id': 'r1', 'status': 'pending'},
+      },
+    });
+    await tester.ensureVisible(find.text('Ask staff to verify'));
+    await tester.tap(find.text('Ask staff to verify'));
+    await tester.pumpAndSettle();
+    expect(writes(h).single.path, '/owner/upi-id/manual-review');
+    expect(
+      find.text("Our team is checking it. We'll let you know."),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a name that does not match cannot be withdrawn to', (
     tester,
   ) async {

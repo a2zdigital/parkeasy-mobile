@@ -1,7 +1,7 @@
 import 'package:app/app/routes.dart';
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
-import 'package:app/core/files/picked_file.dart';
+import 'package:app/core/files/located_photo.dart';
 import 'package:app/core/maps/location_picker.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
@@ -15,11 +15,13 @@ import 'package:app/core/widgets/app_text_field.dart';
 import 'package:app/core/widgets/confirm_dialog.dart';
 import 'package:app/core/widgets/state_views.dart';
 import 'package:app/features/owner/data/models/owner_parking_lot.dart';
+import 'package:app/features/owner/data/models/setup_progress.dart';
 import 'package:app/features/owner/state/facility_setup_notifiers.dart';
 import 'package:app/features/owner/state/owner_facility_notifier.dart';
 import 'package:app/features/owner/ui/facility_form_screen.dart';
+import 'package:app/features/owner/ui/facility_setup_screen.dart';
 import 'package:app/features/owner/ui/owner_common.dart';
-import 'package:app/features/owner/ui/owner_documents_section.dart';
+import 'package:app/features/owner/ui/photo_capture.dart';
 import 'package:app/features/parking_lot/data/models/facility_gate.dart';
 import 'package:app/features/parking_lot/data/models/gate_type.dart';
 import 'package:app/features/parking_lot/ui/facility_extras.dart';
@@ -101,10 +103,7 @@ class FacilityGatesScreen extends ConsumerWidget {
     return AppScaffold(
       title: l10n.gatesTitle,
       scrollable: false,
-      bottom: PrimaryButton(
-        label: l10n.setupBackToSteps,
-        onPressed: () => context.pop(),
-      ),
+      bottom: SetupStepExitButton(facilityId: id, step: SetupStep.gates),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(facilityGatesProvider(id)),
         child: ListView(
@@ -266,14 +265,12 @@ class _GateForm extends ConsumerStatefulWidget {
 
 class _GateFormState extends ConsumerState<_GateForm> {
   static const _maxName = 60;
-  static const _extensions = ['jpg', 'jpeg', 'png', 'webp'];
-
   late final TextEditingController _name;
   GateType? _type;
   double? _latitude;
   double? _longitude;
-  PickedFile? _photo;
-  PickProblem? _photoProblem;
+  LocatedPhoto? _photo;
+  CaptureProblem? _photoProblem;
   bool _removePhoto = false;
   bool _saving = false;
   bool _checked = false;
@@ -323,25 +320,23 @@ class _GateFormState extends ConsumerState<_GateForm> {
     });
   }
 
-  Future<void> _pickPhoto() async {
-    try {
-      final file = await ref
-          .read(filePickerServiceProvider)
-          .pick(extensions: _extensions, images: true);
-      if (file == null || !mounted) return;
-      setState(() {
-        if (file.sizeBytes > maxUploadBytes) {
-          _photoProblem = PickProblem.tooLarge;
-        } else {
-          _photo = file;
-          _photoProblem = null;
-          _removePhoto = false;
-          _apiErrors = {..._apiErrors}..remove('photo');
-        }
-      });
-    } on PickException catch (error) {
-      if (mounted) setState(() => _photoProblem = error.problem);
-    }
+  /// The camera only: the photo is stamped with where and when it was
+  /// taken, and sent with Save.
+  Future<void> _takePhoto() async {
+    final photo = await takeFacilityPhoto(
+      ref,
+      onProblem: (problem) {
+        if (mounted) setState(() => _photoProblem = problem);
+      },
+    );
+    if (photo == null || !mounted) return;
+    setState(() {
+      _photo = photo;
+      _photoProblem = null;
+      _removePhoto = false;
+      _failure = null;
+      _apiErrors = {..._apiErrors}..remove('photo');
+    });
   }
 
   Future<void> _save() async {
@@ -387,6 +382,9 @@ class _GateFormState extends ConsumerState<_GateForm> {
       const known = {'name', 'type', 'latitude', 'longitude', 'photo'};
       setState(() {
         _saving = false;
+        // A photo refused for where or when it was taken must be taken
+        // again; the rest of the form stays.
+        if (photoRefusalText(l10n, failure) != null) _photo = null;
         // The API's words name the rule precisely (a pin too far from the
         // facility, too many gates), so they are shown as given.
         _apiErrors = {
@@ -524,13 +522,32 @@ class _GateFormState extends ConsumerState<_GateForm> {
             ),
             const Gap.sm(),
           ],
-          if (photo != null)
-            Text(l10n.identityFileChosen(photo.name), style: text.body),
-          if (_photoProblem case final problem?)
-            AppBanner(
-              tone: StatusTone.danger,
-              message: pickProblemText(l10n, problem, photo: true),
+          if (photo != null) ...[
+            Row(
+              children: [
+                ClipRRect(
+                  borderRadius: AppRadius.smallAll,
+                  child: Image.memory(
+                    photo.file.bytes,
+                    width: AppSize.photoThumbWidth,
+                    height: AppSize.photoThumbHeight,
+                    fit: BoxFit.cover,
+                    semanticLabel: l10n.gatePhotoOf(_name.text),
+                    errorBuilder: (context, _, _) => SizedBox(
+                      width: AppSize.photoThumbWidth,
+                      height: AppSize.photoThumbHeight,
+                      child: ColoredBox(color: colors.surfaceSubtle),
+                    ),
+                  ),
+                ),
+                const Gap.md(),
+                Expanded(child: Text(l10n.photoTakenHere, style: text.body)),
+              ],
             ),
+            const Gap.sm(),
+          ],
+          if (_photoProblem case final problem?)
+            CaptureProblemBanner(problem: problem),
           errorLine(errors['photo']),
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -538,7 +555,7 @@ class _GateFormState extends ConsumerState<_GateForm> {
               label: existingPhoto != null || photo != null
                   ? l10n.gatePhotoReplace
                   : l10n.photoAdd,
-              onPressed: _saving ? null : _pickPhoto,
+              onPressed: _saving ? null : _takePhoto,
             ),
           ),
           if (failure != null) ...[

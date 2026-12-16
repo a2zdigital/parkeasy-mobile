@@ -40,6 +40,8 @@ enum ApiErrorCode {
   inventoryPoolExists('INVENTORY_POOL_EXISTS'),
   parkingLotLocationLocked('PARKING_LOT_LOCATION_LOCKED'),
   invalidRateCombination('INVALID_RATE_COMBINATION'),
+  photoTooFarFromFacility('PHOTO_TOO_FAR_FROM_FACILITY'),
+  photoTooOld('PHOTO_TOO_OLD'),
 
   // Availability and quote
   parkingLotNotBookable('PARKING_LOT_NOT_BOOKABLE'),
@@ -50,6 +52,7 @@ enum ApiErrorCode {
   // Booking
   slotUnavailable('SLOT_UNAVAILABLE'),
   quoteExpired('QUOTE_EXPIRED'),
+  tooManyUnpaidBookings('TOO_MANY_UNPAID_BOOKINGS'),
   approvalRequired('APPROVAL_REQUIRED'),
   approvalExpired('APPROVAL_EXPIRED'),
   bookingExpired('BOOKING_EXPIRED'),
@@ -97,6 +100,8 @@ enum ApiErrorCode {
   payoutAlreadyOpen('PAYOUT_ALREADY_OPEN'),
   payoutNotReceivedWindowClosed('PAYOUT_NOT_RECEIVED_WINDOW_CLOSED'),
   upiIdNotFound('UPI_ID_NOT_FOUND'),
+  bankAccountNotFound('BANK_ACCOUNT_NOT_FOUND'),
+  ownerCheckReviewNotAllowed('OWNER_CHECK_REVIEW_NOT_ALLOWED'),
 
   // Vehicle
   vehicleNumberInvalid('VEHICLE_NUMBER_INVALID'),

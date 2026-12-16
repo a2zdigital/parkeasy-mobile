@@ -24,6 +24,7 @@ import 'package:app/features/owner/data/owner_repository.dart';
 import 'package:app/features/owner/state/owner_facility_notifier.dart';
 import 'package:app/features/owner/state/owner_lists.dart';
 import 'package:app/features/owner/ui/owner_common.dart';
+import 'package:app/features/owner/ui/photo_capture.dart';
 import 'package:app/features/parking_lot/data/models/booking_mode.dart';
 import 'package:app/features/search/data/search_repository.dart';
 import 'package:app/l10n/l10n.dart';
@@ -380,13 +381,18 @@ class _FormState extends ConsumerState<_Form> {
         ref.invalidate(ownerFacilitiesProvider);
         if (mounted) {
           // Replace the form with the new facility's guided set-up.
-          context.pushReplacement(Routes.ownerFacilitySetup(created.lot.id));
+          // Replace the form with the new facility's guided set-up, which
+          // goes straight on to the first step still to do.
+          context.pushReplacement(
+            Routes.ownerFacilitySetup(created.lot.id, continueNext: true),
+          );
         }
       } else {
         await ref
             .read(ownerFacilityProvider(existing.lot.id).notifier)
             .saveDetails(input);
-        if (mounted) context.pop();
+        // Saved: on to the next set-up step (the hub decides which).
+        if (mounted) context.pop(true);
       }
     } on ApiException catch (failure) {
       if (!mounted) return;
@@ -456,6 +462,10 @@ class _FormState extends ConsumerState<_Form> {
       _ => null,
     };
     final otherCity = _cities.isEmpty || _cityChoice == null;
+    // The lookup failed: the state and the city are now the owner's to
+    // give, so both say so plainly.
+    final manual =
+        _lookup == _Lookup.notFound || _lookup == _Lookup.unavailable;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -484,7 +494,11 @@ class _FormState extends ConsumerState<_Form> {
           const Gap.sm(),
         ],
         if (lookupNote != null) ...[
-          AppBanner(tone: StatusTone.warning, message: lookupNote),
+          AppBanner(
+            tone: StatusTone.warning,
+            icon: Icons.edit_location_alt_outlined,
+            message: lookupNote,
+          ),
           const Gap.md(),
         ],
         if (states.hasError)
@@ -499,9 +513,17 @@ class _FormState extends ConsumerState<_Form> {
             key: ValueKey('state-$_state'),
             initialValue: _state,
             isExpanded: true,
+            hint: Text(l10n.facilityStateChoose),
             decoration: InputDecoration(
               labelText: l10n.facilityState,
               errorText: _errors['state'],
+              helperText: manual && _state == null
+                  ? l10n.facilityStateManualHelp
+                  : null,
+              // Open, not floating, so an empty state reads as a question.
+              floatingLabelBehavior: manual && _state == null
+                  ? FloatingLabelBehavior.always
+                  : null,
             ),
             items: [
               for (final name in stateItems)
@@ -544,6 +566,7 @@ class _FormState extends ConsumerState<_Form> {
             _cities.isEmpty ? l10n.facilityCity : l10n.facilityCityTyped,
             capitalization: TextCapitalization.words,
             action: TextInputAction.done,
+            helper: manual ? l10n.facilityCityManualHelp : null,
           ),
         if (_cities.isEmpty && _lookup == _Lookup.none)
           Text(
@@ -790,5 +813,8 @@ String facilityFailureText(AppLocalizations l10n, ApiException failure) =>
       ApiErrorCode.parkingLotLocationLocked => l10n.errLocationLocked,
       ApiErrorCode.inventoryPoolExists => l10n.errPoolExists,
       ApiErrorCode.invalidRateCombination => l10n.errRateCombination,
-      _ => ownerAccessText(l10n, failure) ?? l10n.describe(failure),
+      _ =>
+        photoRefusalText(l10n, failure) ??
+            ownerAccessText(l10n, failure) ??
+            l10n.describe(failure),
     };

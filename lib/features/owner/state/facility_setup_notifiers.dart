@@ -1,6 +1,6 @@
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
-import 'package:app/core/files/picked_file.dart';
+import 'package:app/core/files/located_photo.dart';
 import 'package:app/features/owner/data/owner_repository.dart';
 import 'package:app/features/owner/state/owner_facility_notifier.dart';
 import 'package:app/features/parking_lot/data/models/facility_gate.dart';
@@ -51,7 +51,7 @@ class FacilityGatesNotifier
     required GateType type,
     required double latitude,
     required double longitude,
-    PickedFile? photo,
+    LocatedPhoto? photo,
   }) async {
     await ref
         .read(ownerRepositoryProvider)
@@ -74,7 +74,7 @@ class FacilityGatesNotifier
     required GateType type,
     required double latitude,
     required double longitude,
-    PickedFile? photo,
+    LocatedPhoto? photo,
     bool removePhoto = false,
   }) async {
     final repository = ref.read(ownerRepositoryProvider);
@@ -149,8 +149,8 @@ class AmenityPhotosState {
   final bool isBusy;
   final ApiException? failure;
 
-  /// Why the chosen photo was not sent, when it was not.
-  final PickProblem? problem;
+  /// Why no photo could be taken, when none was.
+  final CaptureProblem? problem;
 
   bool get isFull => photos.length >= maxAmenityPhotos;
 }
@@ -165,23 +165,15 @@ class AmenityPhotosNotifier
         .amenityPhotos(arg.facilityId, arg.code),
   );
 
-  Future<void> add(PickedFile file) async {
+  /// Adds a photo just taken at the facility, sent at once.
+  Future<void> add(LocatedPhoto photo) async {
     final current = state.valueOrNull;
     if (current == null || current.isBusy) return;
-    if (file.sizeBytes > maxUploadBytes) {
-      state = AsyncData(
-        AmenityPhotosState(
-          photos: current.photos,
-          problem: PickProblem.tooLarge,
-        ),
-      );
-      return;
-    }
     await _change(
       current,
       () => ref
           .read(ownerRepositoryProvider)
-          .addAmenityPhoto(arg.facilityId, arg.code, file),
+          .addAmenityPhoto(arg.facilityId, arg.code, photo),
     );
   }
 
@@ -196,7 +188,7 @@ class AmenityPhotosNotifier
     );
   }
 
-  void pickFailed(PickProblem problem) {
+  void captureFailed(CaptureProblem problem) {
     final current = state.valueOrNull;
     if (current == null || current.isBusy) return;
     state = AsyncData(

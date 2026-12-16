@@ -1,4 +1,5 @@
 import 'package:app/core/api/json_converters.dart';
+import 'package:app/features/owner/data/models/owner_check_review.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'owner_upi_id.freezed.dart';
@@ -41,6 +42,21 @@ abstract class OwnerUpiId with _$OwnerUpiId {
 
     /// Whether withdrawals may be sent to it. The API decides.
     @Default(false) bool usableForPayouts,
+
+    /// Who confirmed it: the automatic check, our team, or nobody yet.
+    @JsonKey(unknownEnumValue: VerifiedBy.unknown) VerifiedBy? verifiedBy,
+
+    /// How many times the automatic check was tried again by itself.
+    int? retryAttempts,
+
+    /// When the automatic check will be tried again; null when it will not.
+    @UtcDateTimeConverter() DateTime? nextRetryAt,
+
+    /// Why the last automatic check could not be made, in the API's words.
+    String? lastCheckError,
+
+    /// The owner's request for our team to check it, if one was made.
+    OwnerCheckReview? manualReview,
     @UtcDateTimeConverter() required DateTime checkedAt,
   }) = _OwnerUpiId;
 

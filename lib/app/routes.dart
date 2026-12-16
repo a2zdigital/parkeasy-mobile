@@ -98,7 +98,10 @@ abstract final class Routes {
 
   /// The guided set-up of a facility, step by step, and its steps that
   /// have no screen elsewhere.
-  static String ownerFacilitySetup(String id) => '${ownerFacility(id)}/setup';
+  /// With [continueNext] the hub opens the first step still to do at
+  /// once, as after creating a facility.
+  static String ownerFacilitySetup(String id, {bool continueNext = false}) =>
+      '${ownerFacility(id)}/setup${continueNext ? '?next=1' : ''}';
   static String ownerFacilityPhotos(String id) => '${ownerFacility(id)}/photos';
   static String ownerFacilityAmenities(String id) =>
       '${ownerFacility(id)}/amenities';

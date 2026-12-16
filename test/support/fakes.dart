@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:app/core/auth/token_store.dart';
 import 'package:app/core/config/app_config.dart';
+import 'package:app/core/files/located_photo.dart';
 import 'package:app/core/files/picked_file.dart';
 import 'package:app/core/location/location_service.dart';
 import 'package:app/core/maps/location_picker.dart';
@@ -226,11 +227,23 @@ class FakeHttpAdapter implements HttpClientAdapter {
         (options.path == '/gate/facilities' ||
             options.path.endsWith('/attendants') ||
             options.path.endsWith('/gates') ||
+            options.path.endsWith('/walk-ins') ||
             RegExp(r'/amenities/[^/]+/photos$').hasMatch(options.path) ||
             options.path == '/owner/gst-registrations' ||
             options.path == '/owner/application/documents')) {
       return ResponseBody.fromString(
         jsonEncode({'data': <Object>[]}),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+    // How full a live facility is, shown beside its walk-ins: nothing
+    // parked and no spaces unless a test stubs it.
+    if (options.method == 'GET' && options.path.endsWith('/occupancy')) {
+      return ResponseBody.fromString(
+        jsonEncode(occupancyJson()),
         200,
         headers: {
           Headers.contentTypeHeader: [Headers.jsonContentType],
@@ -338,6 +351,75 @@ class FakeFilePicker implements FilePickerService {
 PickedFile pickedFile(String name, {int sizeBytes = 2048}) =>
     PickedFile(name: name, bytes: Uint8List(sizeBytes));
 
+/// A facility's occupancy as `GET …/occupancy` sends it, with one pool.
+Map<String, Object?> occupancyJson({
+  String lotId = 'lot-1',
+  int capacity = 0,
+  int parkedApp = 0,
+  int parkedWalkIn = 0,
+  int bookedUpcoming = 0,
+}) {
+  final counts = {
+    'capacity': capacity,
+    'booked_upcoming': bookedUpcoming,
+    'parked_now': parkedApp + parkedWalkIn,
+    'parked_app': parkedApp,
+    'parked_walk_in': parkedWalkIn,
+    'free_now': capacity - parkedApp - parkedWalkIn,
+  };
+  return {
+    'data': {
+      'parking_lot_id': lotId,
+      'as_of': '2026-12-15T04:30:00Z',
+      'upcoming_hours': 2,
+      'pools': [
+        {
+          'pool_id': 'pool-car',
+          'vehicle_type': {'code': 'car', 'name': 'Car'},
+          ...counts,
+        },
+      ],
+      'total': counts,
+    },
+  };
+}
+
+/// A photo taken at the facility, stamped as [PhotoCapture] stamps it.
+LocatedPhoto locatedPhoto(String name) => LocatedPhoto(
+  file: pickedFile(name),
+  latitude: 12.9726,
+  longitude: 77.5956,
+  accuracyMetres: 6.5,
+  capturedAt: DateTime.utc(2026, 12, 15, 4, 30),
+);
+
+/// The stamp [locatedPhoto] sends, with [prefix] before each name.
+Map<String, String> locatedPhotoFields([String prefix = '']) => {
+  '${prefix}latitude': '12.9726000',
+  '${prefix}longitude': '77.5956000',
+  '${prefix}captured_at': '2026-12-15T04:30:00+00:00',
+  '${prefix}accuracy_m': '6.5',
+};
+
+/// The phone's camera: hands back [next] (null = backed out), or fails
+/// with [problem] once. Never the gallery: there is nothing else to ask.
+class FakeCameraService implements CameraService {
+  PickedFile? next = pickedFile('IMG_0001.jpg');
+  CaptureProblem? problem;
+  int taken = 0;
+
+  @override
+  Future<PickedFile?> takePhoto() async {
+    taken++;
+    final problem = this.problem;
+    if (problem != null) {
+      this.problem = null;
+      throw CaptureException(problem);
+    }
+    return next;
+  }
+}
+
 /// Stands in for the payment provider's window: records what it was asked
 /// to open and reports the outcome the test chose.
 class FakeCheckoutLauncher implements CheckoutLauncher {
@@ -375,6 +457,22 @@ class FakeLocationService implements LocationService {
     final failure = this.failure;
     if (failure != null) throw LocationException(failure);
     return position;
+  }
+
+  /// Accuracy reported with [precise], in metres.
+  double accuracyMetres = 8;
+  int preciseAsked = 0;
+
+  @override
+  Future<PrecisePosition> precise() async {
+    preciseAsked++;
+    final failure = this.failure;
+    if (failure != null) throw LocationException(failure);
+    return (
+      latitude: position.latitude,
+      longitude: position.longitude,
+      accuracyMetres: accuracyMetres,
+    );
   }
 
   @override

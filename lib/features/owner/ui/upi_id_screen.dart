@@ -14,8 +14,10 @@ import 'package:app/core/widgets/confirm_dialog.dart';
 import 'package:app/core/widgets/secure_area.dart';
 import 'package:app/core/widgets/state_views.dart';
 import 'package:app/core/widgets/status_chip.dart';
+import 'package:app/features/owner/data/models/owner_check_review.dart';
 import 'package:app/features/owner/data/models/owner_upi_id.dart';
 import 'package:app/features/owner/state/upi_id_notifier.dart';
+import 'package:app/features/owner/ui/check_review_panel.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -75,16 +77,18 @@ class _UpiIdScreenState extends ConsumerState<UpiIdScreen> {
     await ref.read(upiIdProvider.notifier).remove();
   }
 
-  static String _failureText(AppLocalizations l10n, ApiException failure) =>
-      switch (failure.code) {
-        ApiErrorCode.forbidden ||
-        ApiErrorCode.ownerProfileNotFound => l10n.upiIdNotOwner,
-        ApiErrorCode.validationFailed => l10n.upiIdRejected,
-        ApiErrorCode.bankAccountCheckLimitReached =>
-          l10n.errUpiIdCheckLimitReached,
-        ApiErrorCode.upiIdNotFound => l10n.errUpiIdNotFound,
-        _ => l10n.describe(failure),
-      };
+  static String _failureText(
+    AppLocalizations l10n,
+    ApiException failure,
+  ) => switch (failure.code) {
+    ApiErrorCode.forbidden ||
+    ApiErrorCode.ownerProfileNotFound => l10n.upiIdNotOwner,
+    ApiErrorCode.validationFailed => l10n.upiIdRejected,
+    ApiErrorCode.bankAccountCheckLimitReached => l10n.errUpiIdCheckLimitReached,
+    ApiErrorCode.upiIdNotFound => l10n.errUpiIdNotFound,
+    ApiErrorCode.ownerCheckReviewNotAllowed => l10n.errCheckReviewNotAllowed,
+    _ => l10n.describe(failure),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -100,6 +104,27 @@ class _UpiIdScreenState extends ConsumerState<UpiIdScreen> {
     // the result. One that was not found needs the form.
     final showResult =
         upiId != null && upiId.status != UpiIdStatus.notFound && !_changing;
+    // Not usable for payouts: the owner may go on without it (it is
+    // optional), and may ask our team to check it.
+    final unconfirmed =
+        upiId != null &&
+        !upiId.usableForPayouts &&
+        upiId.verifiedBy != VerifiedBy.staff;
+    final review = upiId == null
+        ? null
+        : CheckReviewPanel(
+            verifiedBy: upiId.verifiedBy,
+            review: upiId.manualReview,
+            nextRetryAt: upiId.nextRetryAt,
+            checkUnavailable:
+                upiId.status == UpiIdStatus.unavailable ||
+                upiId.status == UpiIdStatus.unknown,
+            canAsk: unconfirmed,
+            isAsking: busy == UpiIdAction.askingStaff,
+            onAsk: busy != null
+                ? null
+                : () => ref.read(upiIdProvider.notifier).askStaff(),
+          );
     void finish() {
       if (context.canPop()) {
         context.pop();
@@ -132,6 +157,7 @@ class _UpiIdScreenState extends ConsumerState<UpiIdScreen> {
         children: [
           const Gap.lg(),
           _UpiIdCard(upiId: upiId),
+          ?review,
           if (failureBanner != null) ...[const Gap.sm(), failureBanner],
           const Gap.md(),
           SecondaryButton(
@@ -172,6 +198,7 @@ class _UpiIdScreenState extends ConsumerState<UpiIdScreen> {
           if (upiId != null) ...[
             const Gap.lg(),
             _UpiIdCard(upiId: upiId),
+            ?review,
             SectionHeader(l10n.upiIdChangeTitle),
           ] else
             const Gap.lg(),
@@ -194,13 +221,20 @@ class _UpiIdScreenState extends ConsumerState<UpiIdScreen> {
           if (failureBanner != null) ...[const Gap.sm(), failureBanner],
           if (upiId != null && busy != UpiIdAction.saving) ...[
             const Gap.sm(),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextAction(
-                label: l10n.upiIdRemove,
-                isDestructive: true,
-                onPressed: busy != null ? null : _remove,
-              ),
+            Wrap(
+              spacing: AppSpace.md,
+              children: [
+                // UPI is optional: a failed check never holds the owner up.
+                TextAction(
+                  label: l10n.upiIdContinueWithout,
+                  onPressed: busy != null ? null : finish,
+                ),
+                TextAction(
+                  label: l10n.upiIdRemove,
+                  isDestructive: true,
+                  onPressed: busy != null ? null : _remove,
+                ),
+              ],
             ),
           ],
           const Gap.lg(),
@@ -216,7 +250,12 @@ class _UpiIdScreenState extends ConsumerState<UpiIdScreen> {
         bottom: state == null
             ? null
             : showResult
-            ? PrimaryButton(label: l10n.bankContinue, onPressed: finish)
+            ? PrimaryButton(
+                label: unconfirmed
+                    ? l10n.upiIdContinueWithout
+                    : l10n.bankContinue,
+                onPressed: busy != null ? null : finish,
+              )
             : PrimaryButton(
                 label: l10n.upiIdSave,
                 isLoading: busy == UpiIdAction.saving,

@@ -2,7 +2,9 @@ import 'dart:typed_data';
 
 import 'package:app/app/app.dart';
 import 'package:app/core/config/app_identity.dart';
+import 'package:app/core/files/located_photo.dart';
 import 'package:app/core/files/picked_file.dart';
+import 'package:app/core/location/location_service.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/features/booking/ui/rate_booking_card.dart';
 import 'package:dio/dio.dart';
@@ -658,7 +660,7 @@ void main() {
       expect(find.byTooltip('Remove document'), findsNothing);
     });
 
-    testWidgets('an owner adds, reorders and removes facility photos', (
+    testWidgets('an owner takes, reorders and removes facility photos', (
       tester,
     ) async {
       final h = Harness(token: validToken());
@@ -689,14 +691,24 @@ void main() {
         return {'data': data};
       }
 
-      h.files.next = pickedFile('front.jpg');
+      h.camera.next = pickedFile('front.jpg');
       h.http.respond(201, withPhotos(['p1', 'p2']));
       await _tapAddPhoto(tester);
       await tester.pumpAndSettle();
       final upload = writes(h).single;
       expect(upload.path, '$path/photos');
-      expect(h.files.askedImages.last, isTrue);
-      expect((upload.data as FormData).files.single.key, 'photo');
+      // The camera only, never the gallery; stamped with where and when.
+      expect(h.camera.taken, 1);
+      expect(h.files.asked, isEmpty);
+      expect(h.location.preciseAsked, 1);
+      final form = upload.data as FormData;
+      expect(form.files.single.key, 'photo');
+      expect(Map.fromEntries(form.fields), {
+        'latitude': '12.9352000',
+        'longitude': '77.6245000',
+        'captured_at': '2026-11-02T04:00:00+00:00',
+        'accuracy_m': '8.0',
+      });
       expect(find.text('Photo 1 of 2'), findsWidgets);
 
       h.http.respond(200, withPhotos(['p2', 'p1']));
@@ -736,23 +748,50 @@ void main() {
       await tester.tap(find.text('MG Road Metro Parking'));
       await tester.pumpAndSettle();
       await tester.dragUntilVisible(
-        find.text('Add a photo'),
+        find.text('Take a photo'),
         find.byType(ListView).last,
         const Offset(0, -200),
       );
       return h;
     }
 
-    for (final (problem, message) in [
-      (PickProblem.unreadable, 'could not be opened'),
-      (PickProblem.wrongType, 'Choose a JPG, PNG or WebP photo'),
-      (PickProblem.tooLarge, 'larger than 5 MB'),
+    for (final (name, arrange, message, settings) in [
+      (
+        'no camera',
+        (Harness h) => h.camera.problem = CaptureProblem.cameraUnavailable,
+        "camera couldn't be opened",
+        false,
+      ),
+      (
+        'too large',
+        (Harness h) => h.camera.problem = CaptureProblem.tooLarge,
+        'larger than 5 MB',
+        false,
+      ),
+      (
+        'location refused',
+        (Harness h) => h.location.failure = LocationFailure.denied,
+        'Photos need your location',
+        true,
+      ),
+      (
+        'location blocked',
+        (Harness h) => h.location.permission = LocationAccess.deniedForever,
+        "Turn on location for this app in your phone's settings",
+        true,
+      ),
+      (
+        'location off',
+        (Harness h) => h.location.failure = LocationFailure.serviceOff,
+        'Location is off on this phone',
+        true,
+      ),
     ]) {
-      testWidgets('a photo the picker cannot give is explained ($problem)', (
+      testWidgets('a photo that cannot be taken is explained ($name)', (
         tester,
       ) async {
         final h = await atPhotos(tester);
-        h.files.problem = problem;
+        arrange(h);
 
         await _tapAddPhoto(tester);
         await tester.pumpAndSettle();
@@ -760,6 +799,17 @@ void main() {
         expect(find.textContaining(message), findsOneWidget);
         expect(writes(h), isEmpty);
         expect(tester.takeException(), isNull);
+        if (settings) {
+          await tester.ensureVisible(find.text('Open settings'));
+          await tester.tap(find.text('Open settings'));
+          await tester.pumpAndSettle();
+          expect(h.location.settingsOpened, 1);
+        } else {
+          expect(find.text('Open settings'), findsNothing);
+        }
+        h.location
+          ..failure = null
+          ..permission = LocationAccess.granted;
 
         // Nothing is stuck: the next photo goes up.
         final facility = facilityJson();
@@ -769,7 +819,7 @@ void main() {
         data['photos'] = [
           {'id': 'p1', 'url': 'https://files.test/p1.jpg'},
         ];
-        h.files.next = pickedFile('front.jpg');
+        h.camera.next = pickedFile('front.jpg');
         h.http.respond(201, {'data': data});
         await _tapAddPhoto(tester);
         await tester.pumpAndSettle();
@@ -778,11 +828,49 @@ void main() {
       });
     }
 
+    for (final (details, message) in [
+      (
+        {'distance_m': 240},
+        "Take the photo at the facility. You're 240 m away.",
+      ),
+      (
+        null,
+        'Take the photo at the facility. This one was taken too far away.',
+      ),
+    ]) {
+      testWidgets(
+        'a photo taken away from the facility is refused ($details)',
+        (tester) async {
+          final h = await atPhotos(tester);
+          h.http.respond(
+            422,
+            apiError('PHOTO_TOO_FAR_FROM_FACILITY', details: details),
+          );
+          await _tapAddPhoto(tester);
+          await tester.pumpAndSettle();
+
+          expect(find.text(message), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
+    testWidgets('a photo too old to use asks for a new one', (tester) async {
+      final h = await atPhotos(tester);
+      h.http.respond(422, apiError('PHOTO_TOO_OLD'));
+      await _tapAddPhoto(tester);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('That photo is too old to use. Take a new photo.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('an unreadable answer to an upload does not lock the photos', (
       tester,
     ) async {
       final h = await atPhotos(tester);
-      h.files.next = pickedFile('front.jpg');
       // A body the app cannot read as a facility.
       h.http.respond(201, {
         'data': {'unexpected': true},
@@ -794,7 +882,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(LinearProgressIndicator), findsNothing);
       final add = tester.widget<TextAction>(
-        find.widgetWithText(TextAction, 'Add a photo'),
+        find.widgetWithText(TextAction, 'Take a photo'),
       );
       expect(add.onPressed, isNotNull);
     });
@@ -823,7 +911,7 @@ void main() {
 }
 
 Future<void> _tapAddPhoto(WidgetTester tester) async {
-  final button = find.text('Add a photo');
+  final button = find.text('Take a photo');
   await tester.ensureVisible(button);
   await tester.pumpAndSettle();
   await tester.tap(button);

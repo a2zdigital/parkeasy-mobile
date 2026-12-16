@@ -131,7 +131,11 @@ void main() {
       'control_type': 'own',
     });
 
-    // The new draft opens on its guided set-up.
+    // The new draft goes straight on to the first step still to do (with
+    // no progress from the API, its details); back is the guided set-up.
+    expect(find.text('Set up your facility'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     expect(find.text('Set up your facility'), findsOneWidget);
     expect(find.text('1. Details and address'), findsOneWidget);
 

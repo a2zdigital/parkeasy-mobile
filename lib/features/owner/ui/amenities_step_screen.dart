@@ -1,6 +1,5 @@
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
-import 'package:app/core/files/picked_file.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
@@ -19,7 +18,7 @@ import 'package:app/features/owner/state/facility_setup_notifiers.dart';
 import 'package:app/features/owner/state/owner_facility_notifier.dart';
 import 'package:app/features/owner/ui/facility_form_screen.dart';
 import 'package:app/features/owner/ui/owner_common.dart';
-import 'package:app/features/owner/ui/owner_documents_section.dart';
+import 'package:app/features/owner/ui/photo_capture.dart';
 import 'package:app/features/parking_lot/data/models/amenity.dart';
 import 'package:app/features/parking_lot/ui/facility_extras.dart';
 import 'package:app/l10n/l10n.dart';
@@ -116,6 +115,9 @@ class _AmenitiesFormState extends ConsumerState<_AmenitiesForm> {
       await ref
           .read(ownerFacilityProvider(widget.facility.lot.id).notifier)
           .saveDetails(ParkingLotInput(amenities: _chosen.toList()));
+      // Nothing chosen means nothing to photograph: straight on to the
+      // next step. Otherwise the photos of what was chosen come next, here.
+      if (mounted && _chosen.isEmpty) context.pop(true);
     } on ApiException catch (failure) {
       if (mounted) setState(() => _failure = failure);
     } finally {
@@ -202,8 +204,8 @@ class _AmenitiesFormState extends ConsumerState<_AmenitiesForm> {
               onPressed: _saving ? null : _save,
             )
           : PrimaryButton(
-              label: l10n.setupBackToSteps,
-              onPressed: () => context.pop(),
+              label: l10n.setupNextStep,
+              onPressed: () => context.pop(true),
             ),
     );
   }
@@ -222,23 +224,16 @@ class _AmenityPhotos extends ConsumerWidget {
   final Amenity amenity;
   final bool canEdit;
 
-  static const _extensions = ['jpg', 'jpeg', 'png', 'webp'];
-
   AmenityRef get _ref => (facilityId: facilityId, code: amenity.code);
 
   Future<void> _add(WidgetRef ref) async {
     final notifier = ref.read(amenityPhotosProvider(_ref).notifier);
-    final PickedFile? file;
-    try {
-      file = await ref
-          .read(filePickerServiceProvider)
-          .pick(extensions: _extensions, images: true);
-    } on PickException catch (error) {
-      notifier.pickFailed(error.problem);
-      return;
-    }
-    if (file == null) return;
-    await notifier.add(file);
+    final photo = await takeFacilityPhoto(
+      ref,
+      onProblem: notifier.captureFailed,
+    );
+    if (photo == null) return;
+    await notifier.add(photo);
   }
 
   Future<void> _remove(
@@ -286,15 +281,13 @@ class _AmenityPhotos extends ConsumerWidget {
           style: text.bodySmall.copyWith(color: colors.textSecondary),
         ),
         const Gap.sm(),
-        if (state.problem case final problem?) ...[
+        if (state.problem case final problem?)
+          CaptureProblemBanner(problem: problem),
+        if (state.failure case final failure?) ...[
           AppBanner(
             tone: StatusTone.danger,
-            message: pickProblemText(l10n, problem, photo: true),
+            message: photoRefusalText(l10n, failure) ?? l10n.describe(failure),
           ),
-          const Gap.sm(),
-        ],
-        if (state.failure case final failure?) ...[
-          AppBanner(tone: StatusTone.danger, message: l10n.describe(failure)),
           const Gap.sm(),
         ],
         Wrap(

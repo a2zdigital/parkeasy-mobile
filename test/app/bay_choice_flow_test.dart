@@ -53,6 +53,10 @@ void main() {
     );
     h.http.stubs['/parking-lots'] = searchJson([summaryJson()]);
     h.http.stubs[lotPath] = lotJson();
+    // A booking needs a vehicle: this customer has one.
+    h.http.stubs['/vehicles'] = {
+      'data': [vehicleJson()],
+    };
     h.http.respond(200, {'data': userJson()});
     await tester.pumpWidget(
       ProviderScope(overrides: h.overrides, child: const App()),

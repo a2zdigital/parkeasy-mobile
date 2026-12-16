@@ -1,9 +1,11 @@
 import 'package:app/core/api/api_client.dart';
 import 'package:app/core/api/pagination.dart';
+import 'package:app/core/files/located_photo.dart';
 import 'package:app/core/files/picked_file.dart';
 import 'package:app/core/money/money.dart';
 import 'package:app/core/providers.dart';
 import 'package:app/features/booking/data/models/booking.dart';
+import 'package:app/features/booking/data/models/booking_source.dart';
 import 'package:app/features/booking/data/models/booking_status.dart';
 import 'package:app/features/gate/data/extra_time_payment.dart';
 import 'package:app/features/gate/data/gate_repository.dart';
@@ -189,6 +191,15 @@ class OwnerRepository {
     ),
   );
 
+  /// Asks our team to check the bank account the automatic check could not
+  /// confirm. Refused with `BANK_ACCOUNT_NOT_FOUND` when there is none,
+  /// `OWNER_CHECK_REVIEW_NOT_ALLOWED` when it needs no review (or one is
+  /// open), and `RATE_LIMITED`.
+  Future<OwnerBankAccount> requestBankAccountReview() async =>
+      OwnerBankAccount.fromJson(
+        ApiClient.object(await _api.post('/owner/bank-account/manual-review')),
+      );
+
   /// The UPI ID the owner can be paid to; null when none was given.
   Future<OwnerUpiId?> upiId() async {
     final data = (await _api.get('/owner/upi-id'))['data'];
@@ -207,6 +218,12 @@ class OwnerRepository {
   /// there is none.
   Future<OwnerUpiId> verifyUpiId() async => OwnerUpiId.fromJson(
     ApiClient.object(await _api.post('/owner/upi-id/verify')),
+  );
+
+  /// Asks our team to check the UPI ID. Refused like
+  /// [requestBankAccountReview], with `UPI_ID_NOT_FOUND` when there is none.
+  Future<OwnerUpiId> requestUpiIdReview() async => OwnerUpiId.fromJson(
+    ApiClient.object(await _api.post('/owner/upi-id/manual-review')),
   );
 
   /// Removes the UPI ID. Refused with UPI_ID_NOT_FOUND when there is none.
@@ -244,6 +261,7 @@ class OwnerRepository {
   Future<CursorPage<Booking>> bookings({
     BookingStatus? status,
     String? reference,
+    BookingSource? source,
     String? cursor,
   }) async => CursorPage.fromJson(
     await _api.get(
@@ -251,6 +269,7 @@ class OwnerRepository {
       query: {
         'filter[status]': status?.wire,
         'filter[reference]': reference,
+        'filter[source]': source?.wire,
         'cursor': cursor,
       },
     ),
@@ -463,14 +482,17 @@ class OwnerRepository {
     ),
   );
 
-  /// Adds a photo; it goes last. Returns the facility with its photos.
-  Future<OwnerParkingLot> addPhoto(String id, PickedFile file) async =>
+  /// Adds a photo taken at the facility, with where and when; it goes
+  /// last. Returns the facility with its photos. Refused with
+  /// `PHOTO_TOO_FAR_FROM_FACILITY` or `PHOTO_TOO_OLD`.
+  Future<OwnerParkingLot> addPhoto(String id, LocatedPhoto photo) async =>
       OwnerParkingLot.fromJson(
         ApiClient.object(
           await _api.upload(
             '/owner/parking-lots/$id/photos',
             field: 'photo',
-            file: file,
+            file: photo.file,
+            fields: photo.fields(),
           ),
         ),
       );
@@ -509,14 +531,15 @@ class OwnerRepository {
     ];
   }
 
-  /// Adds a gate; with [photo] it is sent as multipart in the same request.
+  /// Adds a gate; with [photo] it is sent as multipart in the same
+  /// request, its stamp as `photo_latitude` and so on.
   Future<FacilityGate> addGate(
     String facilityId, {
     required String name,
     required GateType type,
     required double latitude,
     required double longitude,
-    PickedFile? photo,
+    LocatedPhoto? photo,
   }) async {
     final path = '/owner/parking-lots/$facilityId/gates';
     final fields = {
@@ -540,8 +563,11 @@ class OwnerRepository {
             : await _api.upload(
                 path,
                 field: 'photo',
-                file: photo,
-                fields: fields,
+                file: photo.file,
+                fields: {
+                  ...fields,
+                  ...photo.fields(prefix: 'photo_'),
+                },
               ),
       ),
     );
@@ -576,13 +602,14 @@ class OwnerRepository {
   Future<FacilityGate> setGatePhoto(
     String facilityId,
     String gateId,
-    PickedFile photo,
+    LocatedPhoto photo,
   ) async => FacilityGate.fromJson(
     ApiClient.object(
       await _api.upload(
         '/owner/parking-lots/$facilityId/gates/$gateId/photo',
         field: 'photo',
-        file: photo,
+        file: photo.file,
+        fields: photo.fields(),
       ),
     ),
   );
@@ -613,13 +640,14 @@ class OwnerRepository {
   Future<ParkingPhoto> addAmenityPhoto(
     String facilityId,
     String code,
-    PickedFile photo,
+    LocatedPhoto photo,
   ) async => ParkingPhoto.fromJson(
     ApiClient.object(
       await _api.upload(
         _amenityPhotos(facilityId, code),
         field: 'photo',
-        file: photo,
+        file: photo.file,
+        fields: photo.fields(),
       ),
     ),
   );

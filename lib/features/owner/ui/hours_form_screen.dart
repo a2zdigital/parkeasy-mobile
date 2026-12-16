@@ -121,7 +121,8 @@ class _HoursFormScreenState extends ConsumerState<HoursFormScreen> {
                 closesAt: day.isClosed ? null : day.closes,
               ),
           ]);
-      if (mounted) context.pop();
+      // Saved: on to the next set-up step (the hub decides which).
+      if (mounted) context.pop(true);
     } on ApiException catch (failure) {
       if (mounted) {
         setState(() {

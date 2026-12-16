@@ -8,6 +8,8 @@ import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/widgets/api_error_text.dart';
 import 'package:app/core/widgets/app_banner.dart';
 import 'package:app/core/widgets/app_buttons.dart';
+import 'package:app/core/widgets/app_card.dart';
+import 'package:app/core/widgets/app_filter_chip.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/app_segmented_control.dart';
 import 'package:app/core/widgets/app_text_field.dart';
@@ -16,6 +18,7 @@ import 'package:app/features/booking/data/models/booking.dart';
 import 'package:app/features/gate/data/gate_repository.dart';
 import 'package:app/features/gate/ui/check_out_confirm_sheet.dart';
 import 'package:app/features/gate/ui/choose_booking_sheet.dart';
+import 'package:app/features/gate/ui/walk_in_panel.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -42,6 +45,9 @@ class _GateScreenState extends ConsumerState<GateScreen> {
   bool _byVehicle = false;
   bool _plateRead = false;
   bool _busy = false;
+
+  /// The facility whose walk-ins are shown, when there are several.
+  String? _walkInLot;
   String? _error;
   ({Booking booking, bool out})? _done;
 
@@ -217,8 +223,22 @@ class _GateScreenState extends ConsumerState<GateScreen> {
       );
     }
 
+    // The facility whose walk-ins are shown: the one chosen, else the first.
+    final walkInLot = names.any((f) => f.id == _walkInLot)
+        ? _walkInLot
+        : names.firstOrNull?.id;
+
     return AppScaffold(
       title: l10n.gateTitle,
+      // Always one tap away, whatever is on screen.
+      actions: [
+        if (walkInLot != null)
+          TextButton.icon(
+            onPressed: () => parkWalkIn(context, walkInLot),
+            icon: const Icon(Icons.add),
+            label: Text(l10n.gateWalkInAction),
+          ),
+      ],
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -344,6 +364,26 @@ class _GateScreenState extends ConsumerState<GateScreen> {
                       done.booking.spaceLabel!,
                     ),
             ),
+          ],
+          if (names.isNotEmpty) ...[
+            SectionHeader(l10n.gateWalkInsTitle),
+            if (names.length > 1) ...[
+              Wrap(
+                spacing: AppSpace.sm,
+                runSpacing: AppSpace.sm,
+                children: [
+                  for (final facility in names)
+                    AppFilterChip(
+                      label: facility.name,
+                      isSelected: walkInLot == facility.id,
+                      onPressed: () => setState(() => _walkInLot = facility.id),
+                    ),
+                ],
+              ),
+              const Gap.md(),
+            ],
+            WalkInPanel(lotId: walkInLot!),
+            const Gap.lg(),
           ],
         ],
       ),

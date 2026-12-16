@@ -15,6 +15,7 @@ import 'package:app/core/widgets/app_card.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/confirm_dialog.dart';
 import 'package:app/core/widgets/state_views.dart';
+import 'package:app/features/gate/ui/walk_in_panel.dart';
 import 'package:app/features/owner/data/models/approval_status.dart';
 import 'package:app/features/owner/data/models/owner_document.dart';
 import 'package:app/features/owner/data/models/owner_parking_lot.dart';
@@ -25,6 +26,7 @@ import 'package:app/features/owner/ui/facility_form_screen.dart';
 import 'package:app/features/owner/ui/facility_standing.dart';
 import 'package:app/features/owner/ui/owner_common.dart';
 import 'package:app/features/owner/ui/owner_documents_section.dart';
+import 'package:app/features/owner/ui/photo_capture.dart';
 import 'package:app/features/parking_lot/data/models/rate_type.dart';
 import 'package:app/features/parking_lot/ui/facility_extras.dart';
 import 'package:app/features/parking_lot/ui/photo_strip.dart';
@@ -134,9 +136,18 @@ class FacilityScreen extends ConsumerWidget {
               ],
               Expanded(
                 child: RefreshIndicator(
-                  onRefresh: () async => ref.invalidate(provider),
+                  onRefresh: () async {
+                    ref.invalidate(provider);
+                    if (state.canPause) refreshWalkIns(ref, id);
+                  },
                   child: ListView(
                     children: [
+                      // A live facility: the gate comes first, with how
+                      // full it is and walk-ins in and out.
+                      if (state.canPause) ...[
+                        const Gap.md(),
+                        WalkInPanel(lotId: id),
+                      ],
                       if (!state.canEdit && lot.photos.isNotEmpty) ...[
                         const Gap.md(),
                         PhotoStrip(photos: lot.photos),
@@ -512,8 +523,8 @@ class _PropertyDocuments extends ConsumerWidget {
   }
 }
 
-/// The photos asked for before a facility can go live. A guide only: the
-/// API decides whether there are enough.
+/// The photos needed before a facility can be submitted. A guide only:
+/// the API decides whether there are enough.
 const _minimumPhotos = 3;
 
 /// The facility's photos while it can be edited: add, put in order, remove.
@@ -527,21 +538,16 @@ class FacilityPhotoManager extends ConsumerWidget {
   final String id;
   final OwnerFacilityState state;
 
-  static const _extensions = ['jpg', 'jpeg', 'png', 'webp'];
-
+  /// The camera only, never the gallery: the photo is stamped with where
+  /// and when it was taken, and sent at once.
   Future<void> _add(WidgetRef ref) async {
     final notifier = ref.read(ownerFacilityProvider(id).notifier);
-    final PickedFile? file;
-    try {
-      file = await ref
-          .read(filePickerServiceProvider)
-          .pick(extensions: _extensions, images: true);
-    } on PickException catch (error) {
-      notifier.photoPickFailed(error.problem);
-      return;
-    }
-    if (file == null) return;
-    await notifier.addPhoto(file);
+    final photo = await takeFacilityPhoto(
+      ref,
+      onProblem: notifier.photoCaptureFailed,
+    );
+    if (photo == null) return;
+    await notifier.addPhoto(photo);
   }
 
   Future<void> _remove(
@@ -593,13 +599,13 @@ class FacilityPhotoManager extends ConsumerWidget {
           style: text.bodySmall.copyWith(color: colors.textSecondary),
         ),
         const Gap.sm(),
-        if (state.photoProblem case final problem?) ...[
-          AppBanner(
-            tone: StatusTone.danger,
-            message: pickProblemText(l10n, problem, photo: true),
+        if (state.photoProblem case final problem?)
+          CaptureProblemBanner(problem: problem),
+        if (state.isBusy)
+          Semantics(
+            label: l10n.setupUploading,
+            child: const LinearProgressIndicator(),
           ),
-          const Gap.sm(),
-        ],
         if (photos.isEmpty)
           Text(
             l10n.photosEmpty,

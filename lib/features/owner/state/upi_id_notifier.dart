@@ -10,7 +10,7 @@ final upiIdProvider =
     );
 
 /// What the owner is waiting on.
-enum UpiIdAction { saving, verifying, removing }
+enum UpiIdAction { saving, verifying, removing, askingStaff }
 
 class UpiIdState {
   const UpiIdState({this.upiId, this.busy, this.failure});
@@ -46,6 +46,12 @@ class UpiIdNotifier extends AutoDisposeAsyncNotifier<UpiIdState> {
   /// True when the API checked the UPI ID again.
   Future<bool> verify() =>
       _run(UpiIdAction.verifying, (repository) => repository.verifyUpiId());
+
+  /// Asks our team to check the UPI ID; true when the request was made.
+  Future<bool> askStaff() => _run(
+    UpiIdAction.askingStaff,
+    (repository) => repository.requestUpiIdReview(),
+  );
 
   /// True when the UPI ID is gone, including when the API had none.
   Future<bool> remove() => _run(UpiIdAction.removing, (repository) async {

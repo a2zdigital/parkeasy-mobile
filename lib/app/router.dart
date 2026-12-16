@@ -357,6 +357,8 @@ final routerProvider = Provider<GoRouter>((ref) {
                         path: 'setup',
                         builder: (context, state) => FacilitySetupScreen(
                           id: state.pathParameters['id']!,
+                          continueNext:
+                              state.uri.queryParameters['next'] == '1',
                         ),
                       ),
                       GoRoute(
