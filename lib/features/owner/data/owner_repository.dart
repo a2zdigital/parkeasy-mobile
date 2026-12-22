@@ -1,8 +1,11 @@
 import 'package:app/core/api/api_client.dart';
 import 'package:app/core/api/pagination.dart';
+import 'package:app/core/files/located_photo.dart';
 import 'package:app/core/files/picked_file.dart';
+import 'package:app/core/money/money.dart';
 import 'package:app/core/providers.dart';
 import 'package:app/features/booking/data/models/booking.dart';
+import 'package:app/features/booking/data/models/booking_source.dart';
 import 'package:app/features/booking/data/models/booking_status.dart';
 import 'package:app/features/gate/data/extra_time_payment.dart';
 import 'package:app/features/gate/data/gate_repository.dart';
@@ -16,15 +19,20 @@ import 'package:app/features/owner/data/models/owner_application_input.dart';
 import 'package:app/features/owner/data/models/owner_bank_account.dart';
 import 'package:app/features/owner/data/models/owner_document.dart';
 import 'package:app/features/owner/data/models/owner_earnings.dart';
+import 'package:app/features/owner/data/models/owner_onboarding.dart';
 import 'package:app/features/owner/data/models/owner_parking_lot.dart';
 import 'package:app/features/owner/data/models/owner_payout.dart';
+import 'package:app/features/owner/data/models/owner_upi_id.dart';
 import 'package:app/features/owner/data/models/parking_lot_input.dart';
 import 'package:app/features/owner/data/models/parking_lot_options.dart';
 import 'package:app/features/owner/data/models/parking_owner.dart';
 import 'package:app/features/owner/data/models/parking_space.dart';
 import 'package:app/features/owner/data/models/pincode_details.dart';
 import 'package:app/features/parking_lot/data/models/allocation_mode.dart';
+import 'package:app/features/parking_lot/data/models/facility_gate.dart';
+import 'package:app/features/parking_lot/data/models/gate_type.dart';
 import 'package:app/features/parking_lot/data/models/inventory_pool.dart';
+import 'package:app/features/parking_lot/data/models/parking_photo.dart';
 import 'package:app/features/parking_lot/data/models/rate_type.dart';
 import 'package:app/features/vehicles/data/models/vehicle_size.dart';
 import 'package:decimal/decimal.dart';
@@ -86,15 +94,17 @@ class OwnerRepository {
 
   /// Starts a DigiLocker check of the owner's Aadhaar. Sent only after the
   /// owner agreed to it; the server records the consent.
-  Future<DigilockerStart> startAadhaarDigilocker() async =>
-      DigilockerStart.fromJson(
-        ApiClient.object(
-          await _api.post(
-            '/owner/application/aadhaar-digilocker',
-            body: {'consent': true},
-          ),
-        ),
-      );
+  Future<DigilockerStart> startAadhaarDigilocker({
+    String? idempotencyKey,
+  }) async => DigilockerStart.fromJson(
+    ApiClient.object(
+      await _api.post(
+        '/owner/application/aadhaar-digilocker',
+        body: {'consent': true},
+        idempotencyKey: idempotencyKey,
+      ),
+    ),
+  );
 
   /// Where the DigiLocker check [verificationId] stands.
   Future<DigilockerCheck> aadhaarDigilockerStatus(
@@ -169,6 +179,7 @@ class OwnerRepository {
     required String accountNumber,
     required String accountNumberConfirmation,
     required String ifsc,
+    String? idempotencyKey,
   }) async => OwnerBankAccount.fromJson(
     ApiClient.object(
       await _api.put(
@@ -179,13 +190,82 @@ class OwnerRepository {
           'account_number_confirmation': accountNumberConfirmation,
           'ifsc': ifsc,
         },
+        idempotencyKey: idempotencyKey,
       ),
     ),
   );
 
+  /// Asks our team to check the bank account the automatic check could not
+  /// confirm. Refused with `BANK_ACCOUNT_NOT_FOUND` when there is none,
+  /// `OWNER_CHECK_REVIEW_NOT_ALLOWED` when it needs no review (or one is
+  /// open), and `RATE_LIMITED`.
+  Future<OwnerBankAccount> requestBankAccountReview() async =>
+      OwnerBankAccount.fromJson(
+        ApiClient.object(await _api.post('/owner/bank-account/manual-review')),
+      );
+
+  /// The UPI ID the owner can be paid to; null when none was given.
+  Future<OwnerUpiId?> upiId() async {
+    final data = (await _api.get('/owner/upi-id'))['data'];
+    return data is Map
+        ? OwnerUpiId.fromJson(Map<String, dynamic>.from(data))
+        : null;
+  }
+
+  /// Gives or replaces the UPI ID. The API checks it live, by sending a
+  /// small amount to it, before answering; the status says what it found.
+  Future<OwnerUpiId> saveUpiId(String upiId, {String? idempotencyKey}) async =>
+      OwnerUpiId.fromJson(
+        ApiClient.object(
+          await _api.put(
+            '/owner/upi-id',
+            body: {'upi_id': upiId},
+            idempotencyKey: idempotencyKey,
+          ),
+        ),
+      );
+
+  /// Checks the UPI ID on file again. Refused with UPI_ID_NOT_FOUND when
+  /// there is none.
+  Future<OwnerUpiId> verifyUpiId({String? idempotencyKey}) async =>
+      OwnerUpiId.fromJson(
+        ApiClient.object(
+          await _api.post(
+            '/owner/upi-id/verify',
+            idempotencyKey: idempotencyKey,
+          ),
+        ),
+      );
+
+  /// Asks our team to check the UPI ID. Refused like
+  /// [requestBankAccountReview], with `UPI_ID_NOT_FOUND` when there is none.
+  Future<OwnerUpiId> requestUpiIdReview() async => OwnerUpiId.fromJson(
+    ApiClient.object(await _api.post('/owner/upi-id/manual-review')),
+  );
+
+  /// Removes the UPI ID. Refused with UPI_ID_NOT_FOUND when there is none.
+  Future<void> removeUpiId() => _api.delete('/owner/upi-id');
+
   /// Refused with INVALID_REVIEW_STATE once the application is approved.
   Future<void> deleteDocument(String id) =>
       _api.delete('/owner/application/documents/$id');
+
+  /// Sends the whole owner-details screen at once. The API checks the PAN,
+  /// the bank account and the optional UPI ID and GSTIN, and answers with
+  /// each field's result. [idempotencyKey] is the same for every retry of
+  /// one attempt, so a lost answer cannot run the paid checks twice.
+  Future<OwnerOnboardingResult> submitOnboarding(
+    OwnerOnboardingInput input, {
+    required String idempotencyKey,
+  }) async => OwnerOnboardingResult.fromJson(
+    ApiClient.object(
+      await _api.post(
+        '/owner/onboarding',
+        body: input.toJson(),
+        idempotencyKey: idempotencyKey,
+      ),
+    ),
+  );
 
   Future<ParkingOwner> apply(OwnerApplicationInput input) async =>
       ParkingOwner.fromJson(
@@ -198,6 +278,7 @@ class OwnerRepository {
   Future<CursorPage<Booking>> bookings({
     BookingStatus? status,
     String? reference,
+    BookingSource? source,
     String? cursor,
   }) async => CursorPage.fromJson(
     await _api.get(
@@ -205,6 +286,7 @@ class OwnerRepository {
       query: {
         'filter[status]': status?.wire,
         'filter[reference]': reference,
+        'filter[source]': source?.wire,
         'cursor': cursor,
       },
     ),
@@ -289,6 +371,41 @@ class OwnerRepository {
         OwnerPayout.fromJson,
       );
 
+  /// One of the owner's payouts.
+  Future<OwnerPayout> payout(String id) async => OwnerPayout.fromJson(
+    ApiClient.object(await _api.get('/owner/payouts/$id')),
+  );
+
+  /// Asks for [amount] of the balance to be paid by [method]: to the
+  /// verified bank account or the usable UPI ID. [idempotencyKey] is the
+  /// same for every retry of one attempt, so a lost answer cannot create
+  /// two requests.
+  Future<OwnerPayout> withdraw({
+    required Money amount,
+    required String idempotencyKey,
+    PayoutMethod method = PayoutMethod.bankTransfer,
+    String? note,
+  }) async => OwnerPayout.fromJson(
+    ApiClient.object(
+      await _api.post(
+        '/owner/payouts',
+        body: {'amount': amount.toWire(), 'method': method.wire, 'note': ?note},
+        idempotencyKey: idempotencyKey,
+      ),
+    ),
+  );
+
+  /// Reports that a paid payout did not arrive. Refused with
+  /// PAYOUT_NOT_RECEIVED_WINDOW_CLOSED once the window has passed.
+  Future<OwnerPayout> reportPayoutNotReceived(
+    String id, {
+    String? note,
+  }) async => OwnerPayout.fromJson(
+    ApiClient.object(
+      await _api.post('/owner/payouts/$id/not-received', body: {'note': ?note}),
+    ),
+  );
+
   Future<CursorPage<EarningEntry>> earningEntries({String? cursor}) async =>
       CursorPage.fromJson(
         await _api.get('/owner/earnings/entries', query: {'cursor': cursor}),
@@ -306,12 +423,18 @@ class OwnerRepository {
 
   /// Only the GSTIN is needed: the API compares the business name with the
   /// GST records itself.
-  Future<GstRegistration> addGstRegistration({required String gstin}) async =>
-      GstRegistration.fromJson(
-        ApiClient.object(
-          await _api.post('/owner/gst-registrations', body: {'gstin': gstin}),
-        ),
-      );
+  Future<GstRegistration> addGstRegistration({
+    required String gstin,
+    String? idempotencyKey,
+  }) async => GstRegistration.fromJson(
+    ApiClient.object(
+      await _api.post(
+        '/owner/gst-registrations',
+        body: {'gstin': gstin},
+        idempotencyKey: idempotencyKey,
+      ),
+    ),
+  );
 
   // Addresses --------------------------------------------------------------
 
@@ -382,14 +505,17 @@ class OwnerRepository {
     ),
   );
 
-  /// Adds a photo; it goes last. Returns the facility with its photos.
-  Future<OwnerParkingLot> addPhoto(String id, PickedFile file) async =>
+  /// Adds a photo taken at the facility, with where and when; it goes
+  /// last. Returns the facility with its photos. Refused with
+  /// `PHOTO_TOO_FAR_FROM_FACILITY` or `PHOTO_TOO_OLD`.
+  Future<OwnerParkingLot> addPhoto(String id, LocatedPhoto photo) async =>
       OwnerParkingLot.fromJson(
         ApiClient.object(
           await _api.upload(
             '/owner/parking-lots/$id/photos',
             field: 'photo',
-            file: file,
+            file: photo.file,
+            fields: photo.fields(),
           ),
         ),
       );
@@ -413,6 +539,147 @@ class OwnerRepository {
           await _api.delete('/owner/parking-lots/$id/photos/$photoId'),
         ),
       );
+
+  // Gates -------------------------------------------------------------------
+
+  Future<List<FacilityGate>> gates(String facilityId) async {
+    final data = (await _api.get(
+      '/owner/parking-lots/$facilityId/gates',
+    ))['data'];
+    return [
+      if (data is List)
+        for (final item in data)
+          if (item is Map)
+            FacilityGate.fromJson(Map<String, dynamic>.from(item)),
+    ];
+  }
+
+  /// Adds a gate; with [photo] it is sent as multipart in the same
+  /// request, its stamp as `photo_latitude` and so on.
+  Future<FacilityGate> addGate(
+    String facilityId, {
+    required String name,
+    required GateType type,
+    required double latitude,
+    required double longitude,
+    LocatedPhoto? photo,
+  }) async {
+    final path = '/owner/parking-lots/$facilityId/gates';
+    final fields = {
+      'name': name,
+      'type': type.wire,
+      'latitude': latitude.toString(),
+      'longitude': longitude.toString(),
+    };
+    return FacilityGate.fromJson(
+      ApiClient.object(
+        photo == null
+            ? await _api.post(
+                path,
+                body: {
+                  'name': name,
+                  'type': type.wire,
+                  'latitude': latitude,
+                  'longitude': longitude,
+                },
+              )
+            : await _api.upload(
+                path,
+                field: 'photo',
+                file: photo.file,
+                fields: {
+                  ...fields,
+                  ...photo.fields(prefix: 'photo_'),
+                },
+              ),
+      ),
+    );
+  }
+
+  Future<FacilityGate> updateGate(
+    String facilityId,
+    String gateId, {
+    String? name,
+    GateType? type,
+    double? latitude,
+    double? longitude,
+  }) async => FacilityGate.fromJson(
+    ApiClient.object(
+      await _api.patch(
+        '/owner/parking-lots/$facilityId/gates/$gateId',
+        body: {
+          'name': ?name,
+          'type': ?type?.wire,
+          'latitude': ?latitude,
+          'longitude': ?longitude,
+        },
+      ),
+    ),
+  );
+
+  /// Refused with PARKING_LOT_INCOMPLETE for the last gate of an approved
+  /// facility.
+  Future<void> deleteGate(String facilityId, String gateId) =>
+      _api.delete('/owner/parking-lots/$facilityId/gates/$gateId');
+
+  Future<FacilityGate> setGatePhoto(
+    String facilityId,
+    String gateId,
+    LocatedPhoto photo,
+  ) async => FacilityGate.fromJson(
+    ApiClient.object(
+      await _api.upload(
+        '/owner/parking-lots/$facilityId/gates/$gateId/photo',
+        field: 'photo',
+        file: photo.file,
+        fields: photo.fields(),
+      ),
+    ),
+  );
+
+  Future<void> removeGatePhoto(String facilityId, String gateId) =>
+      _api.delete('/owner/parking-lots/$facilityId/gates/$gateId/photo');
+
+  // Amenity photos ----------------------------------------------------------
+
+  String _amenityPhotos(String facilityId, String code) =>
+      '/owner/parking-lots/$facilityId/amenities/$code/photos';
+
+  Future<List<ParkingPhoto>> amenityPhotos(
+    String facilityId,
+    String code,
+  ) async {
+    final data = (await _api.get(_amenityPhotos(facilityId, code)))['data'];
+    return [
+      if (data is List)
+        for (final item in data)
+          if (item is Map)
+            ParkingPhoto.fromJson(Map<String, dynamic>.from(item)),
+    ];
+  }
+
+  /// Refused with VALIDATION_FAILED over the maximum, or when the facility
+  /// does not offer the amenity.
+  Future<ParkingPhoto> addAmenityPhoto(
+    String facilityId,
+    String code,
+    LocatedPhoto photo,
+  ) async => ParkingPhoto.fromJson(
+    ApiClient.object(
+      await _api.upload(
+        _amenityPhotos(facilityId, code),
+        field: 'photo',
+        file: photo.file,
+        fields: photo.fields(),
+      ),
+    ),
+  );
+
+  Future<void> deleteAmenityPhoto(
+    String facilityId,
+    String code,
+    String photoId,
+  ) => _api.delete('${_amenityPhotos(facilityId, code)}/$photoId');
 
   /// Replaces the opening hours. All seven days are sent.
   Future<void> setHours(String id, List<OperatingHourInput> hours) => _api.put(

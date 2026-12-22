@@ -2,6 +2,7 @@ import 'package:app/core/api/json_converters.dart';
 import 'package:app/features/owner/data/models/approval_status.dart';
 import 'package:app/features/owner/data/models/approval_tier.dart';
 import 'package:app/features/owner/data/models/control_type.dart';
+import 'package:app/features/owner/data/models/setup_progress.dart';
 import 'package:app/features/parking_lot/data/models/parking_lot.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
@@ -35,6 +36,12 @@ abstract class OwnerParkingLot with _$OwnerParkingLot {
     /// Paused by staff, not the owner: set with [pauseReason].
     @UtcDateTimeConverter() DateTime? pausedAt,
     String? pauseReason,
+
+    /// The guided set-up: which steps are done and whether it can be
+    /// submitted. Empty from an API that does not send it.
+    @JsonKey(fromJson: SetupProgress.fromJson, toJson: SetupProgress.toJsonOf)
+    @Default(SetupProgress.empty)
+    SetupProgress setupProgress,
     @UtcDateTimeConverter() DateTime? submittedAt,
     @UtcDateTimeConverter() DateTime? reviewedAt,
     @UtcDateTimeConverter() required DateTime createdAt,

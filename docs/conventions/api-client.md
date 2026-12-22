@@ -73,12 +73,14 @@ The customer bookings list refreshes from the API when the app returns to the fo
 
 ## Idempotency
 
-`POST /bookings` and `POST /bookings/{id}/payment-orders` need an `Idempotency-Key`.
+`POST /bookings` and `POST /bookings/{id}/payment-orders` need an `Idempotency-Key`. Paid provider checks send one too (optional on the API today, required later): `POST /vehicles`, `POST /vehicles/{id}/owner-check`, `PUT /owner/bank-account`, `PUT /owner/upi-id`, `POST /owner/upi-id/verify`, `POST /owner/gst-registrations` and `POST /owner/application/aadhaar-digilocker`. Their notifiers use `IdempotentAttempt` (`lib/core/api`), with keys from `idempotencyKeyFactoryProvider` in `lib/core/providers.dart`.
 
 1. Generate a UUID when the user presses the button.
 2. Reuse **the same key** for every retry of that press: timeout, lost network, app resumed.
 3. A new press after a definite answer gets a new key.
 4. `REQUEST_IN_PROGRESS` means the first attempt is still running: wait and retry with the same key.
+5. `PROVIDER_CHECK_IN_PROGRESS` means the same paid check is running: `IdempotentAttempt` sends it again once after 5 seconds with the same key; if it is still running, the screen shows it with "Try again", which keeps the key.
+6. A button that sends one of these requests is disabled while it is out, and its notifier ignores a second call, so a double tap sends one request.
 
 ## Retries
 
@@ -95,7 +97,7 @@ The checkout window is given a `timeout` of the time left until the order's `exp
 
 `PAYMENT_PROVIDER_UNAVAILABLE` (503) is temporary, like a lost connection: the screen offers "Try again", which sends the same idempotency key.
 
-Cashfree's SDK is used only in `lib/core/payment/cashfree_checkout_launcher.dart` (the plugin itself behind `CashfreeSdk`), behind the `CheckoutLauncher` interface; tests replace it. An order whose `checkout.provider` is not `cashfree` (or `fake`) shows "can't pay here". After the window closes the app calls `POST /bookings/{booking}/payment/verify` with only `provider_order_id`, then polls the payment status. The window's success callback is never proof of payment. On a server running the simulated provider (and with `ENABLE_PAYMENT_SIMULATION` on) the screen offers "simulate success" and "simulate failure" instead of opening a window.
+The app branches on the order's `checkout.provider`. Cashfree's SDK is used only in `lib/core/payment/cashfree_checkout_launcher.dart` (the plugin behind `CashfreeSdk`) and Razorpay's only in `lib/core/payment/razorpay_checkout_launcher.dart` (the plugin behind `RazorpaySdk`); `ProviderCheckoutLauncher` picks one behind the `CheckoutLauncher` interface, and tests replace it. An order whose `checkout.provider` is not `cashfree`, `razorpay` (or `fake`), or that lacks what its provider needs (`payment_session_id` and `environment`; `key_id`, `amount_minor` and `currency`), shows "can't pay here". After the window closes the app calls `POST /bookings/{booking}/payment/verify`: with `razorpay_order_id`, `razorpay_payment_id` and `razorpay_signature` when Razorpay returned them, otherwise with only `provider_order_id`; then it polls the payment status. `422 PAYMENT_SIGNATURE_INVALID` ends in a "could not verify" state and is not retried. A Razorpay external wallet returns no receipt, so the app only polls. The window's success callback is never proof of payment. On a server running the simulated provider (and with `ENABLE_PAYMENT_SIMULATION` on) the screen offers "simulate success" and "simulate failure" instead of opening a window.
 
 ## A new API call
 

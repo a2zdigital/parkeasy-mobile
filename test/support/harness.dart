@@ -1,15 +1,22 @@
 import 'package:app/core/api/api_client.dart';
 import 'package:app/core/auth/token_store.dart';
+import 'package:app/core/files/located_photo.dart';
 import 'package:app/core/files/picked_file.dart';
 import 'package:app/core/location/location_service.dart';
+import 'package:app/core/maps/directions.dart';
 import 'package:app/core/maps/location_picker.dart';
+import 'package:app/core/maps/marker_map.dart';
+import 'package:app/core/maps/route_map.dart';
+import 'package:app/core/platform/app_exit.dart';
 import 'package:app/core/platform/external_link_opener.dart';
 import 'package:app/core/platform/secure_screen.dart';
 import 'package:app/core/providers.dart';
 import 'package:app/core/push/push_messaging.dart';
 import 'package:app/core/scanning/plate_reader.dart';
 import 'package:app/core/scanning/qr_scanner.dart';
+import 'package:app/features/gate/data/gate_preferences.dart';
 import 'package:app/features/owner/state/aadhaar_digilocker_notifier.dart';
+import 'package:app/features/search/state/map_search_notifier.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -36,6 +43,8 @@ class Harness {
     http.stubs['/owner/application/documents'] = {'data': <Object?>[]};
     // The application checklist reads the bank account; none by default.
     http.stubs['/owner/bank-account'] = {'data': null};
+    // Withdraw reads the UPI ID too; none by default.
+    http.stubs['/owner/upi-id'] = {'data': null};
     // GST is optional; none by default.
     http.stubs['/owner/gst-registrations'] = {'data': <Object?>[]};
     // Addresses: the state list, and one PIN code that is known.
@@ -52,21 +61,43 @@ class Harness {
     };
     // Booking review lists the customer's vehicles; none by default.
     http.stubs['/vehicles'] = {'data': <Object?>[]};
+    // Whether the person is a gate attendant is asked at sign-in; most
+    // people are not.
+    http.stubs['/gate/facilities'] = {'data': <Object?>[]};
   }
 
   final FakeHttpAdapter http;
   final InMemoryTokenStore tokens;
   final FakeFilePicker files;
+
+  /// The camera for facility, gate and amenity photos.
+  final FakeCameraService camera = FakeCameraService();
   final FakeLocationService location;
   final FakePushMessaging push;
   final FakeQrScanner scanner;
   final FakeSecureScreen secureScreen;
   final FakeLinkOpener links;
 
+  /// What gate mode remembers on the phone (customer app chosen,
+  /// facility chosen).
+  final InMemoryGatePreferencesStore gatePreferences =
+      InMemoryGatePreferencesStore();
+
   final FakeMapView maps = FakeMapView();
+  final FakeRouteMapView routeMap = FakeRouteMapView();
+  final FakeDirections directions = FakeDirections();
+
+  /// How many times the app asked to close itself (double back).
+  int exits = 0;
+  final FakeMarkerMapView markerMap = FakeMarkerMapView();
 
   /// Whether this build has a Google Maps key. Set before the app starts.
   bool mapsAvailable = true;
+
+  /// Explore opens on the map in the app. Most tests are about the list,
+  /// so they start there; a test of the map sets this before the app
+  /// starts.
+  bool exploreOnMap = false;
 
   /// The plate camera. None by default, as in the app today; set it before
   /// the app starts to offer "Scan number plate".
@@ -74,13 +105,19 @@ class Harness {
 
   /// How many times the DigiLocker check waited between two questions.
   int digilockerWaits = 0;
+
+  /// The waits before a request was sent again, such as the one retry
+  /// after `PROVIDER_CHECK_IN_PROGRESS`. Never in real time.
+  final List<Duration> retryWaits = [];
   DateTime now;
 
   late final List<Override> overrides = [
     appConfigProvider.overrideWithValue(testConfig),
     tokenStoreProvider.overrideWithValue(tokens),
+    gatePreferencesStoreProvider.overrideWithValue(gatePreferences),
     clockProvider.overrideWithValue(() => now),
     filePickerServiceProvider.overrideWithValue(files),
+    cameraServiceProvider.overrideWithValue(camera),
     locationServiceProvider.overrideWithValue(location),
     pushMessagingProvider.overrideWithValue(push),
     qrScannerProvider.overrideWithValue(scanner),
@@ -92,10 +129,20 @@ class Harness {
     digilockerPollDelayProvider.overrideWithValue(
       (_) async => digilockerWaits++,
     ),
+    retryDelayProvider.overrideWithValue(
+      (delay) async => retryWaits.add(delay),
+    ),
     // Never reach the OpenStreetMap tile servers from tests.
     // The map is drawn by a stand-in; a key is "configured" unless a test
     // says otherwise.
     mapViewProvider.overrideWithValue(maps),
+    markerMapViewProvider.overrideWithValue(markerMap),
+    routeMapViewProvider.overrideWithValue(routeMap),
+    directionsLauncherProvider.overrideWithValue(directions),
+    appExitProvider.overrideWithValue(() => exits++),
+    exploreOnMapProvider.overrideWith((ref) => exploreOnMap),
+    // The map searches as soon as it stops, without the pause.
+    mapSearchDebounceProvider.overrideWithValue(Duration.zero),
     mapsAvailableProvider.overrideWith((ref) async => mapsAvailable),
     apiClientProvider.overrideWith(
       (ref) => ApiClient(
@@ -404,6 +451,12 @@ Map<String, dynamic> orderJson({
           if (provider == 'cashfree') ...{
             'payment_session_id': 'session_test_abc',
             'environment': 'sandbox',
+          } else if (provider == 'razorpay') ...{
+            'key_id': 'rzp_test_public',
+            'amount_minor': 8000,
+            'currency': 'INR',
+            'name': 'Parking Co',
+            'description': 'Booking BK-K2M5XCN4',
           } else ...{
             'amount_minor': 8000,
             'currency': 'INR',
@@ -581,8 +634,24 @@ Map<String, dynamic> vehicleJson({
   String? sizeClass = 'compact',
   String sizeSource = 'rc',
   String? vehicleType = 'car',
+  bool rcVerified = true,
+  bool blocked = false,
+  String? relationship = 'owner',
+  bool ownerNameMatched = true,
+  bool relationshipRequired = false,
+  String linkStatus = 'active',
+  bool canReportMisuse = false,
+  Map<String, Object?>? ownerCheck,
 }) => {
   'id': id,
+  'owner_check': ownerCheck,
+  'rc_verified': rcVerified,
+  'blocked': blocked,
+  'relationship': relationship,
+  'owner_name_matched': ownerNameMatched,
+  'relationship_required': relationshipRequired,
+  'link_status': linkStatus,
+  'can_report_misuse': canReportMisuse,
   'registration_number': number,
   'nickname': nickname,
   'is_default': isDefault,
@@ -603,3 +672,68 @@ Map<String, dynamic> vehicleJson({
 Map<String, dynamic> apiError(String code, {Map<String, Object?>? details}) => {
   'error': {'code': code, 'message': 'Refused.', 'details': ?details},
 };
+
+/// One facility on the Explore map, as `GET /parking-lots/map` sends it.
+Map<String, dynamic> markerJson({
+  String id = '01M4JQSZSNAVTVCMS8A7AJ0WJ9',
+  String name = 'MG Road Metro Parking',
+  String? rate = '40.00',
+  String availability = 'available',
+  int? spacesLeft,
+  String? rating = '4.3',
+  int ratingCount = 12,
+}) => {
+  'id': id,
+  'name': name,
+  'latitude': 12.9756,
+  'longitude': 77.6067,
+  'from_hourly_rate': rate,
+  'currency': 'INR',
+  'availability': availability,
+  'spaces_left': spacesLeft,
+  'rating': rating,
+  'rating_count': ratingCount,
+  'accepts_online_payment': true,
+};
+
+Map<String, dynamic> mapJson(
+  List<Map<String, dynamic>> markers, {
+  bool truncated = false,
+}) => {
+  'data': markers,
+  'meta': {'count': markers.length, 'truncated': truncated, 'max_markers': 200},
+};
+
+const walkInId = '01M4JQZ0WALK1N000000000W01';
+
+/// A walk-in parked at the gate, as the API sends it: no customer, paid at
+/// the facility, amounts zero until it leaves.
+Map<String, dynamic> walkInJson({
+  String id = walkInId,
+  String status = 'parked',
+  String plate = 'KA01AB1234',
+  String? note = 'Keys with the attendant',
+  String checkedInAt = '2026-11-02T03:15:00Z',
+  String? checkedOutAt,
+  String total = '0.00',
+}) {
+  final booking = bookingJson(
+    id: id,
+    status: status,
+    reference: 'WI-${plate.substring(plate.length - 4)}',
+    checkedInAt: checkedInAt,
+    checkedOutAt: checkedOutAt,
+    startAt: checkedInAt,
+  );
+  return {
+    ...booking,
+    'source': 'walk_in',
+    'payment_mode': 'on_site',
+    'walk_in_note': note,
+    'customer': null,
+    'vehicle': {'registration_number': plate},
+    'base_amount': total,
+    'total_amount': total,
+    'price_lines': <Object?>[],
+  };
+}

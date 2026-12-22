@@ -215,7 +215,7 @@ void main() {
       await detail(tester, const {}, status: 'draft');
 
       expect(
-        find.text('Add at least 3 photos. None added yet.'),
+        find.text('Take at least 3 photos. None taken yet.'),
         findsOneWidget,
       );
     });

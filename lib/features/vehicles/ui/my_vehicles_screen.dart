@@ -5,6 +5,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/widgets/api_error_text.dart';
+import 'package:app/core/widgets/app_banner.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_card.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
@@ -15,13 +16,14 @@ import 'package:app/core/widgets/status_chip.dart';
 import 'package:app/features/vehicles/data/models/vehicle.dart';
 import 'package:app/features/vehicles/data/models/vehicle_size.dart';
 import 'package:app/features/vehicles/state/vehicles_notifier.dart';
+import 'package:app/features/vehicles/ui/vehicle_trust.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-enum _VehicleAction { makeDefault, rename, remove }
+enum _VehicleAction { makeDefault, rename, reportMisuse, remove }
 
 /// The customer's vehicles: add, rename, choose the default, remove.
 class MyVehiclesScreen extends ConsumerWidget {
@@ -47,6 +49,9 @@ class MyVehiclesScreen extends ConsumerWidget {
         );
         if (name == null) return;
         failure = await notifier.rename(vehicle.id, name);
+      case _VehicleAction.reportMisuse:
+        await showMisuseReportSheet(context, vehicle: vehicle);
+        return;
       case _VehicleAction.remove:
         final confirmed = await showConfirmDialog(
           context,
@@ -105,6 +110,11 @@ class MyVehiclesScreen extends ConsumerWidget {
                       if (index > 0) const Gap.sm(),
                       VehicleCard(
                         vehicle: vehicle,
+                        onConfirm: () => showVehicleConfirmSheet(
+                          context,
+                          vehicleId: vehicle.id,
+                          registrationNumber: vehicle.registrationNumber,
+                        ),
                         trailing: PopupMenuButton<_VehicleAction>(
                           tooltip: l10n.vehicleActions(
                             vehicle.registrationNumber,
@@ -121,6 +131,11 @@ class MyVehiclesScreen extends ConsumerWidget {
                               value: _VehicleAction.rename,
                               child: Text(l10n.vehicleRename),
                             ),
+                            if (vehicle.canReportMisuse)
+                              PopupMenuItem(
+                                value: _VehicleAction.reportMisuse,
+                                child: Text(l10n.vehicleReportMisuse),
+                              ),
                             PopupMenuItem(
                               value: _VehicleAction.remove,
                               child: Text(l10n.vehicleRemove),
@@ -207,9 +222,17 @@ String vehicleSizeName(AppLocalizations l10n, VehicleSize size) =>
 
 /// One vehicle: its number, then what the RC says about it.
 class VehicleCard extends StatelessWidget {
-  const VehicleCard({required this.vehicle, this.trailing, super.key});
+  const VehicleCard({
+    required this.vehicle,
+    this.trailing,
+    this.onConfirm,
+    super.key,
+  });
 
   final Vehicle vehicle;
+
+  /// Opens "Is this your vehicle?"; offered while the API asks for it.
+  final VoidCallback? onConfirm;
 
   /// Actions for the vehicle, beside its number.
   final Widget? trailing;
@@ -260,6 +283,24 @@ class VehicleCard extends StatelessWidget {
               ?trailing,
             ],
           ),
+          if (VehicleBadges.badgesFor(l10n, vehicle).isNotEmpty) ...[
+            const Gap.sm(),
+            VehicleBadges(vehicle: vehicle),
+          ],
+          if (vehicle.relationshipRequired && onConfirm != null) ...[
+            const Gap.md(),
+            AppBanner(
+              tone: StatusTone.info,
+              message: l10n.vehicleConfirmNeeded,
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextAction(
+                label: l10n.vehicleConfirmAction,
+                onPressed: onConfirm,
+              ),
+            ),
+          ],
           if (details.isNotEmpty) const Gap.md(),
           for (final (label, value) in details)
             Padding(

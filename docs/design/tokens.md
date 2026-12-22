@@ -35,7 +35,8 @@ The only visual values a widget may use. In code they live in `lib/core/theme` a
 | Token | Value | Use |
 |---|---|---|
 | `rating` | `#FFA000` | A chosen star in the rating sheet. 2.04 to 1 on `surface`, below the 3 to 1 for graphics, so it is never the only signal: a chosen star is filled and an unchosen one is an outline in `textSecondary` (5.90 to 1), and each star has a label. Facility scores and review stars use `warning` |
-| `onCamera` | `#FFFFFF` | Text over the live camera picture in the QR scanner |
+| `onCamera` | `#FFFFFF` | Text over the live camera picture in the QR and number-plate scanners |
+| `cameraScrim` | `#000000` at 60 % | Dims the camera picture around the number-plate guide |
 | `qrBackground` | `#FFFFFF` | Behind a QR code: scanners need dark modules on a light background, whatever the theme |
 
 ### Status
@@ -150,8 +151,11 @@ A 4-point grid.
 | Secondary control height | 48 |
 | Input height | 52 |
 | Bottom navigation height (`tabBarHeight`) | 68, plus the safe area |
+| Gate scan actions (`gateActionHeight`) | 72: Scan QR code and Scan number plate in gate mode |
+| Gate result mark (`gateResultIcon`) | 56: the tick or cross on the gate's result |
+| Gate facility chip (`gateFacilityChipMaxWidth`) | 160 at most, the name ellipsised |
 
-Other fixed sizes in `AppSize`: `listRowMinHeight` 56, `photoThumbWidth` by `photoThumbHeight` 72 by 54, `progressBarHeight` 6, `iconInline` 14 (lowered `iconInlineOffset` 2 to sit on the first line), `spinnerSmall` 18, `ratingStar` 18, `ratingStarSmall` 16, `ratingStarInput` 40 and `ratingStarInputCompact` 36, `mapPin` 48. A dropdown under a search box has `AppShadows.dropdownElevation` 4.
+Other fixed sizes in `AppSize`: `listRowMinHeight` 56, `photoThumbWidth` by `photoThumbHeight` 72 by 54, `progressBarHeight` 6, `iconInline` 14 (lowered `iconInlineOffset` 2 to sit on the first line), `spinnerSmall` 18, `ratingStar` 18, `ratingStarSmall` 16, `ratingStarInput` 40 and `ratingStarInputCompact` 36, `mapPin` 48, and the number-plate guide (`plateGuideWidthFactor` 0.86 of the screen width, `plateGuideAspect` 2.6 wide to 1 high). A dropdown under a search box has `AppShadows.dropdownElevation` 4.
 
 Every screen respects the safe areas and the keyboard inset; the main action stays visible above the keyboard.
 
@@ -186,6 +190,7 @@ No coloured shadows, no glow, no blur behind surfaces.
 | `slow` | 300 ms | Sheets, page transitions |
 | Curve | Ease out (enter), ease in (exit) | |
 | `stagger` | 40 ms | Between list items that arrive one after another |
+| `gateReady` | 1500 ms | Gate mode: how long a check-in or check-out result stays before the gate is ready for the next car |
 | `countUp` | 700 ms, ease out cubic (`countUpCurve`) | A money total counting up |
 | `brandIntro` | 1200 ms | The welcome screen's opening, once |
 | `pressedScale`, `revealStartScale`, `pageRise` | 0.98, 0.94, 3% | How far a press shrinks, a reveal grows from, a page rises |

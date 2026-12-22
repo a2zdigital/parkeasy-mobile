@@ -15,6 +15,7 @@ import 'package:app/core/widgets/app_filter_chip.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/app_text_field.dart';
 import 'package:app/core/widgets/state_views.dart';
+import 'package:app/core/widgets/submit_error_banner.dart';
 import 'package:app/features/owner/data/models/approval_status.dart';
 import 'package:app/features/owner/data/models/control_type.dart';
 import 'package:app/features/owner/data/models/owner_parking_lot.dart';
@@ -24,6 +25,7 @@ import 'package:app/features/owner/data/owner_repository.dart';
 import 'package:app/features/owner/state/owner_facility_notifier.dart';
 import 'package:app/features/owner/state/owner_lists.dart';
 import 'package:app/features/owner/ui/owner_common.dart';
+import 'package:app/features/owner/ui/photo_capture.dart';
 import 'package:app/features/parking_lot/data/models/booking_mode.dart';
 import 'package:app/features/search/data/search_repository.dart';
 import 'package:app/l10n/l10n.dart';
@@ -244,29 +246,33 @@ class _FormState extends ConsumerState<_Form> {
   /// Where the map opens when there is no pin yet: the pincode's area from
   /// the place search, else the phone's location, else the default point.
   Future<MapPoint> _areaCentre() async {
-    final query = [
-      _city,
-      _value('postal_code'),
-    ].where((part) => part.isNotEmpty).join(' ');
-    if (query.isNotEmpty) {
-      try {
-        final matches = await ref
-            .read(searchRepositoryProvider)
-            .searchLocations(query);
-        if (matches.isNotEmpty) {
-          final first = matches.first;
-          return (latitude: first.latitude, longitude: first.longitude);
-        }
-      } on ApiException {
-        // The phone's location or the default point will do.
-      }
-    }
+    if (await _placeOfAddress() case final place?) return place;
     try {
       final position = await ref.read(locationServiceProvider).current();
       return (latitude: position.latitude, longitude: position.longitude);
     } on LocationException {
       final origin = ref.read(appConfigProvider).searchOrigin;
       return (latitude: origin.latitude, longitude: origin.longitude);
+    }
+  }
+
+  /// The place search's best match for the PIN code's area, or null.
+  Future<MapPoint?> _placeOfAddress() async {
+    final query = [
+      _city,
+      _value('postal_code'),
+    ].where((part) => part.isNotEmpty).join(' ');
+    if (query.isEmpty) return null;
+    try {
+      final matches = await ref
+          .read(searchRepositoryProvider)
+          .searchLocations(query);
+      final first = matches.firstOrNull;
+      return first == null
+          ? null
+          : (latitude: first.latitude, longitude: first.longitude);
+    } on ApiException {
+      return null;
     }
   }
 
@@ -303,6 +309,24 @@ class _FormState extends ConsumerState<_Form> {
   Future<void> _save() async {
     if (_saving) return;
     final l10n = context.l10n;
+
+    // A new facility needs a point to be created; the address's place is
+    // used when the owner has not pinned it, and the set-up's Location
+    // step refines it on the map.
+    if (_isNew &&
+        (_latitude == null || _longitude == null) &&
+        _pincodeFormat.hasMatch(_value('postal_code'))) {
+      setState(() => _findingArea = true);
+      final place = await _placeOfAddress();
+      if (!mounted) return;
+      setState(() {
+        _findingArea = false;
+        if (place != null) {
+          _latitude = double.parse(place.latitude.toStringAsFixed(6));
+          _longitude = double.parse(place.longitude.toStringAsFixed(6));
+        }
+      });
+    }
 
     final errors = <String, String>{
       for (final key in ['name', 'address_line'])
@@ -357,14 +381,19 @@ class _FormState extends ConsumerState<_Form> {
             .createFacility(input);
         ref.invalidate(ownerFacilitiesProvider);
         if (mounted) {
-          // Replace the form with the new facility's set-up screen.
-          context.pushReplacement(Routes.ownerFacility(created.lot.id));
+          // Replace the form with the new facility's guided set-up.
+          // Replace the form with the new facility's guided set-up, which
+          // goes straight on to the first step still to do.
+          context.pushReplacement(
+            Routes.ownerFacilitySetup(created.lot.id, continueNext: true),
+          );
         }
       } else {
         await ref
             .read(ownerFacilityProvider(existing.lot.id).notifier)
             .saveDetails(input);
-        if (mounted) context.pop();
+        // Saved: on to the next set-up step (the hub decides which).
+        if (mounted) context.pop(true);
       }
     } on ApiException catch (failure) {
       if (!mounted) return;
@@ -434,6 +463,10 @@ class _FormState extends ConsumerState<_Form> {
       _ => null,
     };
     final otherCity = _cities.isEmpty || _cityChoice == null;
+    // The lookup failed: the state and the city are now the owner's to
+    // give, so both say so plainly.
+    final manual =
+        _lookup == _Lookup.notFound || _lookup == _Lookup.unavailable;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -462,7 +495,11 @@ class _FormState extends ConsumerState<_Form> {
           const Gap.sm(),
         ],
         if (lookupNote != null) ...[
-          AppBanner(tone: StatusTone.warning, message: lookupNote),
+          AppBanner(
+            tone: StatusTone.warning,
+            icon: Icons.edit_location_alt_outlined,
+            message: lookupNote,
+          ),
           const Gap.md(),
         ],
         if (states.hasError)
@@ -477,9 +514,17 @@ class _FormState extends ConsumerState<_Form> {
             key: ValueKey('state-$_state'),
             initialValue: _state,
             isExpanded: true,
+            hint: Text(l10n.facilityStateChoose),
             decoration: InputDecoration(
               labelText: l10n.facilityState,
               errorText: _errors['state'],
+              helperText: manual && _state == null
+                  ? l10n.facilityStateManualHelp
+                  : null,
+              // Open, not floating, so an empty state reads as a question.
+              floatingLabelBehavior: manual && _state == null
+                  ? FloatingLabelBehavior.always
+                  : null,
             ),
             items: [
               for (final name in stateItems)
@@ -522,6 +567,7 @@ class _FormState extends ConsumerState<_Form> {
             _cities.isEmpty ? l10n.facilityCity : l10n.facilityCityTyped,
             capitalization: TextCapitalization.words,
             action: TextInputAction.done,
+            helper: manual ? l10n.facilityCityManualHelp : null,
           ),
         if (_cities.isEmpty && _lookup == _Lookup.none)
           Text(
@@ -555,7 +601,9 @@ class _FormState extends ConsumerState<_Form> {
           ),
           const Gap.xs(),
           Text(
-            l10n.facilityLocationPinHint,
+            _isNew
+                ? l10n.facilityLocationLaterHint
+                : l10n.facilityLocationPinHint,
             style: text.bodySmall.copyWith(color: colors.textSecondary),
           ),
           if (error != null) ...[
@@ -738,10 +786,7 @@ class _FormState extends ConsumerState<_Form> {
           ],
           if (failure != null) ...[
             const Gap.md(),
-            AppBanner(
-              tone: StatusTone.danger,
-              message: facilityFailureText(l10n, failure),
-            ),
+            SubmitErrorBanner(message: facilityFailureText(l10n, failure)),
           ],
           const Gap.xl(),
         ],
@@ -766,5 +811,8 @@ String facilityFailureText(AppLocalizations l10n, ApiException failure) =>
       ApiErrorCode.parkingLotLocationLocked => l10n.errLocationLocked,
       ApiErrorCode.inventoryPoolExists => l10n.errPoolExists,
       ApiErrorCode.invalidRateCombination => l10n.errRateCombination,
-      _ => ownerAccessText(l10n, failure) ?? l10n.describe(failure),
+      _ =>
+        photoRefusalText(l10n, failure) ??
+            ownerAccessText(l10n, failure) ??
+            l10n.describe(failure),
     };

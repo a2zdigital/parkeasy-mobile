@@ -1,6 +1,7 @@
 import 'package:app/core/api/json_converters.dart';
+import 'package:app/features/parking_lot/data/models/amenity.dart';
 import 'package:app/features/parking_lot/data/models/booking_mode.dart';
-import 'package:app/features/parking_lot/data/models/code_name.dart';
+import 'package:app/features/parking_lot/data/models/facility_gate.dart';
 import 'package:app/features/parking_lot/data/models/inventory_pool.dart';
 import 'package:app/features/parking_lot/data/models/operating_hour.dart';
 import 'package:app/features/parking_lot/data/models/parking_photo.dart';
@@ -28,7 +29,12 @@ abstract class ParkingLot with _$ParkingLot {
     required BookingMode bookingMode,
     @Default(false) bool acceptsOnlinePayment,
     @Default(false) bool acceptsOnsitePayment,
-    @Default(<CodeName>[]) List<CodeName> amenities,
+    @JsonKey(fromJson: Amenity.listFromJson)
+    @Default(<Amenity>[])
+    List<Amenity> amenities,
+
+    /// Where vehicles come in and go out, in display order.
+    @Default(<FacilityGate>[]) List<FacilityGate> gates,
     @Default(<OperatingHour>[]) List<OperatingHour> operatingHours,
     @Default(<InventoryPool>[]) List<InventoryPool> pools,
     @Default(<ParkingPhoto>[]) List<ParkingPhoto> photos,

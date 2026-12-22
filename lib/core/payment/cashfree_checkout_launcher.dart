@@ -34,7 +34,7 @@ class CashfreeError extends CashfreeSdkEvent {
 /// they never touch the plugin.
 abstract interface class CashfreeSdk {
   /// Opens web checkout and reports the first callback.
-  Future<CashfreeSdkEvent> open(CheckoutRequest request);
+  Future<CashfreeSdkEvent> open(CashfreeCheckoutRequest request);
 }
 
 /// Cashfree's web checkout behind [CheckoutLauncher].
@@ -53,6 +53,9 @@ class CashfreeCheckoutLauncher implements CheckoutLauncher {
 
   @override
   Future<CheckoutResult> open(CheckoutRequest request) async {
+    if (request is! CashfreeCheckoutRequest) {
+      return const CheckoutResult(CheckoutOutcome.failed);
+    }
     try {
       return outcome(await _sdk.open(request), request);
     } on Object {
@@ -83,7 +86,7 @@ class CashfreeCheckoutLauncher implements CheckoutLauncher {
 /// [CashfreeSdk] on the real plugin.
 class PluginCashfreeSdk implements CashfreeSdk {
   @override
-  Future<CashfreeSdkEvent> open(CheckoutRequest request) {
+  Future<CashfreeSdkEvent> open(CashfreeCheckoutRequest request) {
     final result = Completer<CashfreeSdkEvent>();
     void finish(CashfreeSdkEvent event) {
       if (!result.isCompleted) result.complete(event);

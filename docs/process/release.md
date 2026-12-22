@@ -75,7 +75,7 @@ Release builds are shrunk and obfuscated by R8 with `proguard-android-optimize.t
 ## Before the first release build
 
 - Create the upload key and `key.properties` (above). This needs the technical lead.
-- Build a release bundle and try its Cashfree checkout against the sandbox on Android; R8 problems show only in a release build. Staging payments use the sandbox, with the real checkout window (decided 3 December 2026).
+- Build a release bundle and try its checkout (Razorpay test mode or Cashfree sandbox, whichever the server uses) on Android; R8 problems show only in a release build. Staging payments use the sandbox, with the real checkout window (decided 3 December 2026).
 - Confirm the checkout window on iOS with test keys.
 
 ## Never

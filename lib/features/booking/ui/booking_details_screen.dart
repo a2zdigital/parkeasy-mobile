@@ -20,9 +20,11 @@ import 'package:app/features/booking/data/models/booking.dart';
 import 'package:app/features/booking/data/models/booking_status.dart';
 import 'package:app/features/booking/data/models/payment_mode.dart';
 import 'package:app/features/booking/state/booking_details_notifier.dart';
+import 'package:app/features/booking/state/booking_directions.dart';
 import 'package:app/features/booking/state/bookings_notifier.dart';
 import 'package:app/features/booking/ui/booking_status_chip.dart';
 import 'package:app/features/booking/ui/check_in_code_card.dart';
+import 'package:app/features/booking/ui/directions_action.dart';
 import 'package:app/features/booking/ui/live_booking_refresh.dart';
 import 'package:app/features/booking/ui/parked_time_banner.dart';
 import 'package:app/features/booking/ui/price_breakdown.dart';
@@ -156,6 +158,34 @@ class BookingDetailsScreen extends ConsumerWidget {
                 ),
                 const Gap.md(),
                 _Body(booking: booking),
+                if (booking.status == BookingStatus.confirmed ||
+                    booking.status == BookingStatus.parked) ...[
+                  const Gap.md(),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SecondaryButton(
+                          label: l10n.directionsAction,
+                          onPressed: () => navigateToLotById(
+                            context,
+                            ref,
+                            booking.parkingLot.id,
+                            vehicleType: booking.vehicleType,
+                            leaving: isLeaving(booking),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpace.sm),
+                      Expanded(
+                        child: SecondaryButton(
+                          label: l10n.getThereAction,
+                          onPressed: () =>
+                              context.push(Routes.getThere(booking.id)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 if (booking.status == BookingStatus.completed) ...[
                   const Gap.lg(),
                   RateBookingCard(booking: booking),

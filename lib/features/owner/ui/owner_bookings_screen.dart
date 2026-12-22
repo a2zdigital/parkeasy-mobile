@@ -1,17 +1,21 @@
 import 'package:app/app/routes.dart';
 import 'package:app/core/money/money_format.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/time/facility_time.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_card.dart';
+import 'package:app/core/widgets/app_filter_chip.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/app_segmented_control.dart';
 import 'package:app/core/widgets/app_text_field.dart';
 import 'package:app/core/widgets/cursor_list_view.dart';
 import 'package:app/core/widgets/state_views.dart';
+import 'package:app/core/widgets/status_chip.dart';
 import 'package:app/core/widgets/title_with_status.dart';
 import 'package:app/features/booking/data/models/booking.dart';
+import 'package:app/features/booking/data/models/booking_source.dart';
 import 'package:app/features/booking/data/models/booking_status.dart';
 import 'package:app/features/booking/ui/booking_status_chip.dart';
 import 'package:app/features/owner/state/owner_lists.dart';
@@ -31,6 +35,7 @@ class OwnerBookingsScreen extends ConsumerWidget {
     final notifier = ref.read(ownerBookingsProvider.notifier);
     final filter = ref.watch(ownerBookingFilterProvider);
     final reference = ref.watch(ownerBookingReferenceProvider);
+    final source = ref.watch(ownerBookingSourceProvider);
 
     final filters = <(BookingStatus?, String)>[
       (BookingStatus.pendingApproval, l10n.ownerFilterRequests),
@@ -75,6 +80,24 @@ class OwnerBookingsScreen extends ConsumerWidget {
                         status,
               ),
               const Gap.sm(),
+              Wrap(
+                spacing: AppSpace.sm,
+                children: [
+                  for (final (value, label) in <(BookingSource?, String)>[
+                    (null, l10n.ownerSourceAll),
+                    (BookingSource.app, l10n.ownerSourceApp),
+                    (BookingSource.walkIn, l10n.ownerSourceWalkIn),
+                  ])
+                    AppFilterChip(
+                      label: label,
+                      isSelected: source == value,
+                      onPressed: () =>
+                          ref.read(ownerBookingSourceProvider.notifier).state =
+                              value,
+                    ),
+                ],
+              ),
+              const Gap.sm(),
             ],
           ],
         ),
@@ -109,6 +132,7 @@ class _OwnerBookingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final text = context.text;
     final colors = context.colors;
     final locale = Localizations.localeOf(context).toLanguageTag();
@@ -124,6 +148,14 @@ class _OwnerBookingCard extends StatelessWidget {
               title: Text(booking.reference, style: text.price),
               status: BookingStatusChip(booking: booking),
             ),
+            if (booking.isWalkIn) ...[
+              const Gap.xs(),
+              StatusChip(
+                tone: StatusTone.info,
+                icon: Icons.directions_walk,
+                label: l10n.bookingWalkInBadge,
+              ),
+            ],
             const Gap.sm(),
             Text(
               booking.parkingLot.name,

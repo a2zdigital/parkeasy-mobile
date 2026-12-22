@@ -3,12 +3,21 @@
 # engine's own rules; Firebase, ML Kit and the other plugins ship theirs as
 # consumer rules inside their libraries.
 
-# Payment web checkout (Cashfree) talks to its page through a JavaScript
-# interface; keep those methods so R8 does not strip them.
+# Payment web checkout (Cashfree, Razorpay) talks to its page through a
+# JavaScript interface; keep those methods so R8 does not strip them.
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
 -keepattributes JavascriptInterface
+
+# Razorpay Checkout (https://razorpay.com/docs/payments/payment-gateway/android-integration/standard/)
+-keepattributes *Annotation*
+-dontwarn com.razorpay.**
+-keep class com.razorpay.** {*;}
+-optimizations !method/inlining/*
+-keepclasseswithmembers class * {
+  public void onPayment*(...);
+}
 
 # The Flutter embedding refers to Play Core for deferred components, which
 # this app does not use; without these R8 stops on the missing classes.

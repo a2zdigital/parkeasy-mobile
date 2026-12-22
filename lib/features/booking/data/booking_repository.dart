@@ -137,6 +137,23 @@ class BookingRepository {
     Booking.fromJson,
   );
 
+  /// The first few of the customer's bookings in one API status, for the
+  /// active-booking card on Explore. A small page: only the most urgent
+  /// one is shown.
+  Future<List<Booking>> activeIn(BookingStatus status) async {
+    final page = CursorPage.fromJson(
+      await _api.get(
+        '/bookings',
+        query: {'filter[status]': status.wire, 'per_page': activePageSize},
+      ),
+      Booking.fromJson,
+    );
+    return page.items;
+  }
+
+  /// How many bookings of one status the active-booking card reads.
+  static const int activePageSize = 10;
+
   Future<Booking> find(String id) async =>
       Booking.fromJson(ApiClient.object(await _api.get('/bookings/$id')));
 

@@ -53,6 +53,10 @@ void main() {
     );
     h.http.stubs['/parking-lots'] = searchJson([summaryJson()]);
     h.http.stubs[lotPath] = lotJson();
+    // A booking needs a vehicle: this customer has one.
+    h.http.stubs['/vehicles'] = {
+      'data': [vehicleJson()],
+    };
     h.http.respond(200, {'data': userJson()});
     await tester.pumpWidget(
       ProviderScope(overrides: h.overrides, child: const App()),
@@ -67,7 +71,10 @@ void main() {
     h.http
       ..respond(200, quote)
       ..respond(200, withBays());
-    await tester.tap(find.widgetWithText(PrimaryButton, 'Choose time'));
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Book'));
+    await tester.pumpAndSettle();
+    // The vehicle comes first; the only one is already chosen.
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Continue'));
     await tester.pumpAndSettle();
 
     expect(find.text('Choose a bay (optional)'), findsOneWidget);
