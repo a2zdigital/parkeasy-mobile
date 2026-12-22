@@ -4,17 +4,22 @@ import 'dart:typed_data';
 
 import 'package:app/core/auth/token_store.dart';
 import 'package:app/core/config/app_config.dart';
+import 'package:app/core/files/located_photo.dart';
 import 'package:app/core/files/picked_file.dart';
 import 'package:app/core/location/location_service.dart';
+import 'package:app/core/maps/directions.dart';
 import 'package:app/core/maps/location_picker.dart';
+import 'package:app/core/maps/marker_map.dart';
+import 'package:app/core/maps/route_map.dart';
 import 'package:app/core/payment/checkout_launcher.dart';
 import 'package:app/core/platform/external_link_opener.dart';
 import 'package:app/core/platform/secure_screen.dart';
 import 'package:app/core/push/push_messaging.dart';
 import 'package:app/core/scanning/plate_reader.dart';
 import 'package:app/core/scanning/qr_scanner.dart';
+import 'package:app/features/gate/data/gate_preferences.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 final testConfig = AppConfig.validated(
   apiBaseUrl: 'http://api.test',
@@ -185,7 +190,30 @@ class FakeHttpAdapter implements HttpClientAdapter {
     }
   }
 
+  /// The bookings the active-booking card on Explore finds, by API status.
+  /// Its requests (a small `per_page`) never take an answer queued or
+  /// stubbed for the Bookings tab.
+  List<Map<String, dynamic>> activeBookings = [];
+
   Future<ResponseBody> _answer(RequestOptions options) async {
+    if (options.method == 'GET' &&
+        options.path == '/bookings' &&
+        options.queryParameters.containsKey('per_page')) {
+      final status = options.queryParameters['filter[status]'];
+      return ResponseBody.fromString(
+        jsonEncode({
+          'data': [
+            for (final booking in activeBookings)
+              if (booking['status'] == status) booking,
+          ],
+          'meta': {'per_page': 10, 'next_cursor': null, 'has_more': false},
+        }),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
     final forPath = _byPath[options.path];
     if (forPath != null && forPath.isNotEmpty) {
       final answer = forPath.removeAt(0);
@@ -221,6 +249,46 @@ class FakeHttpAdapter implements HttpClientAdapter {
     // Background lists nobody stubbed are empty, never taking an answer
     // queued for the step under test: the gate facilities on Profile and a
     // facility's attendants.
+    if (options.method == 'GET' &&
+        (options.path == '/gate/facilities' ||
+            options.path.endsWith('/attendants') ||
+            options.path.endsWith('/gates') ||
+            options.path.endsWith('/walk-ins') ||
+            RegExp(r'/amenities/[^/]+/photos$').hasMatch(options.path) ||
+            options.path == '/owner/gst-registrations' ||
+            options.path == '/owner/application/documents')) {
+      return ResponseBody.fromString(
+        jsonEncode({'data': <Object>[]}),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+    // How full a live facility is, shown beside its walk-ins: nothing
+    // parked and no spaces unless a test stubs it.
+    if (options.method == 'GET' && options.path.endsWith('/occupancy')) {
+      return ResponseBody.fromString(
+        jsonEncode(occupancyJson()),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+    // What an applicant left on file, read to fill the owner-details form:
+    // nothing unless a test stubs it.
+    if (options.method == 'GET' &&
+        (options.path == '/owner/bank-account' ||
+            options.path == '/owner/upi-id')) {
+      return ResponseBody.fromString(
+        jsonEncode({'data': null}),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
     if (options.method == 'GET' &&
         (options.path == '/gate/facilities' ||
             options.path.endsWith('/attendants'))) {
@@ -309,6 +377,75 @@ class FakeFilePicker implements FilePickerService {
 PickedFile pickedFile(String name, {int sizeBytes = 2048}) =>
     PickedFile(name: name, bytes: Uint8List(sizeBytes));
 
+/// A facility's occupancy as `GET …/occupancy` sends it, with one pool.
+Map<String, Object?> occupancyJson({
+  String lotId = 'lot-1',
+  int capacity = 0,
+  int parkedApp = 0,
+  int parkedWalkIn = 0,
+  int bookedUpcoming = 0,
+}) {
+  final counts = {
+    'capacity': capacity,
+    'booked_upcoming': bookedUpcoming,
+    'parked_now': parkedApp + parkedWalkIn,
+    'parked_app': parkedApp,
+    'parked_walk_in': parkedWalkIn,
+    'free_now': capacity - parkedApp - parkedWalkIn,
+  };
+  return {
+    'data': {
+      'parking_lot_id': lotId,
+      'as_of': '2026-12-15T04:30:00Z',
+      'upcoming_hours': 2,
+      'pools': [
+        {
+          'pool_id': 'pool-car',
+          'vehicle_type': {'code': 'car', 'name': 'Car'},
+          ...counts,
+        },
+      ],
+      'total': counts,
+    },
+  };
+}
+
+/// A photo taken at the facility, stamped as [PhotoCapture] stamps it.
+LocatedPhoto locatedPhoto(String name) => LocatedPhoto(
+  file: pickedFile(name),
+  latitude: 12.9726,
+  longitude: 77.5956,
+  accuracyMetres: 6.5,
+  capturedAt: DateTime.utc(2026, 12, 15, 4, 30),
+);
+
+/// The stamp [locatedPhoto] sends, with [prefix] before each name.
+Map<String, String> locatedPhotoFields([String prefix = '']) => {
+  '${prefix}latitude': '12.9726000',
+  '${prefix}longitude': '77.5956000',
+  '${prefix}captured_at': '2026-12-15T04:30:00+00:00',
+  '${prefix}accuracy_m': '6.5',
+};
+
+/// The phone's camera: hands back [next] (null = backed out), or fails
+/// with [problem] once. Never the gallery: there is nothing else to ask.
+class FakeCameraService implements CameraService {
+  PickedFile? next = pickedFile('IMG_0001.jpg');
+  CaptureProblem? problem;
+  int taken = 0;
+
+  @override
+  Future<PickedFile?> takePhoto() async {
+    taken++;
+    final problem = this.problem;
+    if (problem != null) {
+      this.problem = null;
+      throw CaptureException(problem);
+    }
+    return next;
+  }
+}
+
 /// Stands in for the payment provider's window: records what it was asked
 /// to open and reports the outcome the test chose.
 class FakeCheckoutLauncher implements CheckoutLauncher {
@@ -334,6 +471,9 @@ class FakeCheckoutLauncher implements CheckoutLauncher {
 class FakeLocationService implements LocationService {
   DevicePosition position = (latitude: 12.9352, longitude: 77.6245);
   LocationFailure? failure;
+
+  /// What the permission allows before [current] asks; granted by default.
+  LocationAccess permission = LocationAccess.granted;
   int asked = 0;
   int settingsOpened = 0;
 
@@ -343,6 +483,39 @@ class FakeLocationService implements LocationService {
     final failure = this.failure;
     if (failure != null) throw LocationException(failure);
     return position;
+  }
+
+  /// Accuracy reported with [precise], in metres.
+  double accuracyMetres = 8;
+  int preciseAsked = 0;
+
+  @override
+  Future<PrecisePosition> precise() async {
+    preciseAsked++;
+    final failure = this.failure;
+    if (failure != null) throw LocationException(failure);
+    return (
+      latitude: position.latitude,
+      longitude: position.longitude,
+      accuracyMetres: accuracyMetres,
+    );
+  }
+
+  @override
+  Future<LocationAccess> access() async => permission;
+
+  /// The moving position: add to it to move the phone. Listened to only
+  /// while the "Get there" map is open.
+  final StreamController<DevicePosition> moves =
+      StreamController<DevicePosition>.broadcast();
+  int? lastDistanceFilter;
+
+  Future<void> close() => moves.close();
+
+  @override
+  Stream<DevicePosition> watch({int distanceFilterMetres = 20}) {
+    lastDistanceFilter = distanceFilterMetres;
+    return moves.stream;
   }
 
   @override
@@ -479,4 +652,124 @@ class FakeMapView implements MapView {
       child: const SizedBox.expand(),
     );
   }
+}
+
+/// Explore's map: a plain surface with one button per pin, labelled as
+/// the pin is. [idle] reports a visible box, as if the map stopped there.
+class FakeMarkerMapView implements MarkerMapView {
+  static const surface = ValueKey('fake-marker-map');
+
+  static Key pinKey(String id) => ValueKey('pin-$id');
+
+  MapPoint? lastCenter;
+  List<MapPin> lastPins = const [];
+
+  /// The room kept free at the bottom in the last build.
+  double lastBottomPadding = 0;
+  ValueChanged<MapBox>? _onIdle;
+
+  /// The map stops on [box].
+  void idle(MapBox box) => _onIdle?.call(box);
+
+  @override
+  Widget build({
+    required MapPoint center,
+    required double zoom,
+    required List<MapPin> pins,
+    required String? selectedId,
+    required ValueChanged<MapBox> onIdle,
+    required ValueChanged<String> onPinTap,
+    required VoidCallback onMapTap,
+    double bottomPadding = 0,
+  }) {
+    lastCenter = center;
+    lastBottomPadding = bottomPadding;
+    lastPins = pins;
+    _onIdle = onIdle;
+    return GestureDetector(
+      key: surface,
+      behavior: HitTestBehavior.opaque,
+      onTap: onMapTap,
+      child: Center(
+        child: Wrap(
+          children: [
+            for (final pin in pins)
+              TextButton(
+                key: pinKey(pin.id),
+                onPressed: () => onPinTap(pin.id),
+                child: Text(pin.label, semanticsLabel: pin.semanticLabel),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Turn-by-turn navigation: records where it was sent.
+class FakeDirections implements DirectionsLauncher {
+  bool opens = true;
+  final List<({MapPoint to, bool twoWheeler})> sent = [];
+
+  @override
+  Future<bool> navigate(MapPoint to, {required bool twoWheeler}) async {
+    sent.add((to: to, twoWheeler: twoWheeler));
+    return opens;
+  }
+}
+
+/// The "Get there" map: a plain surface listing what it would draw.
+class FakeRouteMapView implements RouteMapView {
+  static const surface = ValueKey('fake-route-map');
+
+  List<RoutePlace> lastPlaces = const [];
+  MapPoint? lastMe;
+  MapPoint? lastDestination;
+
+  @override
+  Widget build({
+    required List<RoutePlace> places,
+    required MapPoint destination,
+    required MapPoint? me,
+  }) {
+    lastPlaces = places;
+    lastMe = me;
+    lastDestination = destination;
+    return Column(
+      key: surface,
+      children: [for (final place in places) Text('pin ${place.title}')],
+    );
+  }
+}
+
+/// Gate mode's remembered choices, in memory.
+class InMemoryGatePreferencesStore implements GatePreferencesStore {
+  final Map<String, bool> prefersCustomerApp = {};
+  final Map<String, String> facilityIds = {};
+  final Map<String, bool> ownerGateMode = {};
+
+  @override
+  Future<bool> readOwnerGateMode(String userId) async =>
+      ownerGateMode[userId] ?? false;
+
+  @override
+  Future<void> writeOwnerGateMode(String userId, {required bool value}) async =>
+      ownerGateMode[userId] = value;
+
+  @override
+  Future<bool> readPrefersCustomerApp(String userId) async =>
+      prefersCustomerApp[userId] ?? false;
+
+  @override
+  Future<void> writePrefersCustomerApp(
+    String userId, {
+    required bool value,
+  }) async => prefersCustomerApp[userId] = value;
+
+  @override
+  Future<String?> readFacilityId(String userId) async => facilityIds[userId];
+
+  @override
+  Future<void> writeFacilityId(String userId, String facilityId) async =>
+      facilityIds[userId] = facilityId;
 }

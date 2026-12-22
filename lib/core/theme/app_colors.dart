@@ -56,6 +56,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.shadow,
     required this.rating,
     required this.onCamera,
+    required this.cameraScrim,
     required this.qrBackground,
   });
 
@@ -109,6 +110,7 @@ class AppColors extends ThemeExtension<AppColors> {
     shadow: Color(0xFF0B2463),
     rating: Color(0xFFFFA000),
     onCamera: Color(0xFFFFFFFF),
+    cameraScrim: Color(0x99000000),
     qrBackground: Color(0xFFFFFFFF),
   );
 
@@ -154,6 +156,10 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// Text over the live camera picture (the QR scanner).
   final Color onCamera;
+
+  /// Dims the live camera picture around a scan guide, so the guide and
+  /// [onCamera] text stand out.
+  final Color cameraScrim;
 
   /// Behind a QR code's dark modules: scanners need a light background,
   /// whatever the theme.

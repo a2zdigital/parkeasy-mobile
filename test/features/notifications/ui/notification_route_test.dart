@@ -51,11 +51,29 @@ void main() {
       );
     });
 
-    test('a payout decision opens the earnings tab', () {
+    test('a payout notice opens that payout', () {
+      for (final type in [
+        'payout.paid',
+        'payout.not_received_confirmed',
+        'payout.not_received_reversed',
+      ]) {
+        expect(
+          notificationDestination(
+            notice(type, {
+              'payout_id': 'P1',
+              'utr': 'UTR1',
+              'audience': 'owner',
+            }),
+          ),
+          (route: Routes.ownerPayout('P1'), isTab: false),
+          reason: type,
+        );
+      }
+    });
+
+    test('a payout notice without an id opens the earnings tab', () {
       expect(
-        notificationDestination(
-          notice('payout.approved', {'payout_id': 'P1', 'audience': 'owner'}),
-        ),
+        notificationDestination(notice('payout.paid', {'audience': 'owner'})),
         (route: Routes.ownerEarnings, isTab: true),
       );
     });

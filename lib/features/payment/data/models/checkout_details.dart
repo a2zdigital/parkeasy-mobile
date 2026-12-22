@@ -11,22 +11,31 @@ class CheckoutDetails {
     this.currency,
     this.paymentSessionId,
     this.environment,
+    this.keyId,
+    this.name,
+    this.description,
   });
 
   /// The simulated provider used by development and test servers.
   static const String fakeProvider = 'fake';
   static const String cashfreeProvider = 'cashfree';
+  static const String razorpayProvider = 'razorpay';
 
   final String provider;
   final String orderId;
 
-  /// The simulated provider: the amount in paise.
+  /// The simulated provider and Razorpay: the amount in paise.
   final int? amountMinor;
   final String? currency;
 
   /// Cashfree's single-order payment session.
   final String? paymentSessionId;
   final CashfreeEnvironment? environment;
+
+  /// Razorpay's public key ID, and what its window shows.
+  final String? keyId;
+  final String? name;
+  final String? description;
 
   bool get isSimulated => provider == fakeProvider;
 
@@ -60,6 +69,25 @@ class CheckoutDetails {
           orderId: orderId,
           paymentSessionId: session,
           environment: environment,
+        );
+      case razorpayProvider:
+        final keyId = text('key_id');
+        final amount = checkout['amount_minor'];
+        final currency = text('currency');
+        if (keyId == null ||
+            amount is! int ||
+            amount <= 0 ||
+            currency == null) {
+          return null;
+        }
+        return CheckoutDetails(
+          provider: provider,
+          orderId: orderId,
+          keyId: keyId,
+          amountMinor: amount,
+          currency: currency,
+          name: text('name'),
+          description: text('description'),
         );
       case fakeProvider:
         final amount = checkout['amount_minor'];

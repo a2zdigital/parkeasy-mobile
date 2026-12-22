@@ -1,6 +1,6 @@
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
-import 'package:app/core/files/picked_file.dart';
+import 'package:app/core/files/located_photo.dart';
 import 'package:app/features/owner/data/models/approval_status.dart';
 import 'package:app/features/owner/data/models/operating_hour_input.dart';
 import 'package:app/features/owner/data/models/owner_parking_lot.dart';
@@ -39,8 +39,8 @@ class OwnerFacilityState {
   /// True right after a successful submit, for a one-off confirmation.
   final bool justSubmitted;
 
-  /// Why the chosen photo was not sent, when it was not.
-  final PickProblem? photoProblem;
+  /// Why no photo could be taken, when none was.
+  final CaptureProblem? photoProblem;
 
   /// A facility in review is locked; the API refuses changes to it.
   bool get canEdit => facility.approvalStatus != ApprovalStatus.pending;
@@ -214,27 +214,20 @@ class OwnerFacilityNotifier
     }
   }
 
-  /// Adds a photo at the end. A file over the limit is not sent.
-  Future<void> addPhoto(PickedFile file) async {
+  /// Adds a photo just taken at the facility, at the end. Sent at once, so
+  /// its time stamp is fresh.
+  Future<void> addPhoto(LocatedPhoto photo) async {
     final current = state.valueOrNull;
     if (current == null || current.isBusy) return;
-    if (file.sizeBytes > maxUploadBytes) {
-      state = AsyncData(
-        OwnerFacilityState(
-          facility: current.facility,
-          photoProblem: PickProblem.tooLarge,
-        ),
-      );
-      return;
-    }
     await _photoChange(
       current,
-      () => ref.read(ownerRepositoryProvider).addPhoto(arg, file),
+      () => ref.read(ownerRepositoryProvider).addPhoto(arg, photo),
     );
   }
 
-  /// The picker could not give a usable photo; nothing was sent.
-  void photoPickFailed(PickProblem problem) {
+  /// The camera or the location could not give a usable photo; nothing
+  /// was sent.
+  void photoCaptureFailed(CaptureProblem problem) {
     final current = state.valueOrNull;
     if (current == null || current.isBusy) return;
     state = AsyncData(

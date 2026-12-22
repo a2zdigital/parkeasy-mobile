@@ -59,6 +59,7 @@
 	<true/>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
+		<string>comgooglemaps</string>
 		<string>amazonpay</string>
 		<string>upi</string>
 		<string>credpay</string>

@@ -11,7 +11,7 @@ Copy `env/local.example.json` to `env/local.json` and set the API address for yo
 | Environment | File | API |
 |---|---|---|
 | Local | `env/local.json` | The developer's own API: `http://10.0.2.2:8000` from the Android emulator, `http://localhost:8000` from the iOS simulator, the machine's LAN address from a real phone |
-| Staging | `env/staging.json`, copied from `env/staging.example.json` | The staging server over https; the example has a placeholder address. Payments use Cashfree's sandbox on the server, so `ENABLE_PAYMENT_SIMULATION` is `false` |
+| Staging | `env/staging.json`, copied from `env/staging.example.json` | The staging server over https; the example has a placeholder address. Payments use Razorpay's test mode on the server for now (Cashfree's sandbox later; the API's order names the provider), so `ENABLE_PAYMENT_SIMULATION` is `false` |
 | Production | `env/production.json` | **Planned** |
 
 ```bash
@@ -34,7 +34,7 @@ A release build (`--release`, which is what testers and the stores get) refuses 
 |---|---|
 | `ENVIRONMENT` | `local` |
 | `API_BASE_URL` | Anything that is not `https` |
-| `ENABLE_PAYMENT_SIMULATION` | `true`, in any environment. Simulation is for local development only; staging uses Cashfree's sandbox on the server |
+| `ENABLE_PAYMENT_SIMULATION` | `true`, in any environment. Simulation is for local development only; staging uses the payment provider's test mode on the server (Razorpay for now, Cashfree later) |
 
 Debug builds keep the general rules: https outside local, and no simulation in production. The rules are in `AppConfig.validated` and its tests.
 
@@ -80,3 +80,7 @@ These copies exist today so a screen can guide the person before the API answers
 | What | Where | Why |
 |---|---|---|
 | Google Maps SDK key for release (Android: release SHA-1; iOS: bundle ID) | `android/secrets.properties`, `ios/Flutter/Secrets.xcconfig` (untracked) | Each build type needs its own restricted key ([google-maps-setup.md](../sop/google-maps-setup.md)) |
+
+## Payment provider and payouts
+
+The app has no payment-provider setting. Razorpay is the provider for now (interim, decided 15 December 2026) and the Cashfree checkout is kept for when Cashfree is live: the app opens the checkout window of the provider the API's order names (`checkout.provider`), so the switch is made on the API alone. No payment key is in the app or its environment files; the order carries what the window needs. Payouts are manual: the owner asks to withdraw, and our finance team pays it by hand to the verified bank account or usable UPI ID.

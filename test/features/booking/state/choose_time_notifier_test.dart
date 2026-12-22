@@ -9,17 +9,19 @@ import '../../../support/harness.dart';
 void main() {
   const lotId = '01M4JQSZSNAVTVCMS8A7AJ0WJ9';
   const lotPath = '/parking-lots/$lotId';
+  var args = (lotId: lotId, vehicleType: 'car');
   late Harness harness;
   late ProviderContainer container;
 
-  ChooseTimeState state() => container.read(chooseTimeProvider(lotId)).value!;
+  ChooseTimeState state() => container.read(chooseTimeProvider(args)).value!;
   ChooseTimeNotifier notifier() =>
-      container.read(chooseTimeProvider(lotId).notifier);
+      container.read(chooseTimeProvider(args).notifier);
   Future<void> settle() => harness.http.idle();
 
   setUp(() {
     // 09:47 on Monday 2 November 2026 in India.
     harness = Harness(now: DateTime.utc(2026, 11, 2, 4, 17));
+    args = (lotId: lotId, vehicleType: 'car');
     harness.http.stubs[lotPath] = lotJson();
     container = harness.container();
     addTearDown(container.dispose);
@@ -31,12 +33,12 @@ void main() {
         ..respond(200, quoteJson())
         ..respond(200, availabilityJson());
     }
-    container.listen(chooseTimeProvider(lotId), (_, _) {});
+    container.listen(chooseTimeProvider(args), (_, _) {});
     await settle();
   }
 
   test(
-    'starts with the first vehicle type and two hours from the next half hour',
+    'starts with the vehicle\'s type and two hours from the next half hour',
     () async {
       await open();
 
@@ -125,20 +127,15 @@ void main() {
     },
   );
 
-  test('changing the vehicle type asks for that type', () async {
+  test('prices the chosen vehicle\'s type; there is no other choice', () async {
+    args = (lotId: lotId, vehicleType: 'two_wheeler');
     await open();
-    harness.http
-      ..respond(200, quoteJson(total: '30.00'))
-      ..respond(200, availabilityJson(left: 0));
 
-    notifier().setVehicleType('two_wheeler');
-    await settle();
-
-    final quote = harness.http.requests.lastWhere(
+    expect(state().vehicleType, 'two_wheeler');
+    final quote = harness.http.requests.firstWhere(
       (r) => r.path == '/bookings/quote',
     );
     expect((quote.data as Map)['vehicle_type'], 'two_wheeler');
-    expect((state().pricing as Priced).availability.isAvailable, isFalse);
   });
 
   test('a network failure can be retried with the same choice', () async {
