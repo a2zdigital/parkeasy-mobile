@@ -45,6 +45,9 @@ class Harness {
     http.stubs['/owner/bank-account'] = {'data': null};
     // Withdraw reads the UPI ID too; none by default.
     http.stubs['/owner/upi-id'] = {'data': null};
+    // Not signed in as a gate guard, and no guards, unless a test says so.
+    http.stubs['/gate/me'] = {'data': null};
+    http.stubs['/owner/guards'] = {'data': <Object?>[]};
     // GST is optional; none by default.
     http.stubs['/owner/gst-registrations'] = {'data': <Object?>[]};
     // Addresses: the state list, and one PIN code that is known.

@@ -3,7 +3,6 @@ enum SetupStep {
   details('details'),
   location('location'),
   photos('photos'),
-  amenities('amenities'),
   gates('gates'),
   rates('rates'),
   hours('hours');

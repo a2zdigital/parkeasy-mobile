@@ -72,11 +72,14 @@ class PlatformFilePickerService implements FilePickerService {
       // Android, the system photo picker on iOS); documents from the
       // document picker. The contents are not loaded here: the size is
       // checked first, so a large camera photo is never read into memory.
+      // A browser has no file path, so there the contents come with the
+      // pick (withData); on a phone they are read from the path below.
       final result = images
-          ? await FilePicker.pickFiles(type: FileType.image)
+          ? await FilePicker.pickFiles(type: FileType.image, withData: kIsWeb)
           : await FilePicker.pickFiles(
               type: FileType.custom,
               allowedExtensions: extensions,
+              withData: kIsWeb,
             );
       file = result == null || result.files.isEmpty ? null : result.files.first;
     } on PlatformException catch (error) {
@@ -103,7 +106,8 @@ class PlatformFilePickerService implements FilePickerService {
     }
 
     try {
-      final path = file.path;
+      // A browser gives the bytes only; asking for a path throws there.
+      final path = kIsWeb ? null : file.path;
       final bytes = path != null
           ? await File(path).readAsBytes()
           : file.bytes ?? (throw const PickException(PickProblem.unreadable));

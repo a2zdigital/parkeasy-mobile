@@ -79,6 +79,12 @@ enum ApiErrorCode {
   // Gate attendants
   attendantNotAllowed('ATTENDANT_NOT_ALLOWED'),
 
+  // Gate guards (Guard ID and PIN)
+  guardSignInFailed('GUARD_SIGN_IN_FAILED'),
+  guardLocked('GUARD_LOCKED'),
+  guardPaused('GUARD_PAUSED'),
+  guardNotAllowed('GUARD_NOT_ALLOWED'),
+
   // Payment
   paymentPending('PAYMENT_PENDING'),
   paymentNotRequired('PAYMENT_NOT_REQUIRED'),

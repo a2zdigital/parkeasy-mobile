@@ -48,6 +48,10 @@ extension ApiErrorText on AppLocalizations {
     ApiErrorCode.vehicleRelationshipRequired => errVehicleRelationshipRequired,
     ApiErrorCode.vehicleAlreadyBooked => errVehicleAlreadyBooked,
     ApiErrorCode.vehiclePlateMismatch => errVehiclePlateMismatch,
+    ApiErrorCode.guardSignInFailed => errGuardSignInFailed,
+    ApiErrorCode.guardLocked => errGuardLocked,
+    ApiErrorCode.guardPaused => errGuardPaused,
+    ApiErrorCode.guardNotAllowed => errGuardNotAllowed,
     ApiErrorCode.appUpdateRequired ||
     ApiErrorCode.apiVersionRetired => errorUpdateRequired,
     _ => errorGeneric,

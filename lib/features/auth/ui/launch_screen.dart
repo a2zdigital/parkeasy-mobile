@@ -108,6 +108,11 @@ class LaunchScreen extends StatelessWidget {
                     onPressed: () => context.push(Routes.registrationRole),
                   ),
                   const Gap.sm(),
+                  TextAction(
+                    label: l10n.launchGuardSignIn,
+                    onNavy: true,
+                    onPressed: () => context.push(Routes.guardSignIn),
+                  ),
                   // Readable before signing up, as the stores require.
                   Wrap(
                     alignment: WrapAlignment.center,

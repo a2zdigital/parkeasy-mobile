@@ -2,6 +2,7 @@ import 'package:app/features/auth/state/session_controller.dart';
 import 'package:app/features/auth/state/session_state.dart';
 import 'package:app/features/gate/data/gate_preferences.dart';
 import 'package:app/features/gate/data/gate_repository.dart';
+import 'package:app/features/gate/data/guard_session.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The signed-in user's public ID, or null when signed out.
@@ -83,6 +84,11 @@ final gateModeProvider = Provider.autoDispose<bool?>((ref) {
   final facilities = ref.watch(gateFacilitiesProvider);
   if (!facilities.hasValue) return null;
   if (facilities.requireValue.isEmpty) return false;
+  // Signed in with a Guard ID: the gate and nothing else, for the whole
+  // duty shift.
+  final guard = ref.watch(guardSessionProvider);
+  if (guard.isLoading && !guard.hasValue) return null;
+  if (guard.valueOrNull != null) return true;
   final prefersCustomer = ref.watch(prefersCustomerAppProvider);
   if (!prefersCustomer.hasValue) return null;
   return !prefersCustomer.requireValue;
