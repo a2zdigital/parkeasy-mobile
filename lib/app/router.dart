@@ -5,6 +5,7 @@ import 'package:app/features/auth/state/phone_sign_in_notifier.dart';
 import 'package:app/features/auth/state/registration_role.dart';
 import 'package:app/features/auth/state/session_controller.dart';
 import 'package:app/features/auth/state/session_state.dart';
+import 'package:app/features/auth/ui/guard_sign_in_screen.dart';
 import 'package:app/features/auth/ui/launch_screen.dart';
 import 'package:app/features/auth/ui/otp_screen.dart';
 import 'package:app/features/auth/ui/phone_screen.dart';
@@ -24,12 +25,12 @@ import 'package:app/features/gate/ui/gate_inside_screen.dart';
 import 'package:app/features/gate/ui/gate_profile_screen.dart';
 import 'package:app/features/notifications/ui/activity_screen.dart';
 import 'package:app/features/owner/data/models/owner_onboarding.dart';
-import 'package:app/features/owner/ui/amenities_step_screen.dart';
 import 'package:app/features/owner/ui/bank_account_screen.dart';
 import 'package:app/features/owner/ui/facility_form_screen.dart';
 import 'package:app/features/owner/ui/facility_gates_screen.dart';
 import 'package:app/features/owner/ui/facility_screen.dart';
 import 'package:app/features/owner/ui/facility_setup_screen.dart';
+import 'package:app/features/owner/ui/guards_screen.dart';
 import 'package:app/features/owner/ui/hours_form_screen.dart';
 import 'package:app/features/owner/ui/owner_booking_screen.dart';
 import 'package:app/features/owner/ui/owner_bookings_screen.dart';
@@ -139,6 +140,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.phone,
         builder: (context, state) => const PhoneScreen(),
+      ),
+      GoRoute(
+        path: Routes.guardSignIn,
+        builder: (context, state) => const GuardSignInScreen(),
       ),
       GoRoute(
         path: Routes.registrationRole,
@@ -477,12 +482,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                         ),
                       ),
                       GoRoute(
-                        path: 'amenities',
-                        builder: (context, state) => AmenitiesStepScreen(
-                          id: state.pathParameters['id']!,
-                        ),
-                      ),
-                      GoRoute(
                         path: 'rates',
                         builder: (context, state) => FacilityRatesScreen(
                           id: state.pathParameters['id']!,
@@ -573,6 +572,17 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'gst',
                     builder: (context, state) => const OwnerGstScreen(),
+                  ),
+                  GoRoute(
+                    path: 'guards',
+                    builder: (context, state) => const GuardsScreen(),
+                    routes: [
+                      GoRoute(
+                        path: ':guardId',
+                        builder: (context, state) =>
+                            GuardScreen(id: state.pathParameters['guardId']!),
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: 'details',

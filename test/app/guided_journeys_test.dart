@@ -157,38 +157,10 @@ void main() {
 
     expect(find.text('Get your parking live'), findsOneWidget);
     expect(find.text('Opening hours'), findsWidgets);
-    expect(find.textContaining('of 7 done'), findsOneWidget);
+    expect(find.textContaining('of 6 done'), findsOneWidget);
 
-    // Another facility's document does not count for this one.
-    expect(find.text('No property document yet.'), findsOneWidget);
-    Map<String, dynamic> deed(String lotId, String file) => {
-      'id': 'doc-$file',
-      'type': 'property',
-      'file_name': file,
-      'mime_type': 'application/pdf',
-      'size_bytes': 2048,
-      'created_at': '2026-11-02T04:00:00Z',
-      'scan_status': 'pending',
-      'parking_lot': {'id': lotId, 'name': 'A facility'},
-    };
-    const lotId = '01M4JQSZSNAVTVCMS8A7AJ0WJ9';
-    h.files.next = pickedFile('deed.pdf');
-    h.http.respond(201, {'data': deed(lotId, 'deed.pdf')});
-    h.http.stubs['/owner/application/documents'] = {
-      'data': [deed(lotId, 'deed.pdf'), deed('another-lot', 'other.pdf')],
-    };
-    await tester.tap(find.text('Add document'));
-    await tester.pumpAndSettle();
-
-    final upload = writes(h).single;
-    expect(upload.path, '/owner/application/documents');
-    expect(Map.fromEntries((upload.data as FormData).fields), {
-      'type': 'property',
-      'parking_lot_id': lotId,
-    });
-    expect(find.text('deed.pdf'), findsOneWidget);
-    expect(find.text('other.pdf'), findsNothing);
-    expect(find.text('No property document yet.'), findsNothing);
+    // No property document is asked for.
+    expect(find.text('Property document'), findsNothing);
   });
 
   testWidgets('after a visit the same parking can be booked again', (

@@ -58,10 +58,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
-    }
-
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.swanlabstechnologies.viramo"
@@ -101,6 +97,13 @@ android {
                 "proguard-rules.pro",
             )
         }
+    }
+}
+
+// Kotlin 2.3 no longer accepts android { kotlinOptions { } }.
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
     }
 }
 

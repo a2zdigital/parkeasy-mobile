@@ -8,6 +8,9 @@ abstract final class Routes {
   static const String launch = '/welcome';
   static const String phone = '/sign-in/phone';
   static const String code = '/sign-in/code';
+
+  /// A gate guard signs in with a Guard ID and PIN, starting their duty.
+  static const String guardSignIn = '/sign-in/guard';
   static const String registrationRole = '/register/role';
   static const String registrationPhone = '/register/phone';
   static const String completeProfile = '/complete-profile';
@@ -94,6 +97,10 @@ abstract final class Routes {
   static const String ownerProfileGst = '$ownerProfile/gst';
   static const String ownerProfileDetails = '$ownerProfile/details';
 
+  /// The owner's gate guards: Guard IDs and PINs, access, duty log.
+  static const String ownerGuards = '$ownerProfile/guards';
+  static String ownerGuard(String id) => '$ownerGuards/$id';
+
   /// The bank account the owner is paid to. Open to applicants too, from
   /// the application page, as well as to owners.
   static const String ownerBankAccount = '/owner/bank-account';
@@ -125,8 +132,6 @@ abstract final class Routes {
   static String ownerFacilitySetup(String id, {bool continueNext = false}) =>
       '${ownerFacility(id)}/setup${continueNext ? '?next=1' : ''}';
   static String ownerFacilityPhotos(String id) => '${ownerFacility(id)}/photos';
-  static String ownerFacilityAmenities(String id) =>
-      '${ownerFacility(id)}/amenities';
   static String ownerFacilityRates(String id) => '${ownerFacility(id)}/rates';
   static String ownerFacilityGates(String id) => '${ownerFacility(id)}/gates';
 
@@ -156,6 +161,7 @@ abstract final class Routes {
     launch,
     phone,
     code,
+    guardSignIn,
     registrationRole,
     registrationPhone,
   };

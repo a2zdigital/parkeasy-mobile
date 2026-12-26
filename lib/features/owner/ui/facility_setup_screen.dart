@@ -32,7 +32,6 @@ String setupStepTitle(AppLocalizations l10n, SetupStep step) => switch (step) {
   SetupStep.details => l10n.setupStepDetails,
   SetupStep.location => l10n.setupStepLocation,
   SetupStep.photos => l10n.setupStepPhotos,
-  SetupStep.amenities => l10n.setupStepAmenities,
   SetupStep.gates => l10n.setupStepGates,
   SetupStep.rates => l10n.setupStepRates,
   SetupStep.hours => l10n.setupStepHours,
@@ -161,8 +160,6 @@ class _SetupHubState extends ConsumerState<_SetupHub> {
         route = Routes.ownerFacilityEdit(id);
       case SetupStep.photos:
         route = Routes.ownerFacilityPhotos(id);
-      case SetupStep.amenities:
-        route = Routes.ownerFacilityAmenities(id);
       case SetupStep.gates:
         route = Routes.ownerFacilityGates(id);
       case SetupStep.rates:
@@ -517,12 +514,6 @@ class _Review extends StatelessWidget {
           ),
           const Gap.sm(),
           Text(l10n.setupReviewPhotos(lot.photos.length), style: text.body),
-          Text(
-            lot.amenities.isEmpty
-                ? l10n.setupReviewNoAmenities
-                : lot.amenities.map((amenity) => amenity.name).join(' · '),
-            style: text.body,
-          ),
           Text(l10n.setupReviewGates(lot.gates.length), style: text.body),
           if (lot.pools.isEmpty)
             Text(l10n.facilityNoSpaces, style: text.body)

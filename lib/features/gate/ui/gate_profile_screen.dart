@@ -1,4 +1,5 @@
 import 'package:app/app/routes.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/widgets/app_card.dart';
@@ -8,6 +9,7 @@ import 'package:app/core/widgets/confirm_dialog.dart';
 import 'package:app/features/auth/state/session_controller.dart';
 import 'package:app/features/auth/state/session_state.dart';
 import 'package:app/features/gate/data/gate_repository.dart';
+import 'package:app/features/gate/data/guard_session.dart';
 import 'package:app/features/gate/state/gate_mode.dart';
 import 'package:app/features/gate/ui/gate_facility_chip.dart';
 import 'package:app/l10n/l10n.dart';
@@ -21,13 +23,17 @@ import 'package:go_router/go_router.dart';
 class GateProfileScreen extends ConsumerWidget {
   const GateProfileScreen({super.key});
 
-  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+  Future<void> _signOut(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool onDuty,
+  }) async {
     final l10n = context.l10n;
     final confirmed = await showConfirmDialog(
       context,
-      title: l10n.signOutConfirmTitle,
-      body: l10n.signOutConfirmBody,
-      confirmLabel: l10n.profileSignOut,
+      title: onDuty ? l10n.guardEndDutyConfirmTitle : l10n.signOutConfirmTitle,
+      body: onDuty ? l10n.guardEndDutyConfirmBody : l10n.signOutConfirmBody,
+      confirmLabel: onDuty ? l10n.guardEndDuty : l10n.profileSignOut,
       cancelLabel: l10n.actionCancel,
       isDestructive: true,
     );
@@ -45,6 +51,7 @@ class GateProfileScreen extends ConsumerWidget {
     final facilities =
         ref.watch(gateFacilitiesProvider).valueOrNull ?? const <GateFacility>[];
     final current = ref.watch(currentGateFacilityProvider);
+    final guard = ref.watch(guardSessionProvider).valueOrNull;
 
     return AppScaffold(
       title: l10n.tabProfile,
@@ -54,11 +61,12 @@ class GateProfileScreen extends ConsumerWidget {
         children: [
           const Gap.lg(),
           Text(
-            session.user.name ?? l10n.profileNameMissing,
+            guard?.name ?? session.user.name ?? l10n.profileNameMissing,
             style: text.h1,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
+          if (guard != null) ...[const Gap.md(), _DutyCard(guard: guard)],
           SectionHeader(l10n.gateProfileFacilities),
           AppListGroup(
             children: [
@@ -84,7 +92,7 @@ class GateProfileScreen extends ConsumerWidget {
                 title: l10n.profileHelp,
                 onTap: () => context.push(Routes.gateProfileHelp),
               ),
-              if (session.user.isOwner)
+              if (guard == null && session.user.isOwner)
                 AppListRow(
                   icon: Icons.storefront_outlined,
                   title: l10n.gateProfileUseOwnerApp,
@@ -93,7 +101,7 @@ class GateProfileScreen extends ConsumerWidget {
                       .read(ownerGateModeProvider.notifier)
                       .choose(gate: false),
                 )
-              else
+              else if (guard == null)
                 AppListRow(
                   icon: Icons.explore_outlined,
                   title: l10n.gateProfileUseCustomerApp,
@@ -109,14 +117,67 @@ class GateProfileScreen extends ConsumerWidget {
             children: [
               AppListRow(
                 icon: Icons.logout,
-                title: l10n.profileSignOut,
+                title: guard != null ? l10n.guardEndDuty : l10n.profileSignOut,
+                subtitle: guard != null ? l10n.guardEndDutyHint : null,
                 isDestructive: true,
-                onTap: () => _signOut(context, ref),
+                onTap: () => _signOut(context, ref, onDuty: guard != null),
               ),
             ],
           ),
           const Gap.xl(),
         ],
+      ),
+    );
+  }
+}
+
+/// The guard's Guard ID and duty: when it started, and when it ends on its
+/// own if they forget to sign out.
+class _DutyCard extends StatelessWidget {
+  const _DutyCard({required this.guard});
+
+  final GuardSession guard;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final text = context.text;
+    final tone = context.colors.tone(StatusTone.success);
+    String time(DateTime value) =>
+        TimeOfDay.fromDateTime(value.toLocal()).format(context);
+
+    return MergeSemantics(
+      child: Container(
+        padding: const EdgeInsets.all(AppSpace.md),
+        decoration: BoxDecoration(
+          color: tone.container,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.badge_outlined, color: tone.strong),
+            const Gap.md(),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.guardIdLine(guard.guardId),
+                    style: text.h3.copyWith(color: tone.strong),
+                  ),
+                  Text(
+                    l10n.guardOnDutySince(time(guard.onDutySince)),
+                    style: text.body.copyWith(color: tone.strong),
+                  ),
+                  Text(
+                    l10n.guardDutyEndsBy(time(guard.dutyEndsBy)),
+                    style: text.bodySmall.copyWith(color: tone.strong),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

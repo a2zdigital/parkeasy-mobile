@@ -50,11 +50,10 @@ class UpiIdNotifier extends AutoDisposeAsyncNotifier<UpiIdState> {
   /// True when the API saved the UPI ID, whatever the check found.
   Future<bool> save(String upiId) {
     final trimmed = upiId.trim();
-    return _keyed(
+    return _keyed(UpiIdAction.saving, (
       UpiIdAction.saving,
-      (UpiIdAction.saving, trimmed),
-      (repository, key) => repository.saveUpiId(trimmed, idempotencyKey: key),
-    );
+      trimmed,
+    ), (repository, key) => repository.saveUpiId(trimmed, idempotencyKey: key));
   }
 
   /// True when the API checked the UPI ID again.

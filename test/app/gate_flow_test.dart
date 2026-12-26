@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:app/app/app.dart';
-import 'package:app/core/widgets/app_buttons.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -76,7 +75,11 @@ void main() {
     expect(find.text('Back to gate mode'), findsNothing);
   });
 
-  testWidgets('an owner adds and removes a gate attendant', (tester) async {
+  testWidgets('an owner adds a gate guard and gets a Guard ID and PIN', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     final h = Harness(token: validToken());
     const path = '/owner/parking-lots/$facilityId';
     final lot = facilityJson(status: 'approved', withPool: true);
@@ -84,59 +87,85 @@ void main() {
     h.http.stubs['/owner/parking-lots'] = pageJson([lot['data']]);
     h.http.stubs[path] = lot;
     h.http.stubs['/owner/parking-lot-options'] = optionsJson();
+    h.http.stubs['/gate/facilities'] = {
+      'data': [
+        {'id': facilityId, 'name': 'MG Road Metro Parking'},
+      ],
+    };
     await start(tester, h, roles: ['customer', 'owner']);
     await tester.tap(find.text('Facilities'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('MG Road Metro Parking'));
     await tester.pumpAndSettle();
 
-    final add = find.text('Add attendant');
-    await tester.scrollUntilVisible(add, 200);
+    // The facility points to the one Guards page.
+    final manage = find.text('Manage gate guards');
+    await tester.scrollUntilVisible(manage, 200);
     await tester.pumpAndSettle();
-    expect(find.text('No attendants yet.'), findsOneWidget);
-    await tester.tap(add);
+    await tester.tap(manage);
+    await tester.pumpAndSettle();
+    expect(find.text('No guards yet'), findsOneWidget);
+
+    await tester.tap(find.text('Add guard'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'Ramesh');
+    await tester.enterText(find.byType(TextField).at(1), '9800000077');
+    // The only facility is chosen already; parked cars are turned off.
+    final parked = find.text('See parked cars');
+    await tester.ensureVisible(parked);
+    await tester.pumpAndSettle();
+    await tester.tap(parked);
     await tester.pumpAndSettle();
 
+    final guard = {
+      'id': 'g1',
+      'guard_id': 'G-0001',
+      'name': 'Ramesh',
+      'phone_masked': '+91 ******0077',
+      'status': 'active',
+      'facilities': [
+        {'id': facilityId, 'name': 'MG Road Metro Parking'},
+      ],
+      'access': {
+        'park_walk_ins': true,
+        'collect_payment': true,
+        'see_parked': false,
+        'see_arriving': true,
+      },
+      'on_duty_since': null,
+      'last_duty_ended_at': null,
+    };
     h.http.respond(201, {
-      'data': {
-        'id': 'att1',
-        'name': null,
-        'phone_masked': '+91 ******0077',
-        'added_at': '2026-11-02T04:00:00Z',
+      'data': {...guard, 'pin': '4821'},
+    });
+    h.http.stubs['/owner/guards'] = {
+      'data': [guard],
+    };
+    final submit = find.text('Add guard and get PIN');
+    await tester.ensureVisible(submit);
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+
+    expect(writes(h).single.path, '/owner/guards');
+    expect(body(writes(h).single), {
+      'name': 'Ramesh',
+      'phone': '+919800000077',
+      'facility_ids': [facilityId],
+      'access': {
+        'park_walk_ins': true,
+        'collect_payment': true,
+        'see_parked': false,
+        'see_arriving': true,
       },
     });
-    h.http.stubs['$path/attendants'] = {
-      'data': [
-        {
-          'id': 'att1',
-          'name': null,
-          'phone_masked': '+91 ******0077',
-          'added_at': '2026-11-02T04:00:00Z',
-        },
-      ],
-    };
-    await tester.enterText(find.byType(TextField).last, '9800000077');
-    final confirm = find.widgetWithText(SecondaryButton, 'Add attendant');
-    await tester.ensureVisible(confirm);
-    await tester.pumpAndSettle();
-    await tester.tap(confirm);
+    // The Guard ID and PIN, shown once to hand over.
+    expect(find.text('G-0001'), findsOneWidget);
+    expect(find.text('4821'), findsOneWidget);
+    await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
 
-    expect(writes(h).single.path, '$path/attendants');
-    expect(body(writes(h).single), {'phone': '+919800000077'});
+    expect(find.text('Ramesh · G-0001'), findsOneWidget);
     expect(find.text('Not signed in yet'), findsOneWidget);
-    expect(find.text('+91 ******0077'), findsOneWidget);
-
-    h.http.respond(204, '');
-    h.http.stubs['$path/attendants'] = {'data': <Object>[]};
-    await tester.ensureVisible(find.text('Remove'));
-    await tester.tap(find.text('Remove'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Remove').last);
-    await tester.pumpAndSettle();
-
-    expect(writes(h).last.method, 'DELETE');
-    expect(writes(h).last.path, '$path/attendants/att1');
-    expect(find.text('No attendants yet.'), findsOneWidget);
   });
 }

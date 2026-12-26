@@ -1,31 +1,26 @@
 import 'package:app/app/routes.dart';
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
-import 'package:app/core/files/picked_file.dart';
 import 'package:app/core/money/money_format.dart';
 import 'package:app/core/providers.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/time/facility_time.dart';
-import 'package:app/core/widgets/api_error_text.dart';
 import 'package:app/core/widgets/app_banner.dart';
 import 'package:app/core/widgets/app_buttons.dart';
 import 'package:app/core/widgets/app_card.dart';
+import 'package:app/core/widgets/app_list_row.dart';
 import 'package:app/core/widgets/app_scaffold.dart';
 import 'package:app/core/widgets/confirm_dialog.dart';
 import 'package:app/core/widgets/state_views.dart';
 import 'package:app/features/gate/ui/walk_in_panel.dart';
 import 'package:app/features/owner/data/models/approval_status.dart';
-import 'package:app/features/owner/data/models/owner_document.dart';
 import 'package:app/features/owner/data/models/owner_parking_lot.dart';
-import 'package:app/features/owner/state/owner_documents_notifier.dart';
 import 'package:app/features/owner/state/owner_facility_notifier.dart';
-import 'package:app/features/owner/ui/attendants_section.dart';
 import 'package:app/features/owner/ui/facility_form_screen.dart';
 import 'package:app/features/owner/ui/facility_standing.dart';
 import 'package:app/features/owner/ui/owner_common.dart';
-import 'package:app/features/owner/ui/owner_documents_section.dart';
 import 'package:app/features/owner/ui/photo_capture.dart';
 import 'package:app/features/parking_lot/data/models/rate_type.dart';
 import 'package:app/features/parking_lot/ui/facility_extras.dart';
@@ -166,10 +161,6 @@ class FacilityScreen extends ConsumerWidget {
                               '${lot.addressLine}, ${lot.city} ${lot.postalCode}',
                               style: text.body,
                             ),
-                            if (lot.amenities.isNotEmpty) ...[
-                              const Gap.sm(),
-                              AmenityList(amenities: lot.amenities),
-                            ],
                           ],
                         ),
                       ),
@@ -308,10 +299,6 @@ class FacilityScreen extends ConsumerWidget {
                         GateList(gates: lot.gates),
                       if (state.canEdit)
                         FacilityPhotoManager(id: id, state: state),
-                      // Sent before the facility is submitted: it is one
-                      // of the things checked for approval.
-                      if (facility.approvalStatus != ApprovalStatus.approved)
-                        _PropertyDocuments(id: id, canAdd: state.canSubmit),
                       // Until the facility is live: what is done, what is
                       // missing, and a tap straight to the next step.
                       if (facility.approvalStatus !=
@@ -330,7 +317,21 @@ class FacilityScreen extends ConsumerWidget {
                           ),
                         ],
                       ],
-                      if (state.canPause) AttendantsSection(facilityId: id),
+                      // Gate guards are managed in one place, for every
+                      // facility, with their Guard IDs and access.
+                      if (state.canPause) ...[
+                        SectionHeader(l10n.guardsTitle),
+                        AppListGroup(
+                          children: [
+                            AppListRow(
+                              icon: Icons.badge_outlined,
+                              title: l10n.guardsManage,
+                              subtitle: l10n.guardsFacilityHint,
+                              onTap: () => context.push(Routes.ownerGuards),
+                            ),
+                          ],
+                        ),
+                      ],
                       if (state.canPause) ...[
                         const Gap.xl(),
                         if (facility.isPaused)
@@ -409,120 +410,6 @@ Future<void> _confirmPause(
   }
 }
 
-/// The documents that show the owner may list this facility, such as a
-/// sale deed or a rent agreement.
-class _PropertyDocuments extends ConsumerWidget {
-  const _PropertyDocuments({required this.id, required this.canAdd});
-
-  final String id;
-  final bool canAdd;
-
-  static List<OwnerDocument> of(
-    List<OwnerDocument> documents,
-    String facilityId,
-  ) => [
-    for (final document in documents)
-      if (document.type == OwnerDocumentType.property &&
-          document.parkingLotId == facilityId)
-        document,
-  ];
-
-  Future<void> _add(WidgetRef ref) async {
-    final notifier = ref.read(ownerDocumentsProvider.notifier);
-    final PickedFile? file;
-    try {
-      file = await ref
-          .read(filePickerServiceProvider)
-          .pick(extensions: const ['pdf', 'jpg', 'jpeg', 'png']);
-    } on PickException catch (error) {
-      notifier.pickFailed(error.problem);
-      return;
-    }
-    if (file == null) return;
-    await notifier.upload(OwnerDocumentType.property, file, parkingLotId: id);
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final text = context.text;
-    final colors = context.colors;
-    final documents = ref.watch(ownerDocumentsProvider);
-    final state = documents.valueOrNull;
-    final busy = state?.isBusy ?? true;
-    final mine = of(state?.documents ?? const <OwnerDocument>[], id);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _Section(
-          title: l10n.propertyDocumentTitle,
-          action: canAdd && !busy ? l10n.propertyDocumentAdd : null,
-          onAction: () => _add(ref),
-        ),
-        Text(
-          l10n.propertyDocumentHint,
-          style: text.bodySmall.copyWith(color: colors.textSecondary),
-        ),
-        const Gap.sm(),
-        if (documents case AsyncError(:final error)) ...[
-          ErrorState(
-            failure: error is ApiException
-                ? error
-                : const ApiException(code: ApiErrorCode.unknown),
-            onRetry: () => ref.invalidate(ownerDocumentsProvider),
-          ),
-        ] else if (state == null)
-          const SkeletonCard()
-        else ...[
-          if (state.problem case final problem?) ...[
-            AppBanner(
-              tone: StatusTone.danger,
-              message: pickProblemText(l10n, problem),
-            ),
-            const Gap.sm(),
-          ],
-          if (state.failure case final failure?) ...[
-            AppBanner(tone: StatusTone.danger, message: l10n.describe(failure)),
-            const Gap.sm(),
-          ],
-          if (state.isBusy)
-            const SkeletonCard()
-          else if (mine.isEmpty)
-            Text(
-              l10n.propertyDocumentEmpty,
-              style: text.body.copyWith(color: colors.textSecondary),
-            ),
-          for (final document in mine) ...[
-            const Gap.sm(),
-            AppCard(
-              child: Row(
-                children: [
-                  ExcludeSemantics(
-                    child: Icon(
-                      Icons.description_outlined,
-                      color: colors.primary,
-                    ),
-                  ),
-                  const Gap.md(),
-                  Expanded(
-                    child: Text(
-                      document.fileName ?? document.documentNumber ?? '',
-                      style: text.body,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ],
-    );
-  }
-}
-
 /// The photos needed before a facility can be submitted. A guide only:
 /// the API decides whether there are enough.
 const _minimumPhotos = 3;
@@ -538,11 +425,12 @@ class FacilityPhotoManager extends ConsumerWidget {
   final String id;
   final OwnerFacilityState state;
 
-  /// The camera only, never the gallery: the photo is stamped with where
-  /// and when it was taken, and sent at once.
-  Future<void> _add(WidgetRef ref) async {
+  /// The camera (stamped with where and when it was taken) or the gallery
+  /// or a file; sent at once.
+  Future<void> _add(BuildContext context, WidgetRef ref) async {
     final notifier = ref.read(ownerFacilityProvider(id).notifier);
     final photo = await takeFacilityPhoto(
+      context,
       ref,
       onProblem: notifier.photoCaptureFailed,
     );
@@ -583,7 +471,7 @@ class FacilityPhotoManager extends ConsumerWidget {
         _Section(
           title: l10n.photosTitle,
           action: state.isBusy ? null : l10n.photoAdd,
-          onAction: () => _add(ref),
+          onAction: () => _add(context, ref),
         ),
         Text(
           l10n.photosMinimum(photos.length),
@@ -734,15 +622,6 @@ class _GoLiveChecklist extends ConsumerWidget {
         Routes.ownerFacilityHours(id),
       ),
       (l10n.goLivePhotos, lot.photos.length >= _minimumPhotos, null),
-      (
-        l10n.goLiveProperty,
-        _PropertyDocuments.of(
-          ref.watch(ownerDocumentsProvider).valueOrNull?.documents ??
-              const <OwnerDocument>[],
-          id,
-        ).isNotEmpty,
-        null,
-      ),
       (l10n.goLiveSubmit, submitted, null),
     ];
     final done = items.where((item) => item.$2).length;

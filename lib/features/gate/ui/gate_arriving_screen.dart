@@ -14,6 +14,7 @@ import 'package:app/core/widgets/state_views.dart';
 import 'package:app/core/widgets/status_chip.dart';
 import 'package:app/features/booking/data/models/booking.dart';
 import 'package:app/features/gate/data/gate_repository.dart';
+import 'package:app/features/gate/data/guard_session.dart';
 import 'package:app/features/gate/state/gate_desk.dart';
 import 'package:app/features/gate/state/gate_lists.dart';
 import 'package:app/features/gate/state/gate_mode.dart';
@@ -88,6 +89,12 @@ class _GateArrivingScreenState extends ConsumerState<GateArrivingScreen> {
       scrollable: false,
       body: facility == null
           ? const SizedBox.shrink()
+          : !ref.watch(gateAccessProvider).seeArriving
+          ? EmptyState(
+              icon: Icons.lock_outline,
+              title: l10n.guardNoAccessTitle,
+              body: l10n.guardNoAccessBody,
+            )
           : CursorListView<Booking>(
               state: list,
               onRefresh: ref.read(arrivingListProvider.notifier).load,

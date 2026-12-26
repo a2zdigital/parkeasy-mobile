@@ -266,15 +266,19 @@ void main() {
     h.http.stubs['$lot/occupancy'] = occupancyJson(capacity: 20, parkedApp: 4);
     await start(tester, h, roles: const ['customer']);
 
-    // Gate mode opens on the gate, with Walk-in floating over it.
+    // Gate mode opens on the gate: free spaces at the top, and a big
+    // button for a car without a booking among the scan buttons.
     expect(find.text('Ready for the next car'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FloatingActionButton, 'Walk-in'));
+    expect(find.text('16 of 20 spaces free'), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
+    await tester.tap(find.text('Car without a booking (walk-in)'));
     await tester.pumpAndSettle();
     expect(inSheet(find.text('Car · 16 free')), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Inside'));
+    // The free spaces open Inside, with the full counts.
+    await tester.tap(find.text('16 of 20 spaces free'));
     await tester.pumpAndSettle();
     expect(find.text('Occupancy now'), findsOneWidget);
     expect(find.text('16'), findsOneWidget);

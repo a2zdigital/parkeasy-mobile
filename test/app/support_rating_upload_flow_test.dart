@@ -697,7 +697,7 @@ void main() {
       await tester.pumpAndSettle();
       final upload = writes(h).single;
       expect(upload.path, '$path/photos');
-      // The camera only, never the gallery; stamped with where and when.
+      // The camera: stamped with where and when.
       expect(h.camera.taken, 1);
       expect(h.files.asked, isEmpty);
       expect(h.location.preciseAsked, 1);
@@ -748,12 +748,39 @@ void main() {
       await tester.tap(find.text('MG Road Metro Parking'));
       await tester.pumpAndSettle();
       await tester.dragUntilVisible(
-        find.text('Take a photo'),
+        find.text('Add a photo'),
         find.byType(ListView).last,
         const Offset(0, -200),
       );
       return h;
     }
+
+    testWidgets('a facility photo from the gallery is sent without a stamp', (
+      tester,
+    ) async {
+      final h = await atPhotos(tester);
+      final data = Map<String, dynamic>.from(
+        facilityJson()['data']! as Map<String, dynamic>,
+      );
+      data['photos'] = [
+        {'id': 'p1', 'url': 'https://files.test/p1.jpg'},
+      ];
+      h.files.next = pickedFile('signboard.jpg');
+      h.http.respond(201, {'data': data});
+
+      await _tapAddPhoto(tester, source: 'Choose from gallery or files');
+      await tester.pumpAndSettle();
+
+      final upload = writes(h).single;
+      expect(upload.path, '/owner/parking-lots/$facilityId/photos');
+      expect(h.files.askedImages, [true]);
+      expect(h.camera.taken, 0);
+      expect(h.location.preciseAsked, 0);
+      final form = upload.data as FormData;
+      expect(form.files.single.key, 'photo');
+      expect(form.fields, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
 
     for (final (name, arrange, message, settings) in [
       (
@@ -882,7 +909,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(LinearProgressIndicator), findsNothing);
       final add = tester.widget<TextAction>(
-        find.widgetWithText(TextAction, 'Take a photo'),
+        find.widgetWithText(TextAction, 'Add a photo'),
       );
       expect(add.onPressed, isNotNull);
     });
@@ -910,9 +937,15 @@ void main() {
   });
 }
 
-Future<void> _tapAddPhoto(WidgetTester tester) async {
-  final button = find.text('Take a photo');
+/// Opens the photo sheet and picks [source]: the camera by default.
+Future<void> _tapAddPhoto(
+  WidgetTester tester, {
+  String source = 'Take a photo',
+}) async {
+  final button = find.text('Add a photo');
   await tester.ensureVisible(button);
   await tester.pumpAndSettle();
   await tester.tap(button);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(source));
 }

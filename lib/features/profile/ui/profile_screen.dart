@@ -120,15 +120,14 @@ class ProfileScreen extends ConsumerWidget {
                         .read(prefersCustomerAppProvider.notifier)
                         .choose(customerApp: false),
                   ),
-                // An owner with an approved facility can work its gate.
-                if (user.isOwner && hasGate)
+                // One place for the gate: work it yourself, or give it
+                // to guards with a Guard ID and PIN.
+                if (user.isOwner)
                   AppListRow(
                     icon: Icons.qr_code_scanner,
-                    title: l10n.profileGateMode,
-                    subtitle: l10n.profileGateModeHint,
-                    onTap: () => ref
-                        .read(ownerGateModeProvider.notifier)
-                        .choose(gate: true),
+                    title: l10n.guardsTitle,
+                    subtitle: l10n.guardsProfileHint,
+                    onTap: () => context.push(Routes.ownerGuards),
                   ),
                 if (user.isOwner)
                   AppListRow(

@@ -258,7 +258,7 @@ void main() {
 
       expect(find.text('2 of 4 required steps done'), findsOneWidget);
       expect(find.text('Required'), findsNWidgets(4));
-      expect(find.text('Optional · helps approval'), findsNWidgets(3));
+      expect(find.text('Optional · helps approval'), findsNWidgets(2));
       expect(find.text('Done'), findsNWidgets(3));
       // Gates, the first required step not done, is next.
       final next = find.widgetWithText(PrimaryButton, 'Continue: Gates');
@@ -300,7 +300,7 @@ void main() {
 
     testWidgets('a gate is added with its pin and listed', (tester) async {
       final h = await atSetup(tester, withProgress(steps: {'details': true}));
-      await tester.tap(find.text('5. Gates'));
+      await tester.tap(find.text('4. Gates'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(SecondaryButton, 'Add a gate'));
       await tester.pumpAndSettle();
@@ -369,7 +369,7 @@ void main() {
     });
 
     Future<void> saveHours(WidgetTester tester) async {
-      await tester.tap(find.text('7. Opening hours'));
+      await tester.tap(find.text('6. Opening hours'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Open 24 hours every day'));
       await tester.tap(find.widgetWithText(PrimaryButton, 'Save'));
@@ -461,7 +461,9 @@ void main() {
       ];
       h.http.respond(201, done);
       h.http.stubs[lot] = done;
-      await tester.ensureVisible(find.text('Take a photo'));
+      await tester.ensureVisible(find.text('Add a photo'));
+      await tester.tap(find.text('Add a photo'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Take a photo'));
       await tester.pumpAndSettle();
       expect(writes(h).single.path, '$lot/photos');

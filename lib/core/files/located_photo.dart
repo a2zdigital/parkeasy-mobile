@@ -10,35 +10,49 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart'
     show ImagePicker, ImageSource, XFile;
 
-/// A photo just taken with the phone's camera, with where and when it was
-/// taken. Facility, gate and amenity photos are only ever these: the API
-/// checks the photo was taken at the facility, and recently.
+/// A facility, gate or amenity photo. One taken with the phone's camera
+/// carries where and when it was taken, which the API checks against the
+/// facility. One chosen from the gallery or a file carries no stamp: the
+/// API keeps it as not taken on site, and staff see that in review.
 class LocatedPhoto {
   const LocatedPhoto({
     required this.file,
-    required this.latitude,
-    required this.longitude,
-    required this.accuracyMetres,
-    required this.capturedAt,
+    required double this.latitude,
+    required double this.longitude,
+    required double this.accuracyMetres,
+    required DateTime this.capturedAt,
   });
 
+  /// A photo from the gallery or a file: no place or time is sent.
+  const LocatedPhoto.fromGallery({required this.file})
+    : latitude = null,
+      longitude = null,
+      accuracyMetres = null,
+      capturedAt = null;
+
   final PickedFile file;
-  final double latitude;
-  final double longitude;
+  final double? latitude;
+  final double? longitude;
 
   /// How far off the position may be, in metres, as the phone reports it.
-  final double accuracyMetres;
-  final DateTime capturedAt;
+  final double? accuracyMetres;
+  final DateTime? capturedAt;
+
+  /// Whether this came from the camera, stamped with where and when.
+  bool get takenOnSite => capturedAt != null;
 
   /// The stamp as multipart fields, each name after [prefix]: `latitude`,
   /// `longitude`, `captured_at` and `accuracy_m`, or `photo_latitude` and
-  /// so on when a gate is created with its photo.
-  Map<String, String> fields({String prefix = ''}) => {
-    '${prefix}latitude': latitude.toStringAsFixed(7),
-    '${prefix}longitude': longitude.toStringAsFixed(7),
-    '${prefix}captured_at': isoTimestampWithOffset(capturedAt),
-    '${prefix}accuracy_m': accuracyMetres.toStringAsFixed(1),
-  };
+  /// so on when a gate is created with its photo. Empty for a photo from
+  /// the gallery or a file.
+  Map<String, String> fields({String prefix = ''}) => takenOnSite
+      ? {
+          '${prefix}latitude': latitude!.toStringAsFixed(7),
+          '${prefix}longitude': longitude!.toStringAsFixed(7),
+          '${prefix}captured_at': isoTimestampWithOffset(capturedAt!),
+          '${prefix}accuracy_m': accuracyMetres!.toStringAsFixed(1),
+        }
+      : const {};
 }
 
 /// Why no photo came back. The screen explains each, and offers the
@@ -61,6 +75,12 @@ enum CaptureProblem {
 
   /// Over [maxUploadBytes] even after the camera's compression.
   tooLarge,
+
+  /// A chosen file is not a JPEG, PNG or WebP photo (an iPhone HEIC one).
+  wrongType,
+
+  /// The gallery or file could not be opened or read.
+  unreadable,
 }
 
 class CaptureException implements Exception {
@@ -117,10 +137,13 @@ class ImagePickerCameraService implements CameraService {
     } on FileSystemException {
       throw const CaptureException(CaptureProblem.cameraUnavailable);
     } finally {
-      try {
-        await File(photo.path).delete();
-      } on FileSystemException {
-        // Already gone.
+      // A browser has no camera file to delete; dart:io's File throws there.
+      if (!kIsWeb) {
+        try {
+          await File(photo.path).delete();
+        } on FileSystemException {
+          // Already gone.
+        }
       }
     }
   }

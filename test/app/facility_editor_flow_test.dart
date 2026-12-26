@@ -105,8 +105,6 @@ void main() {
         "New bookings are approved automatically. The customer's selected payment method determines whether payment is due online or at the facility.",
       ),
     );
-    await tester.ensureVisible(find.text('CCTV'));
-    await tester.tap(find.text('CCTV'));
     await tester.pumpAndSettle();
 
     h.http.respond(201, facilityJson());
@@ -127,7 +125,7 @@ void main() {
       'booking_mode': 'instant',
       'accepts_online_payment': true,
       'accepts_onsite_payment': true,
-      'amenities': ['cctv'],
+      'amenities': <String>[],
       'control_type': 'own',
     });
 

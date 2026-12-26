@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/app/routes.dart';
 import 'package:app/core/api/api_error_code.dart';
 import 'package:app/core/api/api_exception.dart';
 import 'package:app/core/money/money.dart';
@@ -19,23 +20,29 @@ import 'package:app/core/widgets/state_views.dart';
 import 'package:app/core/widgets/status_chip.dart';
 import 'package:app/features/booking/data/models/booking.dart';
 import 'package:app/features/gate/data/gate_repository.dart';
+import 'package:app/features/gate/data/guard_session.dart';
 import 'package:app/features/gate/state/gate_desk.dart';
 import 'package:app/features/gate/state/gate_mode.dart';
+import 'package:app/features/gate/state/walk_in_notifiers.dart';
 import 'package:app/features/gate/ui/check_out_confirm_sheet.dart';
 import 'package:app/features/gate/ui/choose_booking_sheet.dart';
 import 'package:app/features/gate/ui/gate_error_text.dart';
 import 'package:app/features/gate/ui/gate_facility_chip.dart';
+import 'package:app/features/gate/ui/walk_in_panel.dart';
 import 'package:app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 /// Where the gate is in handling one car.
 enum _Phase { ready, finding, found, acting, done, failed }
 
-/// The home tab of gate mode: scan the customer's QR code or the car's
-/// number plate (or type either), see the booking, and check it in or out
-/// with one action. After a success it is ready for the next car on its
+/// The home tab of gate mode, laid out for the guard at the gate: how many
+/// spaces are free, then one big button for each thing that happens there
+/// (scan the customer's QR code, scan the number plate, park a car that
+/// has no booking) and typing as the fallback. A scan finds the booking,
+/// and one action checks it in or out. After a success it is ready for the next car on its
 /// own within [AppMotion.gateReady], or at once with "Next car".
 class GateHomeScreen extends ConsumerStatefulWidget {
   const GateHomeScreen({super.key});
@@ -261,26 +268,23 @@ class _GateHomeScreenState extends ConsumerState<GateHomeScreen> {
       );
     }
 
-    final showActions =
-        _phase == _Phase.ready ||
-        _phase == _Phase.failed ||
-        _phase == _Phase.finding;
-
     return AppScaffold(
       title: l10n.attendantTabGate,
       actions: const [GateFacilityChip()],
-      floatingAction: showActions ? const GateWalkInButton() : null,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Gap.md(),
-          if (facility != null)
+          if (facility != null) ...[
             Text(
               l10n.gateAt(facility.name),
               style: context.text.bodySmall.copyWith(
                 color: context.colors.textSecondary,
               ),
             ),
+            const Gap.sm(),
+            _FreeSpaces(lotId: facility.id),
+          ],
           const Gap.md(),
           switch (_phase) {
             _Phase.ready => const _ReadyPrompt(),
@@ -331,16 +335,89 @@ class _GateHomeScreenState extends ConsumerState<GateHomeScreen> {
                 onPressed: _isBusy ? null : () => _scanPlate(plateReader),
               ),
             ],
+            if (facility != null &&
+                ref.watch(gateAccessProvider).parkWalkIns) ...[
+              const Gap.md(),
+              _BigAction(
+                icon: Icons.directions_car_outlined,
+                label: l10n.gateWalkInBig,
+                onPressed: _isBusy
+                    ? null
+                    : () => parkWalkIn(context, facility.id),
+              ),
+            ],
             const Gap.md(),
             SecondaryButton(
               label: l10n.gateEnterCodeAction,
               onPressed: _isBusy ? null : _enter,
             ),
           ],
-          // Room under the last control for the floating Walk-in.
-          const Gap.xxl(),
-          const Gap.xxl(),
+          const Gap.xl(),
         ],
+      ),
+    );
+  }
+}
+
+/// Free spaces at a glance, so the guard knows before letting a car in.
+/// Tapping it opens the Inside tab with the full counts and parked cars.
+class _FreeSpaces extends ConsumerWidget {
+  const _FreeSpaces({required this.lotId});
+
+  final String lotId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final value = ref.watch(occupancyProvider(lotId)).valueOrNull;
+    if (value == null) return const SizedBox.shrink();
+    final l10n = context.l10n;
+    final text = context.text;
+    final total = value.total;
+    final tone = context.colors.tone(
+      total.isFull ? StatusTone.danger : StatusTone.success,
+    );
+
+    return Material(
+      color: tone.container,
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        onTap: () => context.go(Routes.gateInside),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.md),
+          child: MergeSemantics(
+            child: Row(
+              children: [
+                Icon(Icons.local_parking, color: tone.strong),
+                const Gap.md(),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        total.isFull
+                            ? l10n.gateNoSpaceFree
+                            : l10n.gateFreeSpaces(
+                                total.freeNow,
+                                total.capacity,
+                              ),
+                        style: text.h3.copyWith(color: tone.strong),
+                      ),
+                      Text(
+                        l10n.gateFreeSpacesLine(
+                          total.parkedNow,
+                          total.bookedUpcoming,
+                        ),
+                        style: text.bodySmall.copyWith(color: tone.strong),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: tone.strong),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

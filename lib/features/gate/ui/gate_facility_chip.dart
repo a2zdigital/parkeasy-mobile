@@ -2,6 +2,7 @@ import 'package:app/core/theme/app_dimensions.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/widgets/app_list_row.dart';
 import 'package:app/features/gate/data/gate_repository.dart';
+import 'package:app/features/gate/data/guard_session.dart';
 import 'package:app/features/gate/state/gate_mode.dart';
 import 'package:app/features/gate/ui/walk_in_panel.dart';
 import 'package:app/l10n/l10n.dart';
@@ -108,7 +109,9 @@ class GateWalkInButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final facility = ref.watch(currentGateFacilityProvider);
-    if (facility == null) return const SizedBox.shrink();
+    if (facility == null || !ref.watch(gateAccessProvider).parkWalkIns) {
+      return const SizedBox.shrink();
+    }
 
     return FloatingActionButton.extended(
       heroTag: null,

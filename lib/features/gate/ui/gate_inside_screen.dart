@@ -16,6 +16,7 @@ import 'package:app/core/widgets/state_views.dart';
 import 'package:app/core/widgets/status_chip.dart';
 import 'package:app/features/booking/data/models/booking.dart';
 import 'package:app/features/gate/data/gate_repository.dart';
+import 'package:app/features/gate/data/guard_session.dart';
 import 'package:app/features/gate/state/gate_desk.dart';
 import 'package:app/features/gate/state/gate_lists.dart';
 import 'package:app/features/gate/state/gate_mode.dart';
@@ -110,6 +111,12 @@ class _GateInsideScreenState extends ConsumerState<GateInsideScreen> {
       floatingAction: const GateWalkInButton(),
       body: facility == null
           ? const SizedBox.shrink()
+          : !ref.watch(gateAccessProvider).seeParked
+          ? EmptyState(
+              icon: Icons.lock_outline,
+              title: l10n.guardNoAccessTitle,
+              body: l10n.guardNoAccessBody,
+            )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

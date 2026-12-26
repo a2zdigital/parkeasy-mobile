@@ -148,7 +148,11 @@ void main() {
 
       await tester.tap(find.text('Profile').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Gate mode'));
+      // One Gate page: work it yourself, or manage guards.
+      await tester.tap(find.text('Gate'));
+      await tester.pumpAndSettle();
+      expect(find.text('Guards'), findsOneWidget);
+      await tester.tap(find.text('Work the gate yourself'));
       await tester.pumpAndSettle();
 
       expect(find.text('Ready for the next car'), findsOneWidget);
@@ -482,4 +486,73 @@ void main() {
     await tester.pump();
     expect(h.exits, 1);
   });
+
+  testWidgets(
+    'a guard signs in with Guard ID and PIN and signs out to end duty',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final h = Harness();
+      h.http.stubs['/gate/facilities'] = {
+        'data': [
+          {'id': facilityId, 'name': 'MG Road Metro Parking'},
+        ],
+      };
+      h.http.stubs[parkedPath] = pageJson(const []);
+      h.http.stubs[arrivingPath] = pageJson(const []);
+      await tester.pumpWidget(
+        ProviderScope(overrides: h.overrides, child: const App()),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Gate guard? Sign in with Guard ID'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'g-0001');
+
+      h.http.respond(200, sessionJson());
+      h.http.stubs['/gate/me'] = {
+        'data': {
+          'id': 'g1',
+          'guard_id': 'G-0001',
+          'name': 'Ramesh',
+          'on_duty_since': '2026-11-02T03:30:00Z',
+          'duty_ends_by': '2026-11-02T15:30:00Z',
+          'access': {
+            'park_walk_ins': false,
+            'collect_payment': true,
+            'see_parked': true,
+            'see_arriving': true,
+          },
+        },
+      };
+      await tester.enterText(find.byType(TextField).last, '4821');
+      await tester.pumpAndSettle();
+
+      final signIn = h.http.requests.singleWhere(
+        (r) => r.path == '/auth/guard/sign-in',
+      );
+      final sent = signIn.data is String
+          ? jsonDecode(signIn.data as String) as Map<String, dynamic>
+          : Map<String, dynamic>.from(signIn.data as Map);
+      expect(sent['guard_id'], 'g-0001');
+      expect(sent['pin'], '4821');
+
+      // Straight to the gate; no walk-ins without that access.
+      expect(find.text('Ready for the next car'), findsOneWidget);
+      expect(find.text('Car without a booking (walk-in)'), findsNothing);
+
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+      expect(find.text('Guard ID G-0001'), findsOneWidget);
+      expect(find.textContaining('On duty since'), findsOneWidget);
+      expect(find.text('Use the customer app'), findsNothing);
+
+      h.http.respond(204, '');
+      await tester.tap(find.text('Sign out and end duty'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sign out and end duty').last);
+      await tester.pumpAndSettle();
+      expect(h.http.requests.any((r) => r.path == '/auth/logout'), isTrue);
+    },
+  );
 }

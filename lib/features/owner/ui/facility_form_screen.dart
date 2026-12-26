@@ -632,12 +632,6 @@ class _FormState extends ConsumerState<_Form> {
     final control = _control;
     final error = _errors['control_type'];
     final editable = _controlEditable;
-    final hint = switch (control) {
-      ControlType.own => l10n.facilityControlOwnHint,
-      ControlType.rent => l10n.facilityControlRentHint,
-      ControlType.authorised => l10n.facilityControlAuthorisedHint,
-      null => null,
-    };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -663,13 +657,6 @@ class _FormState extends ConsumerState<_Form> {
               ),
           ],
         ),
-        if (hint != null) ...[
-          const Gap.sm(),
-          Text(
-            hint,
-            style: text.bodySmall.copyWith(color: colors.textSecondary),
-          ),
-        ],
         if (!editable && control != null) ...[
           const Gap.xs(),
           Text(
@@ -763,27 +750,6 @@ class _FormState extends ConsumerState<_Form> {
               paymentError,
               style: text.bodySmall.copyWith(color: colors.danger.solid),
             ),
-          if (widget.options.amenities.isNotEmpty) ...[
-            SectionHeader(l10n.lotAmenities),
-            Wrap(
-              spacing: AppSpace.sm,
-              runSpacing: AppSpace.sm,
-              children: [
-                for (final amenity in widget.options.amenities)
-                  AppFilterChip(
-                    label: amenity.name,
-                    isSelected: _amenities.contains(amenity.code),
-                    onPressed: _saving
-                        ? null
-                        : () => setState(() {
-                            if (!_amenities.remove(amenity.code)) {
-                              _amenities.add(amenity.code);
-                            }
-                          }),
-                  ),
-              ],
-            ),
-          ],
           if (failure != null) ...[
             const Gap.md(),
             SubmitErrorBanner(message: facilityFailureText(l10n, failure)),

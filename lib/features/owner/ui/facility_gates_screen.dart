@@ -316,10 +316,11 @@ class _GateFormState extends ConsumerState<_GateForm> {
     });
   }
 
-  /// The camera only: the photo is stamped with where and when it was
-  /// taken, and sent with Save.
+  /// The camera (stamped with where and when it was taken) or the gallery
+  /// or a file; sent with Save.
   Future<void> _takePhoto() async {
     final photo = await takeFacilityPhoto(
+      context,
       ref,
       onProblem: (problem) {
         if (mounted) setState(() => _photoProblem = problem);
@@ -537,7 +538,12 @@ class _GateFormState extends ConsumerState<_GateForm> {
                   ),
                 ),
                 const Gap.md(),
-                Expanded(child: Text(l10n.photoTakenHere, style: text.body)),
+                Expanded(
+                  child: Text(
+                    photo.takenOnSite ? l10n.photoTakenHere : l10n.photoChosen,
+                    style: text.body,
+                  ),
+                ),
               ],
             ),
             const Gap.sm(),

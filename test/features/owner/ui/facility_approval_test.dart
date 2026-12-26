@@ -73,7 +73,7 @@ void main() {
       expect(find.text('Choose who controls this place.'), findsOneWidget);
     });
 
-    testWidgets('is sent, with the document hint for the choice', (
+    testWidgets('is sent, without asking for a property document', (
       tester,
     ) async {
       final h = await pump(
@@ -86,13 +86,8 @@ void main() {
       await tester.ensureVisible(find.text('I rent it'));
       await tester.tap(find.text('I rent it'));
       await tester.pumpAndSettle();
-      expect(
-        find.text(
-          "Upload your landlord's NOC or your rent agreement as the "
-          'property document.',
-        ),
-        findsOneWidget,
-      );
+      // No property document is asked for.
+      expect(find.textContaining('property document'), findsNothing);
 
       h.http.respondTo(
         '/owner/parking-lots/$facilityId',
@@ -215,7 +210,7 @@ void main() {
       await detail(tester, const {}, status: 'draft');
 
       expect(
-        find.text('Take at least 3 photos. None taken yet.'),
+        find.text('Add at least 3 photos. None added yet.'),
         findsOneWidget,
       );
     });
